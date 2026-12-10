@@ -212,7 +212,10 @@ def ordered_maps():
 
 def eligible():
     return rows(
-        f"SELECT m.* FROM maps m WHERE stars>=3 AND tag NOT IN ('怀旧','水图') ORDER BY {MAP_ORDER}"
+        f"""SELECT m.* FROM maps m
+             WHERE stars>=3 AND instr(',' || m.tag || ',', ',怀旧,')=0
+               AND instr(',' || m.tag || ',', ',水图,')=0
+             ORDER BY {MAP_ORDER}"""
     )
 
 

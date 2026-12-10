@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,badge,tagselect,icon with context %}
-{% from 'track_picker.html' import mapselect, dialog, cards, filters %}
+{% from 'track_picker.html' import mapselect, dialog, cards, filters, tag_checkboxes %}
 {% from 'roulette.html' import disc, zoom_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
@@ -12,7 +12,8 @@
     <div>
       <div class="eyebrow">MAP ROULETTE</div>
       <h2>地图转盘</h2>
-      <p id="pool-count"></p>
+      <p id="pool-count" aria-live="polite"></p>
+      {{ filters('map',tags,multi=true) }}
       <div class="wheel-options">
         <label>
           <input type="checkbox" id="repeat" checked>
@@ -47,7 +48,7 @@
           </label>
           <label>上线日期（可选）<input type="date" name="release_date"></label>
           <small>日期未知时，赛道排在同星级末尾。</small>
-          <label>标签{{ tagselect() }}</label>
+          {{ tag_checkboxes(tags, 'tags', 'new-tag') }}
           <label>
             赛道图片<input type="file"
                        name="photo"
@@ -62,7 +63,7 @@
             {{ act("edit") }}
             <h3>单图标签</h3>
             {{ mapselect(maps, 'map', '赛道') }}
-            <label>标签{{ tagselect() }}</label>
+            <div data-track-tags>{{ tag_checkboxes(tags, 'tags', 'edit-tag') }}</div>
             <button>保存标签</button>
           </form>
           <form class="stack" method="post">
@@ -82,7 +83,7 @@
 </textarea>
             </label>
             {{ mapselect(maps, '', '按地图勾选名单', multiple=true, minimum=0, textfield=true) }}
-            <small>保存将替换此标签的完整名单，每张图仅保留一个标签。</small>
+            <small>保存将替换此标签的完整名单，其他标签会保留。</small>
             <button>保存名单</button>
           </form>
         </div>
@@ -94,7 +95,10 @@
       <h2>{{ icon("map") }}赛道列表</h2>
       <span id="shown-count" class="muted"></span>
     </div>
-    {{ filters('map',tags) }}
+    <div class="inline map-selection-tools">
+      <button type="button" id="mark-maps" class="light small">全选筛选结果</button>
+      <button type="button" id="invert-maps" class="light small">反选筛选结果</button>
+    </div>
     {{ cards(maps) }}
     <p class="muted" id="map-empty" hidden>没有符合条件的赛道。</p>
   </section>

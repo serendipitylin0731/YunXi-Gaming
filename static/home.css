@@ -39,8 +39,52 @@ main:has(.home-dashboard) {
 .home-welcome {
   display: flex;
   align-items: center;
-  font-size: clamp(1.25rem, 3vw, 2.5rem);
+  min-width: 0;
   letter-spacing: 0;
+}
+.welcome-type {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 0.65rem;
+  max-width: 100%;
+  position: relative;
+  padding-bottom: 10px;
+}
+.welcome-intro {
+  font-weight: 680;
+  font-size: clamp(1rem, 1.8vw, 1.65rem);
+  transform: skewX(-8deg);
+  color: var(--muted);
+}
+.welcome-name {
+  --letter-top: #1a314e;
+  --letter-base: #3a5c81;
+  --letter-edge: #a1b3cd;
+  font-size: clamp(1.42rem, 4vw, 3.2rem);
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+[data-theme="dark"] .welcome-name {
+  --letter-top: #f0f6fe;
+  --letter-base: #a5bedf;
+  --letter-edge: #506b91;
+}
+.welcome-type::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: min(148px, 88%);
+  height: 5px;
+  color: var(--focus);
+  background:
+    linear-gradient(currentColor, currentColor) left center / calc(100% - 28px)
+      2px no-repeat,
+    repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) right
+      center / 10px 10px;
+  clip-path: polygon(2% 0, 100% 0, 96% 100%, 0 100%);
+  opacity: 0.64;
 }
 .home-pager {
   display: none;
@@ -69,11 +113,15 @@ main:has(.home-dashboard) {
   margin: 0;
   padding: clamp(12px, 1.9vh, 20px) clamp(14px, 1.5vw, 22px);
 }
-.home-dashboard .home-profile {
-  padding-block: 9px;
+.home-profile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 7px;
   gap: 6px;
+  min-width: 0;
 }
-.home-dashboard .home-profile h2 {
+.home-profile h2 {
   margin: 0;
   display: flex;
   align-items: center;
@@ -354,8 +402,12 @@ main:has(.home-dashboard) {
     padding: 12px;
   }
   .home-dashboard .home-profile {
-    padding: 7px 8px;
+    padding-block: 7px;
     gap: 5px;
+  }
+  .welcome-type {
+    flex-direction: column;
+    gap: 4px;
   }
   .home-profile .stats span {
     font-size: 0.72rem;

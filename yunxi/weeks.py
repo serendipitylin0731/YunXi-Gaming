@@ -17,6 +17,7 @@ from .core import (
     now,
     num,
     one,
+    ordered_maps,
     require_admin,
     rows,
     run,
@@ -86,9 +87,16 @@ def routes(app):
             deadline = date_input("deadline")
             if deadline <= now():
                 raise Invalid("截止时间需晚于当前时间。")
+            selected = request.form.get("map")
+            map_id = get("maps", num(selected, "地图"))["id"] if selected else None
             key = run(
-                "INSERT INTO weeks(title,deadline) VALUES(?,?)",
-                (field("title", "作业名称"), deadline),
+                "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
+                (
+                    field("title", "作业名称"),
+                    deadline,
+                    "open" if map_id else "draft",
+                    map_id,
+                ),
             ).lastrowid
             return redirect(url_for("week_page", key=key))
         weeks = rows(
@@ -97,7 +105,9 @@ def routes(app):
                       WHERE w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
             (admin(),),
         )
-        return render_template("weeks.html", weeks=weeks)
+        return render_template(
+            "weeks.html", weeks=weeks, maps=ordered_maps() if admin() else []
+        )
 
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):
@@ -151,11 +161,10 @@ def routes(app):
                 ).lastrowid
                 flash(f"抽中「{chosen['name']}」。")
                 return redirect(url_for("week_page", key=key, draw=draw_id))
-            elif action == "select" and state == "draft":
-                map_id = num(request.form.get("map"), "地图")
-                if map_id not in {m["id"] for m in eligible()}:
-                    raise Invalid("所选地图需要三星及以上，且不能有水图或怀旧标签。")
-                publish(week, map_id)
+            elif action == "select" and state in ("draft", "vote"):
+                selected = get("maps", num(request.form.get("map"), "地图"))
+                publish(week, selected["id"])
+                flash(f"已指定「{selected['name']}」，成绩提交已开放。")
             elif action == "poll" and state == "draft":
                 choices = {num(k, "候选地图") for k in request.form.getlist("choice")}
                 drawn = {
@@ -264,6 +273,9 @@ def routes(app):
             board=leaderboard(key),
             draws=draws,
             pool=pool,
+            direct_maps=ordered_maps()
+            if admin() and state in ("draft", "vote")
+            else [],
             choices=[m for m in pool if m["id"] in drawn_ids],
             options=options,
             vote_reload_ms=vote_reload_ms,

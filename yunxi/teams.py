@@ -19,6 +19,7 @@ from .core import (
     run,
     timing,
 )
+from .racing import review_match
 
 
 def validate_account(uid, nick, password):
@@ -51,6 +52,33 @@ def move(uid, team):
     run(
         "UPDATE requests SET state='cancelled' WHERE user=? AND state='pending'", (uid,)
     )
+
+
+def review_account(action):
+    require_admin()
+    target = get("users", num(request.form.get("user"), "用户"))
+    if target["status"] != "pending":
+        raise Invalid("该账号已审核。")
+    run(
+        "UPDATE users SET status=? WHERE id=?",
+        ("approved" if action == "approve_user" else "rejected", target["id"]),
+    )
+
+
+def review_team_request(action, actor):
+    item = get("requests", num(request.form.get("item"), "申请"))
+    if item["state"] != "pending":
+        raise Invalid("该请求已经处理。")
+    if item["kind"] == "apply" and not controls(item["team"], review=True):
+        abort(403)
+    if item["kind"] == "invite" and item["user"] != actor["id"]:
+        abort(403)
+    run(
+        "UPDATE requests SET state=? WHERE id=?",
+        ("approved" if action == "accept" else "rejected", item["id"]),
+    )
+    if action == "accept":
+        move(item["user"], item["team"])
 
 
 def routes(app):
@@ -122,52 +150,96 @@ def routes(app):
             maps=[m for m in ordered_maps() if m["name"] != "11城"],
         )
 
+    @app.get("/reviews")
+    def review_index():
+        member()
+        return redirect(
+            url_for("reviews", section="registration" if admin() else "team")
+        )
+
+    @app.route("/reviews/<section>", methods=["GET", "POST"])
+    def reviews(section):
+        me = member()
+        if section not in ("registration", "team", "matches"):
+            abort(404)
+        if section != "team":
+            require_admin()
+        if request.method == "POST":
+            action = request.form.get("action")
+            if section == "registration" and action in ("approve_user", "reject_user"):
+                review_account(action)
+            elif section == "team" and action in ("accept", "reject"):
+                review_team_request(action, me)
+            elif section == "matches" and action in ("approve", "reject"):
+                review_match(
+                    get("matches", num(request.form.get("match"), "比赛")), action
+                )
+            else:
+                abort(400)
+            flash("审核结果已保存。")
+            return redirect(url_for("reviews", section=section), code=303)
+
+        if section == "registration":
+            items = rows(
+                "SELECT id,uid,nick FROM users WHERE status='pending' ORDER BY id"
+            )
+        elif section == "matches":
+            items = rows(
+                """SELECT m.id,m.name,m.start,m.kind,u.nick
+                   FROM matches m JOIN users u ON u.id=m.owner
+                   WHERE m.state='pending' ORDER BY m.start,m.id"""
+            )
+        else:
+            pending = rows(
+                """SELECT r.*,u.nick FROM requests r JOIN users u ON u.id=r.user
+                   WHERE r.state='pending' ORDER BY r.id"""
+            )
+            items = [
+                row
+                for row in pending
+                if row["user"] == me["id"]
+                or (row["kind"] == "apply" and controls(row["team"], review=True))
+            ]
+        return render_template(
+            "reviews.html", section=section, items=items, controls=controls
+        )
+
     @app.route("/team", methods=["GET", "POST"])
     def team():
         if request.method == "POST":
             me = member()
             action = request.form.get("action")
-            if action in ("approve_user", "reject_user", "assign"):
+            if action in ("approve_user", "reject_user"):
+                review_account(action)
+            elif action == "assign":
                 require_admin()
                 target = get("users", num(request.form.get("user"), "用户"))
-                if action == "assign":
-                    role = request.form.get("role")
-                    dest = num(request.form.get("team"), "队伍", 0, len(TEAMS) - 1)
-                    if (
-                        target["status"] != "approved"
-                        or role not in ROLES
-                        or (role in ("captain", "examiner") and dest not in (1, 2))
-                    ):
-                        raise Invalid(
-                            "请选择有效职务，账号须已审核，队长和考官须归属一队或二队。"
-                        )
-                    if me["role"] != "system" and (
-                        role in ("system", "admin")
-                        or target["role"] in ("system", "admin")
-                    ):
-                        abort(403)
-                    if (
-                        target["role"] == "system"
-                        and role != "system"
-                        and one(
-                            "SELECT count(*) n FROM users WHERE role='system' AND status='approved'"
-                        )["n"]
-                        <= 1
-                    ):
-                        raise Invalid("需保留一名系统管理员。")
-                    if target["team"] != dest:
-                        move(target["id"], dest)
-                    run("UPDATE users SET role=? WHERE id=?", (role, target["id"]))
-                else:
-                    if target["status"] != "pending":
-                        raise Invalid("该账号已审核。")
-                    run(
-                        "UPDATE users SET status=? WHERE id=?",
-                        (
-                            "approved" if action == "approve_user" else "rejected",
-                            target["id"],
-                        ),
+                role = request.form.get("role")
+                dest = num(request.form.get("team"), "队伍", 0, len(TEAMS) - 1)
+                if (
+                    target["status"] != "approved"
+                    or role not in ROLES
+                    or (role in ("captain", "examiner") and dest not in (1, 2))
+                ):
+                    raise Invalid(
+                        "请选择有效职务，账号须已审核，队长和考官须归属一队或二队。"
                     )
+                if me["role"] != "system" and (
+                    role in ("system", "admin") or target["role"] in ("system", "admin")
+                ):
+                    abort(403)
+                if (
+                    target["role"] == "system"
+                    and role != "system"
+                    and one(
+                        "SELECT count(*) n FROM users WHERE role='system' AND status='approved'"
+                    )["n"]
+                    <= 1
+                ):
+                    raise Invalid("需保留一名系统管理员。")
+                if target["team"] != dest:
+                    move(target["id"], dest)
+                run("UPDATE users SET role=? WHERE id=?", (role, target["id"]))
             elif action in ("apply", "invite"):
                 team_no = num(request.form.get("team"), "队伍", 1, len(TEAMS) - 1)
                 target = (
@@ -198,19 +270,7 @@ def routes(app):
                     (target["id"], team_no, action),
                 )
             elif action in ("accept", "reject"):
-                item = get("requests", num(request.form.get("item"), "申请"))
-                if item["state"] != "pending":
-                    raise Invalid("该请求已经处理。")
-                if item["kind"] == "apply" and not controls(item["team"], review=True):
-                    abort(403)
-                if item["kind"] == "invite" and item["user"] != me["id"]:
-                    abort(403)
-                run(
-                    "UPDATE requests SET state=? WHERE id=?",
-                    ("approved" if action == "accept" else "rejected", item["id"]),
-                )
-                if action == "accept":
-                    move(item["user"], item["team"])
+                review_team_request(action, me)
             elif action == "set_examiner":
                 target = get("users", num(request.form.get("user"), "成员"))
                 if not (
@@ -248,27 +308,4 @@ def routes(app):
         people = rows(
             """SELECT u.*,a.name a1,b.name a2 FROM users u LEFT JOIN maps a ON a.id=u.ace1 LEFT JOIN maps b ON b.id=u.ace2 WHERE u.status='approved' ORDER BY u.team,u.nick"""
         )
-        pending = (
-            rows("SELECT * FROM users WHERE status='pending' ORDER BY id")
-            if admin()
-            else []
-        )
-        items = rows(
-            "SELECT r.*,u.nick FROM requests r JOIN users u ON u.id=r.user WHERE r.state='pending' ORDER BY r.id"
-        )
-        visible = [
-            r
-            for r in items
-            if g.user
-            and (
-                r["user"] == g.user["id"]
-                or (r["kind"] == "apply" and controls(r["team"], review=True))
-            )
-        ]
-        return render_template(
-            "team.html",
-            people=people,
-            pending=pending,
-            items=visible,
-            controls=controls,
-        )
+        return render_template("team.html", people=people, controls=controls)

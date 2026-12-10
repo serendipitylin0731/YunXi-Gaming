@@ -24,6 +24,17 @@
       </div>
     </section>
   {% endif %}
+  {% if direct_maps %}
+    <section class="panel">
+      <h2>直接指定赛道</h2>
+      <form method="post" class="bar"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
+        {{ token() }}
+        {{ act("select") }}
+        {{ mapselect(direct_maps, 'map', '本期赛道', draws[-1].map if draws and state=='draft' else none) }}
+        <button>确定并开放提交</button>
+      </form>
+    </section>
+  {% endif %}
   {% if is_admin and state in ("draft","vote") %}
     <details class="panel">
       <summary>调整作业提交截止时间</summary>
@@ -48,6 +59,7 @@
       </div>
       <div class="week-wheel">
         {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', draws and request.args.get('draw')==draws[-1].id|string) }}
+        <script type="application/json" id="weekly-tracks">{{ pool|map(attribute='name')|list|tojson }}</script>
       </div>
       <p>从三星及以上赛道抽取，排除水图和怀旧赛道。</p>
       <div class="inline">
@@ -79,19 +91,10 @@
         </form>
       {% endif %}
     </section>
-    <section class="panel">
-      <h2>直接指定赛道</h2>
-      <form method="post" class="bar">
-        {{ token() }}
-        {{ act("select") }}
-        <div class="week-select">{{ mapselect(pool,'map','本期赛道',draws[-1].map if draws else none) }}</div>
-        <button>确定并开放提交</button>
-      </form>
-    </section>
   {% endif %}
   {% if options %}
     <section class="panel">
-      <h2>匿名投票{% if state!='vote' %}结果{% endif %}</h2>
+      <h2>匿名投票{% if state!='vote' %}记录{% endif %}</h2>
       {% if w.vote_deadline %}
         <p>投票截止（北京时间）
           <time datetime="{{ w.vote_deadline }}+08:00"{% if vote_reload_ms is not none %} data-vote-reload-ms="{{ vote_reload_ms }}"{% endif %}>{{ w.vote_deadline[:16]|replace('T', ' ') }}</time>
@@ -212,5 +215,5 @@
       </div>
     </details>
   {% endif %}
-  {% if state=='draft' %}{{ dialog(pool,tags) }}{% endif %}
+  {% if direct_maps %}{{ dialog(direct_maps,tags) }}{% endif %}
 {% endblock %}

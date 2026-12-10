@@ -90,13 +90,76 @@ class Workflows(unittest.TestCase):
         self.db.executemany(
             "INSERT INTO draws(week,map) VALUES(1,?)", [(1,), (2,), (3,)]
         )
-        self.post(self.admin, "/maps", action="edit", map=2, tag="水图")
+        self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "水图"])
         week = self.admin.get("/weeks/1").get_data(as_text=True)
-        self.assertIn('name="choice"', week)
-        self.assertIn('data-name="荒墟日月"', week)
-        self.assertIn('data-name="天工水城"', week)
-        self.assertNotIn('data-name="八闽山海"', week)
-        self.assertIn("八闽山海", week)  # Past draws still list the reclassified track.
+        candidates = week.split('name="choice"', 1)[1].split("</select>", 1)[0]
+        self.assertIn('data-name="荒墟日月"', candidates)
+        self.assertIn('data-name="天工水城"', candidates)
+        self.assertNotIn('data-name="八闽山海"', candidates)
+        self.assertIn(
+            'data-name="八闽山海"', week
+        )  # Direct selection and history still include the track.
+
+    def test_manual_week_selection_can_use_full_catalogue(self):
+        _, member = self.person("1002", "组员")
+        self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "水图"])
+        fields = {"title": "指定地图", "deadline": "2099-12-15T20:00"}
+        self.post(self.admin, "/weeks", **fields, map=2)
+        week = self.db.execute("SELECT state,map FROM weeks WHERE id=1").fetchone()
+        self.assertEqual(tuple(week), ("open", 2))
+        self.post(self.admin, "/weeks", **fields)
+        self.db.execute("UPDATE weeks SET state='vote' WHERE id=2")
+        self.db.execute("INSERT INTO options(week,map,votes) VALUES(2,1,1)")
+        self.assertEqual(
+            self.post(member, "/weeks/2", action="select", map=2).status_code, 403
+        )
+        self.post(self.admin, "/weeks/2", action="select", map=2)
+        week = self.db.execute("SELECT state,map FROM weeks WHERE id=2").fetchone()
+        self.assertEqual(tuple(week), ("open", 2))
+        self.assertEqual(self.scalar("SELECT votes FROM options WHERE week=2"), 1)
+
+    def test_review_center_separates_requests_and_permissions(self):
+        uid = self.register("1002", "待审核车手")
+        regs = self.admin.get("/reviews/registration").get_data(as_text=True)
+        self.assertIn("待审核车手", regs)
+        self.assertNotIn("待审核车手", self.admin.get("/team").get_data(as_text=True))
+        self.post(self.admin, "/reviews/registration", action="approve_user", user=uid)
+        racer = self.login("1002")
+        self.profile(racer)
+        self.assertEqual(racer.get("/reviews/registration").status_code, 403)
+        self.assertEqual(racer.get("/reviews/matches").status_code, 403)
+
+        self.post(racer, "/team", action="apply", team=2)
+        item = self.scalar("SELECT id FROM requests WHERE user=?", uid)
+        self.assertEqual(
+            self.post(racer, "/reviews/team", action="accept", item=item).status_code,
+            403,
+        )
+        self.post(self.admin, "/reviews/team", action="accept", item=item)
+        self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", uid), 2)
+
+        self.post(
+            racer,
+            "/matches",
+            kind="ffa",
+            name="待审挑战",
+            start="2099-12-01T20:00",
+            mode="竞速",
+            players="甲、乙",
+            pool_mode="all",
+        )
+        self.assertIn(
+            "待审挑战", self.admin.get("/reviews/matches").get_data(as_text=True)
+        )
+        self.post(self.admin, "/reviews/matches", action="approve", match=1)
+        self.assertEqual(self.scalar("SELECT state FROM matches WHERE id=1"), "live")
+
+    def test_bulk_tag_updates_preserve_other_labels(self):
+        self.post(self.admin, "/maps", action="edit", map=1, tags=["水图", "联赛"])
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图,联赛")
+        self.post(self.admin, "/maps", action="bulk", tag="联赛", names="八闽山海")
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图")
+        self.assertIn("联赛", self.scalar("SELECT tag FROM maps WHERE id=2").split(","))
 
     def test_map_order_and_older_additions(self):
         def cards(client, path):

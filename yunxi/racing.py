@@ -70,6 +70,16 @@ def editable(m):
     )
 
 
+def review_match(match, action):
+    require_admin()
+    if match["state"] != "pending":
+        raise Invalid("比赛申请已处理。")
+    run(
+        "UPDATE matches SET state=? WHERE id=?",
+        ("live" if action == "approve" else "rejected", match["id"]),
+    )
+
+
 def routes(app):
     @app.route("/matches", methods=["GET", "POST"])
     def matches_page():
@@ -152,13 +162,7 @@ def routes(app):
                 abort(403)
             action = request.form.get("action")
             if action in ("approve", "reject"):
-                require_admin()
-                if m["state"] != "pending":
-                    raise Invalid("比赛申请已处理。")
-                run(
-                    "UPDATE matches SET state=? WHERE id=?",
-                    ("live" if action == "approve" else "rejected", key),
-                )
+                review_match(m, action)
             elif m["state"] not in ("live", "finished"):
                 raise Invalid("审核通过后即可记分。")
             elif request.form.get("version") != version:

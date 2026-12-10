@@ -35,13 +35,7 @@
     {{ badge(states[m.state]) }}
   {% endcall %}
   {% if is_admin and m.state=="pending" %}
-    <form method="post" class="bar panel">
-      {{ token() }}
-      <input type="hidden" name="version" value="{{ version }}">
-      <b>审核比赛申请</b>
-      <button name="action" value="approve">通过</button>
-      <button name="action" value="reject" class="light">驳回</button>
-    </form>
+    <div class="panel"><a class="button" href="{{ url_for('reviews',section='matches') }}#match-{{ m.id }}">审核比赛申请</a></div>
   {% endif %}
   <section class="scoreboard">
     {% if m.kind=="duel" %}

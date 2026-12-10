@@ -6,11 +6,27 @@ function trackFilter(prefix) {
     document.getElementById(prefix + "-" + suffix).value;
   const query = value("search").trim().normalize("NFKC").toLowerCase();
   const stars = value("stars");
-  const tag = value("tag");
-  return ({ name, stars: rating, tag: category }) =>
-    name.normalize("NFKC").toLowerCase().includes(query) &&
-    (!stars || stars === rating) &&
-    (!tag || tag === (category || "-"));
+  const mode = document.getElementById(prefix + "-tag-mode")?.value || "any";
+  const selected = Array.from(
+    document.querySelectorAll(`input[name="${prefix}-tags"]:checked`),
+    (input) => input.value,
+  );
+  const singleTag = document.getElementById(prefix + "-tag")?.value;
+  if (singleTag) selected.push(singleTag);
+  return ({ name, stars: rating, tag: category }) => {
+    if (
+      !name.normalize("NFKC").toLowerCase().includes(query) ||
+      (stars && stars !== rating)
+    )
+      return false;
+    if (mode === "untagged") return !category;
+    if (!selected.length) return true;
+
+    const labels = (category || "-").split(",");
+    if (mode === "all") return selected.every((tag) => labels.includes(tag));
+    const hasMatch = selected.some((tag) => labels.includes(tag));
+    return mode === "none" ? !hasMatch : hasMatch;
+  };
 }
 
 function setupTrackPicker(dialog) {
@@ -23,6 +39,7 @@ function setupTrackPicker(dialog) {
   const selectedOnly = dialog.querySelector("#picker-selected");
   const tools = dialog.querySelector(".track-tools");
   const confirm = dialog.querySelector("#picker-apply");
+  const clear = dialog.querySelector("#picker-clear");
   let field, allowed, chosen;
 
   const selectOf = (field) => field.querySelector(".track-value");
@@ -79,6 +96,8 @@ function setupTrackPicker(dialog) {
         ? "（至少选 " + minimum + " 张）"
         : "");
     confirm.disabled = chosen.size < minimum;
+    clear.hidden =
+      !field || minimum > 0 || selectOf(field).multiple || !chosen.size;
     for (const button of tools.querySelectorAll("[data-mark]"))
       button.disabled = !count;
   }
@@ -117,6 +136,13 @@ function setupTrackPicker(dialog) {
     if (dateInput) {
       select.addEventListener("change", () => {
         dateInput.value = byTrack.get(select.value)?.dataset.releaseDate || "";
+      });
+    }
+    const tagInputs = select.form.querySelectorAll("[data-track-tags] input");
+    if (tagInputs.length) {
+      select.addEventListener("change", () => {
+        const saved = (byTrack.get(select.value)?.dataset.tag || "").split(",");
+        for (const box of tagInputs) box.checked = saved.includes(box.value);
       });
     }
     if (container.hasAttribute("data-sync-names")) {
@@ -167,10 +193,16 @@ function setupTrackPicker(dialog) {
       refresh();
     });
   }
+  clear.addEventListener("click", () => {
+    chosen.clear();
+    refresh();
+    confirm.focus();
+  });
   confirm.addEventListener("click", () => {
     const select = selectOf(field);
     for (const option of select.options)
-      option.selected = chosen.has(option.value);
+      option.selected =
+        chosen.has(option.value) || (!option.value && chosen.size === 0);
     if (field.hasAttribute("data-sync-names")) {
       const text = select.form.elements.names;
       const known = new Set(Array.from(select.options, (o) => o.dataset.name));

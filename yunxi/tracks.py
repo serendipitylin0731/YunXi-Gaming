@@ -40,6 +40,19 @@ def announcement_body():
     return source if source.strip() else ""
 
 
+def track_tags(values):
+    return ",".join(tag for tag in TAGS if tag in values)
+
+
+def selected_tags():
+    values = request.form.getlist("tags")
+    if not values and request.form.get("tag"):
+        values = [request.form["tag"]]
+    if not set(values) <= set(TAGS):
+        raise Invalid("请选择有效标签。")
+    return track_tags(values)
+
+
 def routes(app):
     app.add_template_filter(announcement_markdown)
 
@@ -61,18 +74,24 @@ def routes(app):
                     )
                     if n.strip()
                 }
-                known = {m["name"]: m["id"] for m in rows("SELECT id,name FROM maps")}
-                missing = names - known.keys()
+                maps = rows("SELECT id,name,tag FROM maps")
+                missing = names - {m["name"] for m in maps}
                 if missing:
                     raise Invalid("未找到赛道：" + "、".join(sorted(missing)))
-                run("UPDATE maps SET tag='' WHERE tag=?", (tag,))
-                g.db.executemany(
-                    "UPDATE maps SET tag=? WHERE id=?", [(tag, known[n]) for n in names]
-                )
+                updates = []
+                for m in maps:
+                    labels = set(m["tag"].split(","))
+                    labels.discard(tag)
+                    if m["name"] in names:
+                        labels.add(tag)
+                    value = track_tags(labels)
+                    if value != m["tag"]:
+                        updates.append((value, m["id"]))
+                g.db.executemany("UPDATE maps SET tag=? WHERE id=?", updates)
             elif action == "edit":
                 k = num(request.form.get("map"), "赛道")
                 get("maps", k)
-                run("UPDATE maps SET tag=? WHERE id=?", (tag, k))
+                run("UPDATE maps SET tag=? WHERE id=?", (selected_tags(), k))
             elif action == "add":
                 name = field("name", "赛道名称")
                 stars = num(request.form.get("stars"), "星级", 1, 7)
@@ -82,7 +101,13 @@ def routes(app):
                 photo = upload()
                 run(
                     "INSERT INTO maps(name,stars,image,tag,release_date) VALUES(?,?,?,?,?)",
-                    (name, stars, url_for("media", key=photo), tag, launched),
+                    (
+                        name,
+                        stars,
+                        url_for("media", key=photo),
+                        selected_tags(),
+                        launched,
+                    ),
                 )
             elif action == "edit_date":
                 key = num(request.form.get("map"), "赛道")

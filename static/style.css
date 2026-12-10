@@ -176,9 +176,33 @@ h2 svg {
 .brand small {
   display: block;
 }
+.race-lettering {
+  display: inline-block;
+  font-weight: 900;
+  padding-inline: 0.12em;
+  transform: skewX(-10deg);
+  background: linear-gradient(
+    164deg,
+    var(--letter-top) 52%,
+    var(--letter-base) 53%
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 var(--letter-edge));
+}
+@media (forced-colors: active) {
+  .race-lettering {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    filter: none;
+  }
+}
 .brand b {
-  font-size: 1.21rem;
-  letter-spacing: 0.06em;
+  --letter-top: #f5f8fe;
+  --letter-base: #c2d2e7;
+  --letter-edge: #567092;
+  font-size: 1.24rem;
+  letter-spacing: 0.025em;
 }
 .brand small {
   font:
@@ -814,7 +838,7 @@ tr:last-child td {
   gap: 14px;
   margin-bottom: 20px;
 }
-.filters label:first-child {
+.filters > label:first-child {
   flex: 1;
   min-width: 120px;
 }
@@ -854,7 +878,7 @@ tr:last-child td {
   padding: 11px;
 }
 .map-caption small {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .map-caption .map-date {
   grid-column: 1 / -1;
@@ -1070,10 +1094,10 @@ tr:last-child td {
   .filters {
     gap: 8px;
   }
-  .filters label:first-child {
+  .filters > label:first-child {
     flex-basis: 100%;
   }
-  .filters label {
+  .filters > label {
     flex: 1;
   }
   .map-grid {
@@ -1301,4 +1325,47 @@ tr:last-child td {
   display: grid;
   gap: 2px;
   overflow-wrap: anywhere;
+}
+
+.review-tabs {
+  margin-bottom: 14px;
+}
+.review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-block: 12px;
+}
+.review-row + .review-row {
+  border-top: 1px solid var(--line);
+}
+.review-row small {
+  display: block;
+  margin-top: 3px;
+}
+.review-row :is(b, small) {
+  overflow-wrap: anywhere;
+}
+
+.tag-options {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.tag-options legend {
+  padding: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+#map-filters .tag-options {
+  flex-basis: 100%;
+}
+#map-filters .tag-options .chips {
+  gap: 6px;
+}
+.map-selection-tools {
+  margin-bottom: 14px;
 }

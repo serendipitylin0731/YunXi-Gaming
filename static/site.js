@@ -56,14 +56,14 @@ if (byId("map-wheel")) {
   const repeat = byId("repeat");
   const used = new Set();
   const controls = [
-    "map-search",
-    "map-tag",
-    "map-stars",
-    "repeat",
-    "selected-only",
-    "reset-wheel",
-    "open-map-wheel",
-  ].map(byId);
+    ...document.querySelectorAll("#map-filters input, #map-filters select"),
+    repeat,
+    byId("selected-only"),
+    byId("reset-wheel"),
+    byId("open-map-wheel"),
+    byId("mark-maps"),
+    byId("invert-maps"),
+  ];
   let pool = [];
   let busy = false;
   function refresh(redraw = true) {
@@ -83,6 +83,8 @@ if (byId("map-wheel")) {
           pool.push(d.name);
       }
     }
+    byId("mark-maps").disabled = busy || !shown;
+    byId("invert-maps").disabled = busy || !shown;
     byId("shown-count").textContent = shown + " 张";
     byId("map-empty").hidden = shown !== 0;
     byId("pool-count").textContent = "当前可抽 " + pool.length + " 张赛道";
@@ -91,6 +93,17 @@ if (byId("map-wheel")) {
   }
   for (const ctrl of controls.filter((e) => e.matches("input, select"))) {
     ctrl.addEventListener("input", () => refresh());
+  }
+  for (const button of [byId("mark-maps"), byId("invert-maps")]) {
+    button.addEventListener("click", () => {
+      for (const card of cards) {
+        if (card.hidden) continue;
+        const input = card.querySelector("input");
+        input.checked = button.id === "mark-maps" || !input.checked;
+      }
+      byId("selected-only").checked = true;
+      refresh();
+    });
   }
   for (const card of cards) card.addEventListener("change", () => refresh());
   byId("spin").addEventListener("click", async () => {
@@ -122,10 +135,7 @@ if (byId("map-wheel")) {
 const weeklyCanvas = byId("weekly-wheel");
 if (weeklyCanvas) {
   const wheel = new TrackWheel(weeklyCanvas, byId("open-weekly-wheel"));
-  const names = Array.from(
-    document.querySelectorAll(".week-select option[data-name]"),
-    (option) => option.dataset.name,
-  );
+  const names = JSON.parse(byId("weekly-tracks").textContent);
   wheel.update(names);
   const zoom = byId("open-weekly-wheel");
   zoom.disabled = true;

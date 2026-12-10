@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,head,empty,badge with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}周作业{% endblock %}
 {% block content %}
   {{ head('周作业', '抽取每周赛道、提交成绩并查看榜单。') }}
@@ -14,9 +15,12 @@
         <label>
           提交截止时间<input type="datetime-local" name="deadline" required>
         </label>
+        {{ mapselect(maps, 'map', '直接指定赛道（可选）', minimum=0) }}
         <button>创建作业</button>
+        <small>选定赛道后直接开放成绩提交，留空则创建草稿。</small>
       </form>
     </details>
+    {{ dialog(maps,tags) }}
   {% endif %}
   {% if weeks %}
     <div class="week-list">

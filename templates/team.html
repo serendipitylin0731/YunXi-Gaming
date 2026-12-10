@@ -2,47 +2,9 @@
 {% from 'ui.html' import token,act,head,empty,badge with context %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
-  {{ head('车队成员', '查看队伍编制、车手与个人赛道纪录。') }}
-  {% if is_admin and pending %}
-    <section class="panel">
-      <h2>注册审核</h2>
-      {% for u in pending %}
-        <form method="post" class="bar">
-          {{ token() }}
-          <b>
-            {{ u.nick }}
-          </b>
-          <small>UID {{ u.uid }}</small>
-          <input type="hidden" name="user" value="{{ u.id }}">
-          <button name="action" value="approve_user">通过注册</button>
-          <button class="light" name="action" value="reject_user">驳回</button>
-        </form>
-      {% endfor %}
-    </section>
-  {% endif %}
-  {% if items %}
-    <section class="panel">
-      <h2>入队请求</h2>
-      {% for i in items %}
-        <div class="bar">
-          <b>
-            {{ i.nick }}
-          </b>
-          <span>{{ teams[i.team] }} · {{'入队申请' if i.kind=='apply' else '入队邀请'}}</span>
-          {% if (i.kind=="invite" and i.user==g.user.id) or (i.kind=="apply" and controls(i.team,review=true)) %}
-            <form class="inline" method="post">
-              {{ token() }}
-              <input type="hidden" name="item" value="{{ i.id }}">
-              <button name="action" value="accept">同意</button>
-              <button class="light" name="action" value="reject">拒绝</button>
-            </form>
-          {% else %}
-            {{ badge("待处理") }}
-          {% endif %}
-        </div>
-      {% endfor %}
-    </section>
-  {% endif %}
+  {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
+    {% if g.user and g.user.city %}<a class="button" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
+  {% endcall %}
   {% for number in range(1,teams|length)|list + [0] %}
     {% set members = people|selectattr('team','equalto',number)|list %}
     <section class="panel">

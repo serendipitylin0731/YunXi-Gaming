@@ -18,18 +18,37 @@
   </div>
 {% endmacro %}
 
-{% macro filters(prefix, tags) %}
-  <div class="filters">
+{% macro tag_checkboxes(tags, name, prefix) %}
+  <fieldset class="tag-options">
+    <legend>标签（可多选）</legend>
+    <div class="chips">
+      {% for tag in tags %}<label><input type="checkbox" name="{{ name }}" value="{{ tag }}" id="{{ prefix }}-{{ loop.index }}">{{ tag }}</label>{% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{% macro filters(prefix, tags, multi=false) %}
+  <div class="filters" id="{{ prefix }}-filters">
     <label>搜索赛道<input type="search" id="{{ prefix }}-search" placeholder="输入地图名称" autocomplete="off"></label>
     <label>星级<select id="{{ prefix }}-stars">
       <option value="">全部星级</option>
       {% for n in range(1,8) %}<option value="{{ n }}">{{ n }} 星</option>{% endfor %}
     </select></label>
-    <label>标签<select id="{{ prefix }}-tag">
-      <option value="">全部标签</option>
-      {% for tag in tags %}<option>{{ tag }}</option>{% endfor %}
-      <option value="-">无标签</option>
-    </select></label>
+    {% if not multi %}
+      <label>标签<select id="{{ prefix }}-tag">
+        <option value="">全部标签</option>
+        {% for tag in tags %}<option>{{ tag }}</option>{% endfor %}
+        <option value="-">无标签</option>
+      </select></label>
+    {% else %}
+      {{ tag_checkboxes(tags, prefix~'-tags', prefix~'-tag') }}
+      <label>标签匹配<select id="{{ prefix }}-tag-mode">
+        <option value="any">符合任一标签</option>
+        <option value="all">符合所有标签</option>
+        <option value="none">排除所选标签</option>
+        <option value="untagged">仅无标签</option>
+      </select></label>
+    {% endif %}
   </div>
 {% endmacro %}
 
@@ -41,7 +60,7 @@
         <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
         <span class="map-caption">
           <b>{{ m.name }}</b>
-          <small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag }}{% endif %}</small>
+          <small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag|replace(',', '、') }}{% endif %}</small>
           {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
         </span>
       </label>
@@ -68,7 +87,10 @@
       </div>
       <div class="track-footer">
         <span class="muted" id="picker-count" aria-live="polite"></span>
-        <button type="button" id="picker-apply">确认选择</button>
+        <div class="inline">
+          <button type="button" id="picker-clear" class="light" hidden>清除地图</button>
+          <button type="button" id="picker-apply">确认选择</button>
+        </div>
       </div>
     </div>
   </dialog>
