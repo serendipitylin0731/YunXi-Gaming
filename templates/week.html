@@ -27,7 +27,7 @@
   {% if direct_maps %}
     <section class="panel">
       <h2>直接指定赛道</h2>
-      <form method="post" class="bar"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
+      <form method="post" id="weekly-map-form" class="bar"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
         {{ token() }}
         {{ act("select") }}
         {{ mapselect(direct_maps, 'map', '本期赛道', draws[-1].map if draws and state=='draft' else none) }}
@@ -52,34 +52,37 @@
     </details>
   {% endif %}
   {% if state=="draft" %}
-    <section class="panel">
+    <section class="panel" id="weekly-roulette">
       <div class="panel-head">
         <h2>周作业转盘</h2>
         {{ badge(pool|length~' 张可抽') }}
       </div>
       <div class="week-wheel">
-        {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', draws and request.args.get('draw')==draws[-1].id|string) }}
+        {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', spin=true, form_id='weekly-draw', disabled=not pool) }}
         <script type="application/json" id="weekly-tracks">{{ pool|map(attribute='name')|list|tojson }}</script>
       </div>
       <p>从三星及以上赛道抽取，排除水图和怀旧赛道。</p>
       <div class="inline">
-        <form method="post" class="bar weekly-draw">
+        <form method="post" id="weekly-draw" class="bar">
           {{ token() }}
           {{ act("draw") }}
           <button {% if not pool %}disabled{% endif %}>转盘抽图</button>
         </form>
         <button id="open-weekly-wheel" type="button" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
       </div>
+      <output class="weekly-result" id="weekly-result" aria-live="polite">
+        {{ '抽中赛道 · '~draws[-1].name if draws else '等待抽取' }}
+      </output>
       {{ zoom_dialog() }}
-      {% if draws %}
+      <div id="weekly-history" {% if not draws %}hidden{% endif %}>
         <h3>抽取记录</h3>
-        <div class="chips">
+        <div class="chips" id="weekly-history-items">
           {% for d in draws %}
             <span>#{{ loop.index }}　{{ d.name }}</span>
           {% endfor %}
         </div>
-      {% endif %}
-      {% if choices|length>=2 %}
+      </div>
+      <div id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>
         <h3>匿名投票候选</h3>
         <form method="post" class="stack">
           {{ token() }}
@@ -89,7 +92,7 @@
           <p class="muted">投票截止后自动采用票数最高的地图。并列时选最先抽到的地图。</p>
           <button>开启匿名投票</button>
         </form>
-      {% endif %}
+      </div>
     </section>
   {% endif %}
   {% if options %}

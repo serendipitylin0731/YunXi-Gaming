@@ -817,6 +817,28 @@ tr:last-child td {
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+.wheel-frame .wheel-hub {
+  width: 18%;
+  min-width: 40px;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #8099b8;
+  background: #2b405c;
+  pointer-events: auto;
+}
+.wheel-frame .wheel-hub:active {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+.wheel-frame .wheel-hub img {
+  width: 78%;
+  height: auto;
+}
+.weekly-result {
+  display: block;
+  min-height: 1.5em;
+}
 .wheel-frame canvas {
   width: 100%;
   height: auto;

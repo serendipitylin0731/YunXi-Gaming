@@ -60,6 +60,14 @@ def validate_vote_deadline(week):
     return deadline
 
 
+def week_draws(key):
+    return rows(
+        """SELECT d.id,m.id map,m.name FROM draws d JOIN maps m ON m.id=d.map
+           WHERE d.week=? ORDER BY d.id""",
+        (key,),
+    )
+
+
 def delete_week(key):
     photos = rows("SELECT DISTINCT photo FROM entries WHERE week=?", (key,))
     for table in ("draws", "options", "voters", "entries", "prizes"):
@@ -119,6 +127,9 @@ def routes(app):
             abort(403)
         if request.method == "POST":
             action = request.form.get("action")
+            draw_json = (
+                action == "draw" and request.accept_mimetypes.best == "application/json"
+            )
             if action == "delete":
                 require_admin()
                 delete_week(key)
@@ -133,6 +144,8 @@ def routes(app):
                 "deadline",
             ):
                 require_admin()
+            if draw_json and state != "draft":
+                return {"error": "这期作业已进入下一阶段，请刷新页面。"}, 409
             if (
                 state == "vote"
                 and week["vote_deadline"]
@@ -151,16 +164,37 @@ def routes(app):
                     "UPDATE weeks SET vote_deadline=? WHERE id=?",
                     (validate_vote_deadline(week), key),
                 )
-            elif action == "draw" and state == "draft":
+            elif action == "draw":
+                if state != "draft":
+                    raise Invalid("当前阶段无法抽图。")
                 pool = eligible()
                 if not pool:
+                    if draw_json:
+                        return {"error": "当前没有符合条件的赛道。"}, 409
                     raise Invalid("当前没有符合条件的赛道。")
                 chosen = secrets.choice(pool)
                 draw_id = run(
                     "INSERT INTO draws(week,map) VALUES(?,?)", (key, chosen["id"])
                 ).lastrowid
+                if draw_json:
+                    draws = week_draws(key)
+                    eligible_ids = {track["id"] for track in pool}
+                    return {
+                        "winner": chosen["name"],
+                        "map": chosen["id"],
+                        "pool": [track["name"] for track in pool],
+                        "draws": [dict(draw) for draw in draws],
+                        "candidate_ids": sorted(
+                            eligible_ids & {draw["map"] for draw in draws}
+                        ),
+                    }
                 flash(f"抽中「{chosen['name']}」。")
-                return redirect(url_for("week_page", key=key, draw=draw_id))
+                return redirect(
+                    url_for(
+                        "week_page", key=key, draw=draw_id, _anchor="weekly-roulette"
+                    ),
+                    code=303,
+                )
             elif action == "select" and state in ("draft", "vote"):
                 selected = get("maps", num(request.form.get("map"), "地图"))
                 publish(week, selected["id"])
@@ -244,14 +278,7 @@ def routes(app):
             else:
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
-        draws = (
-            rows(
-                "SELECT d.id,m.id map,m.name FROM draws d JOIN maps m ON m.id=d.map WHERE week=? ORDER BY d.id",
-                (key,),
-            )
-            if admin()
-            else []
-        )
+        draws = week_draws(key) if admin() else []
         options = rows(
             f"SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY {MAP_ORDER}",
             (key,),

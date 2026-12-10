@@ -54,6 +54,7 @@ if (byId("map-wheel")) {
   const cards = Array.from(document.querySelectorAll(".catalog .map-card"));
   const wheel = new TrackWheel(byId("map-wheel"), byId("open-map-wheel"));
   const repeat = byId("repeat");
+  const spinButtons = [byId("spin"), byId("map-wheel-spin")];
   const used = new Set();
   const controls = [
     ...document.querySelectorAll("#map-filters input, #map-filters select"),
@@ -88,7 +89,7 @@ if (byId("map-wheel")) {
     byId("shown-count").textContent = shown + " 张";
     byId("map-empty").hidden = shown !== 0;
     byId("pool-count").textContent = "当前可抽 " + pool.length + " 张赛道";
-    byId("spin").disabled = busy || !pool.length;
+    for (const button of spinButtons) button.disabled = busy || !pool.length;
     if (redraw) wheel.update(pool);
   }
   for (const ctrl of controls.filter((e) => e.matches("input, select"))) {
@@ -106,10 +107,11 @@ if (byId("map-wheel")) {
     });
   }
   for (const card of cards) card.addEventListener("change", () => refresh());
-  byId("spin").addEventListener("click", async () => {
+  async function spin() {
     if (busy || !pool.length) return;
     busy = true;
-    byId("spin").disabled = true;
+    const focused = document.activeElement;
+    for (const button of spinButtons) button.disabled = true;
     for (const ctrl of controls) ctrl.disabled = true;
     for (const card of cards) card.querySelector("input").disabled = true;
     const winner = pool[randomIndex(pool.length)];
@@ -123,7 +125,14 @@ if (byId("map-wheel")) {
     for (const ctrl of controls) ctrl.disabled = false;
     for (const card of cards) card.querySelector("input").disabled = false;
     refresh(false);
-  });
+    if (
+      spinButtons.includes(focused) &&
+      !focused.disabled &&
+      document.activeElement === document.body
+    )
+      focused.focus({ preventScroll: true });
+  }
+  for (const button of spinButtons) button.addEventListener("click", spin);
   byId("reset-wheel").addEventListener("click", () => {
     used.clear();
     byId("spin-result").textContent = "等待抽取";
@@ -132,21 +141,98 @@ if (byId("map-wheel")) {
   refresh();
 }
 
-const weeklyCanvas = byId("weekly-wheel");
-if (weeklyCanvas) {
-  const wheel = new TrackWheel(weeklyCanvas, byId("open-weekly-wheel"));
-  const names = JSON.parse(byId("weekly-tracks").textContent);
-  wheel.update(names);
+const weeklyForm = byId("weekly-draw");
+if (weeklyForm) {
+  const canvas = byId("weekly-wheel");
   const zoom = byId("open-weekly-wheel");
-  zoom.disabled = true;
-  wheel
-    .land(
-      weeklyCanvas.dataset.winner,
-      !reducedMotion && weeklyCanvas.hasAttribute("data-animate"),
-    )
-    .finally(() => {
-      zoom.disabled = false;
+  const wheel = new TrackWheel(canvas, zoom);
+  const result = byId("weekly-result");
+  const direct = byId("weekly-map-form").elements.map;
+  const candidateSelect = byId("weekly-ballot").querySelector("select");
+  const buttons = [
+    weeklyForm.querySelector("button"),
+    byId("weekly-wheel-spin"),
+  ];
+  let busy = false;
+  let latestMap = canvas.dataset.winner
+    ? Array.from(direct.options).find(
+        (option) => option.dataset.name === canvas.dataset.winner,
+      )?.value
+    : "";
+  wheel.update(JSON.parse(byId("weekly-tracks").textContent));
+  wheel.land(canvas.dataset.winner, false);
+
+  function showDraw(draw) {
+    const selected = new Set(
+      Array.from(candidateSelect.selectedOptions, (option) => option.value),
+    );
+    const candidates = new Set(draw.candidate_ids.map(String));
+    const options = Array.from(direct.options)
+      .filter((option) => candidates.has(option.value))
+      .map(
+        (option) =>
+          new Option(
+            option.text,
+            option.value,
+            false,
+            selected.has(option.value),
+          ),
+      );
+    candidateSelect.replaceChildren(...options);
+    byId("weekly-ballot").hidden = options.length < 2;
+    candidateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const history = draw.draws.map((entry, index) => {
+      const label = document.createElement("span");
+      label.textContent = `#${index + 1}　${entry.name}`;
+      return label;
     });
+    byId("weekly-history-items").replaceChildren(...history);
+    byId("weekly-history").hidden = false;
+
+    if (!direct.value || direct.value === latestMap) {
+      direct.value = String(draw.map);
+      direct.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    latestMap = String(draw.map);
+  }
+
+  weeklyForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    const focused = document.activeElement;
+    for (const button of [...buttons, zoom]) button.disabled = true;
+    result.textContent = "正在抽图…";
+    try {
+      const response = await fetch(
+        weeklyForm.getAttribute("action") || location.href,
+        {
+          method: "POST",
+          body: new FormData(weeklyForm),
+          headers: { Accept: "application/json" },
+          redirect: "error",
+        },
+      );
+      const draw = await response.json();
+      if (!response.ok) {
+        result.textContent = draw.error || "暂时无法抽图，请刷新后再试。";
+        return;
+      }
+      if (draw.pool.join("\n") !== wheel.names.join("\n"))
+        wheel.update(draw.pool);
+      await wheel.land(draw.winner, !reducedMotion);
+      showDraw(draw);
+      result.textContent = "抽中赛道 · " + draw.winner;
+    } catch {
+      result.textContent = "未能读取抽图结果，请刷新查看抽取记录。";
+    } finally {
+      busy = false;
+      for (const button of [...buttons, zoom]) button.disabled = false;
+      if (buttons.includes(focused) && document.activeElement === document.body)
+        focused.focus({ preventScroll: true });
+    }
+  });
 }
 
 const voteDeadline = document.querySelector("[data-vote-reload-ms]");

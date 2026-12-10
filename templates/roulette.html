@@ -1,9 +1,17 @@
-{% macro disc(id, label, winner='', animate=false) %}
+{% macro disc(id, label, winner='', spin=false, form_id=none, disabled=false) %}
   <div class="wheel-frame">
     <div class="pointer" aria-hidden="true"></div>
     <canvas id="{{ id }}" width="1440" height="1440" role="img" aria-label="{{ label }}"
-            {% if winner %}data-winner="{{ winner }}"{% endif %}{% if animate %} data-animate{% endif %}></canvas>
-    <img class="wheel-badge" src="{{ url_for('static', filename='mark.svg', v=4) }}" alt="">
+            {% if winner %}data-winner="{{ winner }}"{% endif %}></canvas>
+    {% if spin %}
+      <button class="wheel-badge wheel-hub light" id="{{ id }}-spin" aria-label="点击 YX 标志抽图"
+              {% if form_id %}type="submit" form="{{ form_id }}"{% else %}type="button"{% endif %}
+              {% if disabled %}disabled{% endif %}>
+        <img src="{{ url_for('static', filename='mark.svg', v=4) }}" alt="">
+      </button>
+    {% else %}
+      <img class="wheel-badge" src="{{ url_for('static', filename='mark.svg', v=4) }}" alt="">
+    {% endif %}
   </div>
 {% endmacro %}
 

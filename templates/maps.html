@@ -8,7 +8,7 @@
     {{ badge(maps|length~' 张赛道') }}
   {% endcall %}
   <section id="roulette" class="roulette panel">
-    {{ disc('map-wheel', '地图抽取转盘') }}
+    {{ disc('map-wheel', '地图抽取转盘', spin=true, disabled=true) }}
     <div>
       <div class="eyebrow">MAP ROULETTE</div>
       <h2>地图转盘</h2>

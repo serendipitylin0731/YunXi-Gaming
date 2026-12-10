@@ -494,6 +494,37 @@ class Workflows(unittest.TestCase):
         pic = self.scalar("SELECT photo FROM news")
         self.assertEqual(self.admin.get(f"/media/{pic}").mimetype, "image/webp")
 
+    def test_weekly_draw_returns_result_and_ballot_without_redirect(self):
+        self.post(self.admin, "/weeks", title="转盘作业", deadline="2099-12-15T20:00")
+        path = "/weeks/1"
+        with self.admin.session_transaction() as session:
+            csrf = session["csrf"]
+        for index in range(2):
+            with patch(
+                "yunxi.weeks.secrets.choice",
+                side_effect=lambda pool, index=index: pool[index],
+            ):
+                response = self.admin.post(
+                    path,
+                    data={"_csrf": csrf, "action": "draw"},
+                    headers={"Accept": "application/json"},
+                )
+            self.assertEqual(response.status_code, 200)
+            payload = response.get_json()
+            self.assertEqual(len(payload["draws"]), index + 1)
+            self.assertEqual(payload["draws"][-1]["map"], payload["map"])
+            self.assertEqual(payload["draws"][-1]["name"], payload["winner"])
+            self.assertIn(payload["winner"], payload["pool"])
+            self.assertEqual(len(payload["candidate_ids"]), index + 1)
+        self.db.execute("UPDATE weeks SET state='open', map=1 WHERE id=1")
+        conflict = self.admin.post(
+            path,
+            data={"_csrf": csrf, "action": "draw"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(self.scalar("SELECT count(*) FROM draws WHERE week=1"), 2)
+
     def test_week_vote_replacement_ranking_and_raffle(self):
         _, member = self.person("1002", "云曦")
         self.post(self.admin, "/weeks", title="周末计时", deadline="2099-12-15T20:00")
