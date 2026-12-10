@@ -173,8 +173,7 @@ h2 svg {
   flex-shrink: 0;
 }
 .brand b,
-.brand small,
-.rail-foot b {
+.brand small {
   display: block;
 }
 .brand b {
@@ -217,7 +216,7 @@ h2 svg {
   background: #304863;
 }
 .rail-toggle {
-  margin: auto 15px 0;
+  margin: auto 15px 16px;
   min-height: 44px;
   flex-shrink: 0;
   gap: 12px;
@@ -246,8 +245,7 @@ h2 svg {
   width: 44px;
   height: 38px;
 }
-[data-rail="compact"]
-  :is(.brand span, .rail nav span, .rail-toggle span, .rail-foot) {
+[data-rail="compact"] :is(.brand span, .rail nav span, .rail-toggle span) {
   display: none;
 }
 [data-rail="compact"] .rail nav {
@@ -263,29 +261,6 @@ h2 svg {
 }
 [data-rail="compact"] .rail-toggle svg {
   transform: scaleX(-1);
-}
-.rail-foot {
-  margin: 8px 20px 24px;
-  padding: 20px 3px 0;
-  border-top: 1px solid #3b506b;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  color: #a5b6cb;
-  font-size: 0.75rem;
-  line-height: 1.7;
-}
-.rail-foot b {
-  font-weight: 500;
-  color: #d4dfec;
-}
-.checker {
-  width: 25px;
-  height: 20px;
-  display: inline-block;
-  transform: skew(-10deg);
-  background: repeating-conic-gradient(#a3b6cc 0 25%, transparent 0 50%) 0/10px
-    10px;
 }
 .workspace {
   margin-left: var(--rail);
@@ -1028,9 +1003,6 @@ tr:last-child td {
   }
   main {
     padding-top: 23px;
-  }
-  .rail-foot {
-    margin-bottom: 22px;
   }
 }
 @media (max-width: 620px) {

@@ -27,14 +27,20 @@ main:has(.home-dashboard) {
   flex: 1;
   min-height: 0;
   min-width: 0;
-  grid-template-rows: clamp(118px, 17vh, 152px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: var(--home-gap);
+}
+.home-welcome {
+  flex: none;
+  align-self: start;
+  padding-block: 3px;
+  font-size: clamp(1.65rem, 3vw, 2.6rem);
+  letter-spacing: 0.015em;
 }
 .home-pager {
   display: none;
 }
-.home-body,
-.home-overview {
+.home-body {
   display: grid;
   grid-template-columns: var(--home-columns);
   gap: var(--home-gap);
@@ -45,7 +51,7 @@ main:has(.home-dashboard) {
   display: grid;
   min-height: 0;
   min-width: 0;
-  grid-template-rows: auto auto;
+  grid-template-rows: clamp(116px, 19vh, 158px) auto auto;
   align-content: start;
   gap: var(--home-gap);
 }
@@ -61,6 +67,8 @@ main:has(.home-dashboard) {
 }
 .home-dashboard .home-overview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 0.46fr);
+  gap: var(--home-gap);
 }
 .home-news,
 .home-profile {
@@ -234,7 +242,7 @@ main:has(.home-dashboard) {
   white-space: nowrap;
 }
 .home-dashboard .home-races {
-  min-height: clamp(164px, 25vh, 230px);
+  min-height: clamp(128px, 23vh, 190px);
 }
 .home-race-row {
   display: grid;
@@ -397,7 +405,7 @@ main:has(.home-dashboard) {
   .home-dashboard .panel {
     padding: 12px;
   }
-  .home-overview {
+  .home-dashboard .home-overview {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
@@ -434,10 +442,39 @@ main:has(.home-dashboard) {
   }
 }
 @media (max-height: 420px) {
+  .home-dashboard .home-weekly {
+    padding-block: 8px;
+  }
+  .home-assignment .home-week-link img {
+    height: 40px;
+  }
+  .home-board {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
   .home-board tbody tr:nth-child(n + 3) {
     display: none;
   }
   .home-race-row {
     padding-block: 5px;
+  }
+}
+@media (max-height: 420px) and (min-width: 560px) {
+  .home-assignment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .home-assignment .home-week-link {
+    min-width: 0;
+  }
+  .home-assignment .home-deadline {
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .home-board :is(td, th) {
+    padding-block: 1px;
   }
 }
