@@ -52,7 +52,7 @@
       </div>
       <div class="week-draw">
         <div>
-          {{ reel('weekly-reel', winner=draws[-1] if draws else none, form_id='weekly-draw', disabled=not pool) }}
+          {{ reel('weekly-reel', winner=draws[-1] if draws else none) }}
           <script type="application/json" id="weekly-tracks">{{ reel_tracks|tojson }}</script>
         </div>
         <div class="week-draw-controls">
@@ -65,9 +65,7 @@
             </form>
             <button id="weekly-reel-pool" type="button" class="light" aria-haspopup="dialog" hidden>查看图池</button>
           </div>
-          <output class="weekly-result" id="weekly-result" aria-live="polite">
-            {{ '抽中赛道 · '~draws[-1].name if draws else '等待抽取' }}
-          </output>
+          <output class="reel-status" id="weekly-result" aria-live="polite"></output>
           <div id="weekly-history" {% if not draws %}hidden{% endif %}>
             <h3>抽取记录</h3>
             <div class="chips" id="weekly-history-items">

@@ -16,13 +16,13 @@
       <p id="pool-count" aria-live="polite"></p>
     </header>
     <div class="draw-stage">
-      {{ reel('map-reel', disabled=true) }}
+      {{ reel('map-reel') }}
       <div class="inline">
-        <button id="spin" type="button">{{ icon('map', 17) }} 开始抽图</button>
+        <button id="spin" type="button" disabled>{{ icon('map', 17) }} 开始抽图</button>
         <button type="button" id="reset-reel" class="light">重置</button>
         <button type="button" id="map-reel-pool" class="light" aria-haspopup="dialog" hidden>查看图池</button>
       </div>
-      <output id="spin-result" aria-live="polite">等待抽取</output>
+      <output class="reel-status" id="spin-result" aria-live="polite"></output>
     </div>
     <div>
       {{ filters('map',tags,multi=true) }}

@@ -20,12 +20,10 @@
 .draw-panel output {
   color: #cbd9ea;
 }
-.draw-panel output {
-  display: block;
-  min-height: 1.5em;
-}
-.draw-panel .inline {
-  margin: 10px 0 6px;
+.draw-stage > .inline {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
 }
 .draw-panel #spin {
   background: var(--accent);
@@ -51,11 +49,8 @@
 }
 .track-reel {
   --reel-gap: clamp(5px, 0.9vh, 9px);
-  --reel-card-height: clamp(96px, 18vh, 146px);
   --reel-preview-height: clamp(13px, 2.8vh, 23px);
-  display: grid;
-  justify-items: center;
-  gap: 10px;
+  container-type: inline-size;
   min-width: 0;
   padding: 10px;
   border: 1px solid #547193;
@@ -63,6 +58,7 @@
   background: #172639;
 }
 .reel-viewport {
+  --reel-card-height: calc(100cqw / 1.95 + 2.25rem);
   position: relative;
   width: 100%;
   height: calc(var(--reel-card-height) + 2 * (var(--reel-preview-height) + var(--reel-gap)));
@@ -80,7 +76,15 @@
 .reel-strip .reel-card {
   flex: 0 0 var(--reel-card-height);
   min-height: 0;
-  aspect-ratio: auto;
+}
+.reel-strip .reel-card img {
+  height: 100%;
+}
+.reel-preview .reel-caption {
+  display: none;
+}
+.reel-strip .reel-preview img {
+  object-fit: cover;
 }
 .reel-viewport::after {
   content: "";
@@ -96,68 +100,52 @@
   pointer-events: none;
 }
 .reel-card {
-  position: relative;
   display: grid;
-  align-items: end;
+  grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
   min-width: 0;
-  min-height: 72px;
-  aspect-ratio: 1.45;
   border-radius: 6px;
   background: #22364f;
 }
 .reel-card img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  min-height: 0;
+  object-fit: contain;
+  background: #101c2b;
 }
-.reel-card span,
-.reel-name {
-  position: relative;
-  z-index: 1;
-  padding: 5px 7px;
-  background: rgb(12 22 35 / 85%);
+.reel-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px 8px;
+  min-height: 2.25rem;
+  padding: 5px 9px;
   color: #f4f7fc;
   font-size: 0.82rem;
-  font-weight: 650;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+.reel-stars {
+  display: flex;
+  gap: 2px;
+}
+.reel-star {
+  width: 12px;
+  height: 12px;
+  background: #f5cc73;
+  clip-path: polygon(50% 0, 65% 34%, 100% 38%, 74% 63%, 82% 100%, 50% 80%, 18% 100%, 26% 63%, 0 38%, 35% 34%);
 }
 .reel-marker {
   position: absolute;
   z-index: 1;
   inset: 50% 0 auto;
-  display: grid;
-  align-items: end;
   height: var(--reel-card-height);
-  overflow: hidden;
   transform: translateY(-50%);
-  border: 2px solid #bdcfe4;
+  outline: 2px solid #bdcfe4;
   border-radius: 6px;
   pointer-events: none;
-}
-.reel-marker::before,
-.reel-marker::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 50%;
-  width: 8px;
-  height: 16px;
-  transform: translateY(-50%);
-  background: #bdcfe4;
-}
-.reel-marker::before {
-  inset-inline-start: 0;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-.reel-marker::after {
-  inset-inline-end: 0;
-  clip-path: polygon(100% 0, 100% 100%, 0 50%);
-}
-.reel-name:empty {
-  display: none;
 }
 .reel-empty {
   position: absolute;
@@ -168,19 +156,18 @@
   background: #101c2b;
   color: #d6e3f1;
 }
-.track-reel .reel-start {
-  width: 68px;
-  min-height: 38px;
-  padding: 4px 12px;
-  border-color: #7593b6;
-  background: #2e4969;
+.reel-status:not(.error) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.track-reel .reel-start:hover {
-  background: #425e81;
-}
-.reel-start img {
-  width: 38px;
-  height: 27px;
+.reel-status.error {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
 }
 .reel-pool-list {
   display: grid;
@@ -193,8 +180,20 @@
 .reel-pool-list [aria-current] {
   outline: 2px solid var(--focus);
 }
+.reel-pool-list img {
+  aspect-ratio: 1.95;
+}
 @media (max-width: 930px) {
   .draw-panel {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .draw-stage > .inline {
+    gap: 7px;
+  }
+  .draw-stage > .inline button {
+    padding-inline: 0.65rem;
+    white-space: nowrap;
   }
 }

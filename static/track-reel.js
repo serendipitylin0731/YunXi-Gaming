@@ -3,7 +3,6 @@
 class TrackReel {
   constructor(element, poolButton) {
     this.strip = element.querySelector(".reel-strip");
-    this.name = element.querySelector(".reel-name");
     this.empty = element.querySelector(".reel-empty");
     this.dialog = document.getElementById("reel-pool");
     this.tracks = [];
@@ -45,21 +44,37 @@ class TrackReel {
     image.src = track.image;
     image.alt = "";
     image.decoding = "async";
-    card.append(image);
-    if (inPool) {
-      image.loading = "lazy";
-      const label = document.createElement("span");
-      label.textContent = track.name;
-      card.append(label);
+    if (inPool) image.loading = "lazy";
+    const caption = document.createElement("div");
+    caption.className = "reel-caption";
+    const name = document.createElement("strong");
+    name.textContent = track.name;
+    const stars = document.createElement("span");
+    stars.className = "reel-stars";
+    stars.setAttribute("role", "img");
+    stars.setAttribute("aria-label", `${track.stars} 星`);
+    for (let i = 0; i < track.stars; i++) {
+      const icon = document.createElement("span");
+      icon.className = "reel-star";
+      stars.append(icon);
     }
+    caption.append(name, stars);
+    card.append(image, caption);
     return card;
+  }
+
+  previewCards(tracks) {
+    return tracks.map((track, index) => {
+      const card = this.card(track);
+      card.classList.toggle("reel-preview", index !== 1);
+      return card;
+    });
   }
 
   show(track) {
     this.preview = this.neighbors(track);
-    this.strip.replaceChildren(...this.preview.map((item) => this.card(item)));
+    this.strip.replaceChildren(...this.previewCards(this.preview));
     this.strip.style.transform = this.center(1);
-    this.name.textContent = track?.name ?? "";
     this.empty.hidden = Boolean(track);
   }
 
@@ -81,9 +96,13 @@ class TrackReel {
       this.tracks[(index + step + 2) % this.tracks.length],
     );
     const stopped = this.neighbors(track);
-    const cards = [...stopped, ...steps, ...this.preview].map((item) => this.card(item));
+    const finalCards = this.previewCards(stopped);
+    const cards = [
+      ...finalCards,
+      ...steps.map((track) => this.card(track)),
+      ...this.previewCards(this.preview),
+    ];
     this.strip.replaceChildren(...cards);
-    this.name.textContent = "";
     this.empty.hidden = true;
     const animation = this.strip.animate(
       [
@@ -94,10 +113,9 @@ class TrackReel {
     );
     await animation.finished;
     this.preview = stopped;
-    this.strip.replaceChildren(...cards.slice(0, 3));
+    this.strip.replaceChildren(...finalCards);
     this.strip.style.transform = this.center(1);
     animation.cancel();
-    this.name.textContent = track.name;
     this.winner = track.name;
   }
 

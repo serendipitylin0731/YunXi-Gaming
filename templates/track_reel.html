@@ -1,17 +1,12 @@
 {% from 'ui.html' import form_dialog %}
 
-{% macro reel(id, winner=none, form_id=none, disabled=false) %}
-  <div id="{{ id }}" class="track-reel"{% if winner %} data-winner="{{ winner.name }}" data-winner-image="{{ winner.image }}"{% endif %}>
+{% macro reel(id, winner=none) %}
+  <div id="{{ id }}" class="track-reel"{% if winner %} data-winner="{{ winner.name }}" data-winner-image="{{ winner.image }}" data-winner-stars="{{ winner.stars }}"{% endif %}>
     <div class="reel-viewport" aria-hidden="true">
       <div class="reel-strip"></div>
-      <div class="reel-marker"><span class="reel-name"></span></div>
+      <span class="reel-marker"></span>
       <span class="reel-empty" hidden>无可抽赛道</span>
     </div>
-    <button class="reel-start light" id="{{ id }}-spin" aria-label="点击 YX 标志抽图"
-            {% if form_id %}type="submit" form="{{ form_id }}"{% else %}type="button"{% endif %}
-            {% if disabled %}disabled{% endif %}>
-      <img src="{{ url_for('static', filename='mark.svg', v=4) }}" alt="">
-    </button>
   </div>
 {% endmacro %}
 

@@ -74,14 +74,14 @@ def validate_vote_deadline(week):
 
 def week_draws(key):
     return rows(
-        """SELECT d.id,m.id map,m.name,m.image FROM draws d JOIN maps m ON m.id=d.map
+        """SELECT d.id,m.id map,m.name,m.image,m.stars FROM draws d JOIN maps m ON m.id=d.map
            WHERE d.week=? ORDER BY d.id""",
         (key,),
     )
 
 
 def reel_tracks(pool):
-    return [{"name": track["name"], "image": track["image"]} for track in pool]
+    return [{key: track[key] for key in ("name", "image", "stars")} for track in pool]
 
 
 def delete_week(key):
