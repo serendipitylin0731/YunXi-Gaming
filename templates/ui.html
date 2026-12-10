@@ -42,18 +42,6 @@
     {{ caller() if caller is defined }}
   </div>
 {% endmacro %}
-{% macro mapselect(maps,name,selected=none) %}
-  <select name="{{ name }}" required>
-    {% for m in maps %}
-      <option data-name="{{ m.name }}"
-              value="{{ m.id }}"
-              {% if m.id==selected %}selected{% endif %}>
-        {{ m.name }}
-        {% if m.stars %}· {{ m.stars }} 星{% endif %}
-      </option>
-    {% endfor %}
-  </select>
-{% endmacro %}
 {% macro tagselect(current='',allow_empty=true) %}
   <select name="tag">
     {% if allow_empty %}
@@ -66,7 +54,7 @@
 {% endmacro %}
 {% macro timeinput(name,value='') %}
   <input name="{{ name }}"
-         placeholder="1.32.08"
+         placeholder="{{ '1.46.38' if name=='city' else '1.32.08' }}"
          pattern="[0-9]\.[0-5][0-9]\.[0-9]{2}"
          maxlength="7"
          value="{{ value or '' }}"

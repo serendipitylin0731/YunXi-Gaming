@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head,token,badge,empty with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}赛事中心{% endblock %}
 {% block content %}
   {{ head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') }}
@@ -68,22 +69,7 @@
           </select>
         </label>
         <div id="choose-pool">
-          <label>
-            按标签勾选<select id="race-tag">
-            <option value="">选择标签</option>
-            {% for t in tags %}
-              <option>{{ t }}</option>
-            {% endfor %}
-            </select>
-          </label>
-          <div class="chips pool-checks">
-            {% for p in maps %}
-              <label>
-                <input type="checkbox" name="pool" value="{{ p.id }}" data-tag="{{ p.tag }}">
-                {{ p.name }}
-              </label>
-            {% endfor %}
-          </div>
+          {{ mapselect(maps, 'pool', '自定义比赛图池', multiple=true) }}
         </div>
         <button>提交比赛申请</button>
       </form>
@@ -109,4 +95,5 @@
       {{ empty('暂无比赛', '比赛申请通过后，全队均可查看赛程与战报。', 'trophy') }}
     </section>
   {% endfor %}
+  {% if g.user and g.user.city %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}

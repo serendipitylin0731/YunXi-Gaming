@@ -53,21 +53,17 @@ if (byId("kind")) {
     toggleFields(byId("choose-pool"), byId("pool-mode").value === "custom");
   byId("kind").addEventListener("change", syncKind);
   byId("pool-mode").addEventListener("change", syncPool);
-  byId("race-tag").addEventListener("change", (event) => {
-    if (event.target.value) {
-      for (const box of document.querySelectorAll("[name=pool]")) {
-        if (box.dataset.tag === event.target.value) box.checked = true;
-      }
-    }
-    event.target.value = "";
-  });
   syncKind();
   syncPool();
 }
 for (const btn of document.querySelectorAll(".random-map")) {
   btn.addEventListener("click", () => {
     const select = btn.form.elements.map;
-    if (select.length) select.selectedIndex = randomIndex(select.length);
+    const options = Array.from(select.options).filter((option) => option.value);
+    if (options.length) {
+      select.value = options[randomIndex(options.length)].value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
   });
 }
 
@@ -148,7 +144,7 @@ function animateResult(canvas, pool, winner, done) {
 }
 
 if (byId("map-wheel")) {
-  const cards = Array.from(document.querySelectorAll(".map-card"));
+  const cards = Array.from(document.querySelectorAll(".catalog .map-card"));
   const wheel = byId("map-wheel");
   const repeat = byId("repeat");
   const used = new Set();
@@ -165,13 +161,10 @@ if (byId("map-wheel")) {
   function refresh(redraw = true) {
     pool = [];
     let shown = 0;
+    const matches = trackFilter("map");
     for (const card of cards) {
       const d = card.dataset;
-      const tag = byId("map-tag").value;
-      card.hidden =
-        !d.name.includes(byId("map-search").value.trim()) ||
-        (tag && (d.tag || "-") !== tag) ||
-        (byId("map-stars").value && d.stars !== byId("map-stars").value);
+      card.hidden = !matches(d);
       if (!card.hidden) {
         shown++;
         if (
@@ -220,7 +213,7 @@ if (byId("map-wheel")) {
 const weeklyWheel = byId("weekly-wheel");
 if (weeklyWheel) {
   const tracks = Array.from(
-    document.querySelectorAll(".week-select option"),
+    document.querySelectorAll(".week-select option[data-name]"),
   ).map((o) => o.dataset.name);
   if (weeklyWheel.dataset.winner) {
     animateResult(weeklyWheel, tracks, weeklyWheel.dataset.winner, () => {});

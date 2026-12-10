@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,mapselect,empty with context %}
+{% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,empty with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}周作业详情{% endblock %}
 {% block content %}
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
@@ -63,14 +64,7 @@
         <form method="post" class="stack">
           {{ token() }}
           {{ act("poll") }}
-          <div class="chips">
-            {% for id,name in choices.items() %}
-              <label>
-                <input type="checkbox" name="choice" value="{{ id }}">
-                {{ name }}
-              </label>
-            {% endfor %}
-          </div>
+          {{ mapselect(choices, 'choice', '投票候选赛道', multiple=true, minimum=2) }}
           <button>开启匿名投票</button>
         </form>
       {% endif %}
@@ -80,7 +74,7 @@
       <form method="post" class="bar">
         {{ token() }}
         {{ act("select") }}
-        <label class="week-select">本期赛道{{ mapselect(pool,'map',draws[-1].map if draws else none) }}</label>
+        <div class="week-select">{{ mapselect(pool,'map','本期赛道',draws[-1].map if draws else none) }}</div>
         <button>确定并开放提交</button>
       </form>
     </section>
@@ -90,20 +84,17 @@
       <h2>匿名投票</h2>
       {% for o in options %}
         <div class="bar">
-          <b>
-            {{ o.name }}
-          </b>
-          <span>{{ o.votes }} 票</span>
-          {% if state=="vote" and g.user and g.user.city and not voted %}
-            <form method="post">
-              {{ token() }}
-              {{ act("vote") }}
-              <input type="hidden" name="choice" value="{{ o.map }}">
-              <button class="small light">投给此图</button>
-            </form>
-          {% endif %}
+          <img class="track-thumb" src="{{ o.image }}" alt="" loading="lazy">
+          <b>{{ o.name }}</b><small>{{ o.stars }} 星</small><span>{{ o.votes }} 票</span>
         </div>
       {% endfor %}
+      {% if state=='vote' and g.user and g.user.city and not voted %}
+        <form method="post" class="bar">
+          {{ token() }}{{ act('vote') }}
+          {{ mapselect(options, 'choice', '投票赛道') }}
+          <button>提交匿名投票</button>
+        </form>
+      {% endif %}
       {% if voted %}
         <p class="muted">你的选票已计入。</p>
       {% endif %}
@@ -111,13 +102,7 @@
         <form method="post" class="bar">
           {{ token() }}
           {{ act("finalize") }}
-          <label>
-            票选胜出赛道<select name="map">
-            {% for o in options if o.votes==options[0].votes %}
-              <option value="{{ o.map }}">{{ o.name }}</option>
-            {% endfor %}
-            </select>
-          </label>
+          {{ mapselect(options|selectattr('votes','equalto',options[0].votes)|list, 'map', '票选胜出赛道') }}
           <button>结束投票并开放提交</button>
         </form>
       {% endif %}
@@ -206,4 +191,6 @@
       </div>
     </details>
   {% endif %}
+  {% if state=='draft' %}{{ dialog(pool,tags) }}
+  {% elif state=='vote' and g.user and g.user.city and (not voted or is_admin) %}{{ dialog(options,tags) }}{% endif %}
 {% endblock %}

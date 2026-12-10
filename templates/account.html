@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,timeinput,mapselect,head with context %}
+{% from 'ui.html' import token,timeinput,head with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}个人资料{% endblock %}
 {% block content %}
   {{ head(g.user.nick) }}
@@ -21,7 +22,7 @@
         <label>11城成绩{{ timeinput('city',g.user.city) }}</label>
         {% for n in (1,2) %}
           <div class="fields">
-            <label>第 {{ n }} 张王图{{ mapselect(maps,'ace'~n,g.user['ace'~n]) }}</label>
+            {{ mapselect(maps, 'ace'~n, '第 '~n~' 张王图', g.user['ace'~n]) }}
             <label>个人成绩{{ timeinput('t'~n,g.user['t'~n]) }}</label>
           </div>
         {% endfor %}
@@ -31,4 +32,5 @@
       <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
     {% endif %}
   </section>
+  {% if g.user.status=='approved' %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}

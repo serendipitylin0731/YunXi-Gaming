@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,tagselect,mapselect,icon with context %}
+{% from 'ui.html' import token,act,head,badge,tagselect,icon with context %}
+{% from 'track_picker.html' import mapselect, dialog, cards, filters %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
   {% call head('赛道图鉴','浏览赛道、筛选图池，或为下一局随机抽图。') %}
@@ -60,7 +61,7 @@
             {{ token() }}
             {{ act("edit") }}
             <h3>单图标签</h3>
-            <label>赛道{{ mapselect(maps,'map') }}</label>
+            {{ mapselect(maps, 'map', '赛道') }}
             <label>标签{{ tagselect() }}</label>
             <button>保存标签</button>
           </form>
@@ -73,6 +74,7 @@
               完整名单<textarea name="names" rows="4" placeholder="按行或逗号分隔赛道名称">
 </textarea>
             </label>
+            {{ mapselect(maps, '', '按地图勾选名单', multiple=true, minimum=0, textfield=true) }}
             <small>保存将替换此标签的完整名单，每张图仅保留一个标签。</small>
             <button>保存名单</button>
           </form>
@@ -85,54 +87,12 @@
       <h2>{{ icon("map") }}赛道列表</h2>
       <span id="shown-count" class="muted"></span>
     </div>
-    <div class="filters">
-      <label>
-        搜索赛道<input type="search" id="map-search" placeholder="输入地图名称">
-      </label>
-      <label>
-        标签<select id="map-tag">
-        <option value="">全部标签</option>
-        {% for t in tags %}
-          <option>{{ t }}</option>
-        {% endfor %}
-        <option value="-">无标签</option>
-        </select>
-      </label>
-      <label>
-        星级<select id="map-stars">
-        <option value="">全部星级</option>
-        {% for s in range(1,8) %}
-          <option value="{{ s }}">{{ s }} 星</option>
-        {% endfor %}
-        </select>
-      </label>
-    </div>
-    <div class="map-grid">
-      {% for m in maps %}
-        <label class="map-card"
-               data-name="{{ m.name }}"
-               data-id="{{ m.id }}"
-               data-tag="{{ m.tag }}"
-               data-stars="{{ m.stars }}">
-          <img src="{{ m.image }}" alt="" loading="lazy">
-          <span class="map-check">
-            <input type="checkbox" aria-label="勾选{{ m.name }}">
-          </span>
-          <span class="map-caption">
-            <b>
-              {{ m.name }}
-            </b>
-            <small>
-              {{ m.stars }} 星{% if m.tag %} · {{ m.tag }}
-      {% endif %}
-    </small>
-  </span>
-  </label>
-{% endfor %}
-</div>
-<p class="muted" id="map-empty" hidden>没有符合条件的赛道。</p>
-</section>
-<p class="source">赛道名称、星级与配图来自<a href="https://speedm.qq.com/web201712/map_list.shtml"
+    {{ filters('map',tags) }}
+    {{ cards(maps) }}
+    <p class="muted" id="map-empty" hidden>没有符合条件的赛道。</p>
+  </section>
+  <p class="source">赛道名称、星级与配图来自<a href="https://speedm.qq.com/web201712/map_list.shtml"
                                  target="_blank"
                                  rel="noopener">腾讯官方赛道图鉴</a>。</p>
+  {% if is_admin %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}

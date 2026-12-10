@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,act,badge,mapselect,empty with context %}
+{% from 'ui.html' import head,token,act,badge,empty with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
 {% macro gameform(s,game=none) %}
   <form method="post" class="game-form stack">
@@ -11,7 +12,7 @@
       <input type="hidden" name="game" value="{{ game.id }}">
     {% endif %}
     <div class="bar">
-      <label>赛道{{ mapselect(pool,'map',game.map if game else none) }}</label>
+      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none) }}
       <button type="button" class="light random-map">从图池抽图</button>
     </div>
     <div class="fields scores">
@@ -68,14 +69,10 @@
       </div>
     {% endif %}
   </section>
-  <details class="panel">
-    <summary>查看比赛图池（{{ pool|length }}）</summary>
-    <div class="chips">
-      {% for p in pool %}
-        <span>{{ p.name }}</span>
-      {% endfor %}
-    </div>
-  </details>
+  <div class="panel">
+    <button type="button" class="light" data-track-browse aria-haspopup="dialog">查看比赛图池（{{ pool|length }}）</button>
+    <noscript>{{ pool|map(attribute='name')|join('、') }}</noscript>
+  </div>
   {% set editing = can and m.state in ('live','finished') %}
   {% for s in stages %}
     <section class="panel">
@@ -264,4 +261,5 @@
       {% endif %}
     </section>
   {% endif %}
+  {{ dialog(pool,tags) }}
 {% endblock %}

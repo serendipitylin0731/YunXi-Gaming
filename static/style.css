@@ -1008,11 +1008,6 @@ tr:last-child td {
   padding: 12px;
   border-radius: 8px;
 }
-.pool-checks {
-  max-height: 245px;
-  overflow: auto;
-  margin-top: 10px;
-}
 .scoreboard {
   background: var(--deep);
   color: white;
@@ -1304,4 +1299,110 @@ tr:last-child td {
 }
 .wheel-frame .pointer {
   filter: drop-shadow(0 2px 2px #142b2c);
+}
+
+.track-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.track-label {
+  font-weight: 550;
+  font-size: 0.9rem;
+}
+.track-trigger {
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 6px 10px;
+  min-height: 43px;
+  text-align: left;
+}
+.track-trigger svg {
+  margin-left: auto;
+}
+.track-thumb {
+  width: 54px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+#track-dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0;
+  width: min(840px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  background: var(--paper);
+  color: var(--ink);
+}
+#track-dialog::backdrop {
+  background: rgb(10 28 30 / 60%);
+}
+.track-dialog-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(780px, calc(100dvh - 28px));
+}
+.track-dialog-body .panel-head,
+.track-dialog-body .filters {
+  margin: 0 0 12px;
+}
+.track-tools,
+.track-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.track-tools {
+  margin: 0 0 10px;
+}
+.track-tools label {
+  flex-direction: row;
+  align-items: center;
+}
+.track-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 3px;
+}
+.track-footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.track-footer span {
+  font-size: 0.88rem;
+}
+#track-dialog .map-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: #496b37;
+}
+#track-dialog .map-card:focus-within {
+  outline: 2px solid var(--ink);
+}
+@media (max-width: 620px) {
+  .track-dialog-body {
+    padding: 12px;
+  }
+  .track-dialog-body .filters {
+    gap: 4px 8px;
+  }
+  .track-tools .small {
+    font-size: 0.8rem;
+  }
+}
+@media (max-height: 500px) {
+  .track-dialog-body {
+    overflow: auto;
+  }
+  .track-results {
+    min-height: 130px;
+  }
 }

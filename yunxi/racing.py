@@ -274,7 +274,7 @@ def routes(app):
             return redirect(url_for("match_page", key=key))
         pool = [
             p
-            for p in rows("SELECT id,name FROM maps ORDER BY name")
+            for p in rows("SELECT * FROM maps ORDER BY name")
             if p["id"] in m["pool"]
         ]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]

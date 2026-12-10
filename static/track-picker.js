@@ -1,0 +1,195 @@
+"use strict";
+
+// The public roulette and the form pickers filter the same map card metadata.
+function trackFilter(prefix) {
+  const value = (suffix) =>
+    document.getElementById(prefix + "-" + suffix).value;
+  const query = value("search").trim().normalize("NFKC").toLowerCase();
+  const stars = value("stars");
+  const tag = value("tag");
+  return ({ name, stars: rating, tag: category }) =>
+    name.normalize("NFKC").toLowerCase().includes(query) &&
+    (!stars || stars === rating) &&
+    (!tag || tag === (category || "-"));
+}
+
+function setupTrackPicker(dialog) {
+  const cards = Array.from(dialog.querySelectorAll(".map-card"));
+  const byTrack = new Map(cards.map((card) => [card.dataset.id, card]));
+  const fields = document.querySelectorAll(".track-field");
+  const search = dialog.querySelector("#picker-search");
+  const stars = dialog.querySelector("#picker-stars");
+  const tag = dialog.querySelector("#picker-tag");
+  const selectedOnly = dialog.querySelector("#picker-selected");
+  const tools = dialog.querySelector(".track-tools");
+  const confirm = dialog.querySelector("#picker-apply");
+  let field, allowed, chosen;
+
+  const selectOf = (field) => field.querySelector(".track-value");
+  const namesOf = (text) =>
+    text.value
+      .split(/[,，、;；\n]+/)
+      .map((name) => name.trim())
+      .filter(Boolean);
+  const valuesOf = (select) =>
+    Array.from(select.selectedOptions).filter((o) => o.value);
+
+  function renderTrigger(field) {
+    const select = selectOf(field);
+    const selected = valuesOf(select);
+    const button = field.querySelector(".track-trigger");
+    const image = button.querySelector("img");
+    const first = selected.length && byTrack.get(selected[0].value);
+    image.hidden = !first;
+    if (first) image.src = first.querySelector("img").getAttribute("src");
+    const summary =
+      selected.length > 1
+        ? "已选 " + selected.length + " 张地图"
+        : first
+          ? first.dataset.name + " · " + first.dataset.stars + " 星"
+          : "选择地图";
+    button.querySelector(".track-selection").textContent = summary;
+    button.setAttribute(
+      "aria-label",
+      field.querySelector(".track-label").textContent + "，" + summary,
+    );
+  }
+
+  function refresh() {
+    const matches = trackFilter("picker");
+    let count = 0;
+    for (const card of cards) {
+      const id = card.dataset.id;
+      const input = card.querySelector("input");
+      input.checked = chosen.has(id);
+      card.hidden =
+        !allowed.has(id) ||
+        !matches(card.dataset) ||
+        (selectedOnly.checked && !input.checked);
+      if (!card.hidden) count++;
+    }
+    dialog.querySelector("#picker-empty").hidden = count !== 0;
+    const minimum = field ? Number(field.dataset.minimum) : 0;
+    dialog.querySelector("#picker-count").textContent =
+      "找到 " +
+      count +
+      " 张" +
+      (field ? " · 已选 " + chosen.size + " 张" : "") +
+      (minimum > 1 && chosen.size < minimum
+        ? "（至少选 " + minimum + " 张）"
+        : "");
+    confirm.disabled = chosen.size < minimum;
+    for (const button of tools.querySelectorAll("[data-mark]"))
+      button.disabled = !count;
+  }
+
+  function open(nextField) {
+    field = nextField;
+    const select = field && selectOf(field);
+    allowed = select
+      ? new Set(Array.from(select.options, (o) => o.value))
+      : new Set(byTrack.keys());
+    chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
+    search.value = stars.value = tag.value = "";
+    selectedOnly.checked = false;
+    tools.hidden = !select?.multiple;
+    confirm.hidden = !select;
+    dialog.querySelector("#track-title").textContent = field
+      ? field.querySelector(".track-label").textContent
+      : "比赛图池";
+    for (const card of cards) {
+      const input = card.querySelector("input");
+      input.type = select && !select.multiple ? "radio" : "checkbox";
+      input.name = "picker-card";
+      input.disabled = !select;
+      card.querySelector(".map-check").hidden = !select;
+    }
+    refresh();
+    dialog.showModal();
+    dialog.querySelector(".track-results").scrollTop = 0;
+    search.focus();
+  }
+
+  for (const container of fields) {
+    const select = selectOf(container);
+    const button = container.querySelector(".track-trigger");
+    if (container.hasAttribute("data-sync-names")) {
+      const text = select.form.elements.names;
+      function syncFromText() {
+        const names = new Set(namesOf(text));
+        for (const o of select.options) o.selected = names.has(o.dataset.name);
+        renderTrigger(container);
+      }
+      text.addEventListener("input", syncFromText);
+      syncFromText();
+    }
+    container.hidden = false;
+    select.hidden = true;
+    button.hidden = false;
+    renderTrigger(container);
+    button.addEventListener("click", () => open(container));
+    select.addEventListener("change", () => renderTrigger(container));
+    select.addEventListener("invalid", (event) => {
+      event.preventDefault();
+      if (!dialog.open && select.form.querySelector(":invalid") === select)
+        open(container);
+    });
+  }
+  document
+    .querySelector("[data-track-browse]")
+    ?.addEventListener("click", () => open(null));
+  for (const control of [search, stars, tag, selectedOnly]) {
+    control.addEventListener("input", () => {
+      refresh();
+      dialog.querySelector(".track-results").scrollTop = 0;
+    });
+  }
+  dialog.querySelector(".map-grid").addEventListener("change", (event) => {
+    const input = event.target;
+    if (!selectOf(field).multiple) chosen.clear();
+    if (input.checked) chosen.add(input.value);
+    else chosen.delete(input.value);
+    refresh();
+  });
+  for (const button of tools.querySelectorAll("[data-mark]")) {
+    button.addEventListener("click", () => {
+      for (const card of cards) {
+        if (card.hidden) continue;
+        if (button.dataset.mark === "yes") chosen.add(card.dataset.id);
+        else chosen.delete(card.dataset.id);
+      }
+      refresh();
+    });
+  }
+  confirm.addEventListener("click", () => {
+    const select = selectOf(field);
+    for (const option of select.options)
+      option.selected = chosen.has(option.value);
+    if (field.hasAttribute("data-sync-names")) {
+      const text = select.form.elements.names;
+      const known = new Set(Array.from(select.options, (o) => o.dataset.name));
+      const unknown = namesOf(text).filter((name) => !known.has(name));
+      text.value = [
+        ...valuesOf(select).map((o) => o.dataset.name),
+        ...unknown,
+      ].join("\n");
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    dialog.close();
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.close();
+    }
+  });
+  dialog
+    .querySelector("[data-close]")
+    .addEventListener("click", () => dialog.close());
+}
+
+const trackDialog = document.getElementById("track-dialog");
+if (trackDialog && typeof trackDialog.showModal === "function")
+  setupTrackPicker(trackDialog);

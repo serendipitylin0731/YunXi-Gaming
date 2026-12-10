@@ -1,0 +1,71 @@
+{% from 'ui.html' import icon %}
+
+{% macro mapselect(maps, name, label, selected=none, multiple=false, minimum=1, textfield=false) %}
+  <div class="track-field" data-minimum="{{ minimum }}"{% if textfield %} data-sync-names hidden{% endif %}>
+    <span class="track-label">{{ label }}</span>
+    <select class="track-value" aria-label="{{ label }}"{% if not textfield %} name="{{ name }}"{% endif %}
+            {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
+      {% if not multiple and selected is none %}<option value="">请选择地图</option>{% endif %}
+      {% for m in maps %}
+        <option value="{{ m.id }}" data-name="{{ m.name }}"{% if m.id==selected %} selected{% endif %}>{{ m.name }} · {{ m.stars }} 星</option>
+      {% endfor %}
+    </select>
+    <button type="button" class="track-trigger light" aria-haspopup="dialog" hidden>
+      <img class="track-thumb" alt="" hidden>
+      <span class="track-selection">选择地图</span>
+      {{ icon('search', 17) }}
+    </button>
+  </div>
+{% endmacro %}
+
+{% macro filters(prefix, tags) %}
+  <div class="filters">
+    <label>搜索赛道<input type="search" id="{{ prefix }}-search" placeholder="输入地图名称" autocomplete="off"></label>
+    <label>星级<select id="{{ prefix }}-stars">
+      <option value="">全部星级</option>
+      {% for n in range(1,8) %}<option value="{{ n }}">{{ n }} 星</option>{% endfor %}
+    </select></label>
+    <label>标签<select id="{{ prefix }}-tag">
+      <option value="">全部标签</option>
+      {% for tag in tags %}<option>{{ tag }}</option>{% endfor %}
+      <option value="-">无标签</option>
+    </select></label>
+  </div>
+{% endmacro %}
+
+{% macro cards(maps) %}
+  <div class="map-grid">
+    {% for m in maps %}
+      <label class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}">
+        <img src="{{ m.image }}" alt="" loading="lazy">
+        <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
+        <span class="map-caption"><b>{{ m.name }}</b><small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag }}{% endif %}</small></span>
+      </label>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro dialog(maps, tags) %}
+  <dialog id="track-dialog" aria-labelledby="track-title">
+    <div class="track-dialog-body">
+      <div class="panel-head">
+        <h2 id="track-title">选择地图</h2>
+        <button type="button" class="light small" data-close>关闭</button>
+      </div>
+      {{ filters('picker',tags) }}
+      <div class="track-tools" hidden>
+        <button type="button" class="light small" data-mark="yes">全选筛选结果</button>
+        <button type="button" class="light small" data-mark="no">取消勾选筛选结果</button>
+        <label><input type="checkbox" id="picker-selected"> 仅看已选</label>
+      </div>
+      <div class="track-results">
+        {{ cards(maps) }}
+        <p class="empty" id="picker-empty" hidden>没有符合条件的赛道。</p>
+      </div>
+      <div class="track-footer">
+        <span class="muted" id="picker-count" aria-live="polite"></span>
+        <button type="button" id="picker-apply">确认选择</button>
+      </div>
+    </div>
+  </dialog>
+{% endmacro %}

@@ -80,6 +80,22 @@ class Workflows(unittest.TestCase):
         self.profile(client)
         return key, client
 
+    def test_track_pickers_reflect_the_current_weekly_pool(self):
+        account = self.admin.get("/account").get_data(as_text=True)
+        self.assertRegex(account, r'name="city"\s+placeholder="1\.46\.38"')
+        self.assertNotIn('data-name="11城"', account)
+        self.post(self.admin, "/weeks", title="本周图池", deadline="2099-12-15T20:00")
+        self.db.executemany(
+            "INSERT INTO draws(week,map) VALUES(1,?)", [(1,), (2,), (3,)]
+        )
+        self.post(self.admin, "/maps", action="edit", map=2, tag="水图")
+        week = self.admin.get("/weeks/1").get_data(as_text=True)
+        self.assertIn('name="choice"', week)
+        self.assertIn('data-name="荒墟日月"', week)
+        self.assertIn('data-name="天工水城"', week)
+        self.assertNotIn('data-name="八闽山海"', week)
+        self.assertIn("八闽山海", week)  # Past draws still list the reclassified track.
+
     def test_access_and_team_transfers(self):
         key = self.register("1002", "新车手")
         waiting = self.login("1002")

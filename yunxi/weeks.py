@@ -174,9 +174,11 @@ def routes(app):
             else []
         )
         options = rows(
-            "SELECT o.*,m.name FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY o.votes DESC,m.name",
+            "SELECT o.*,m.id,m.name,m.image,m.stars,m.tag FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY o.votes DESC,m.name",
             (key,),
         )
+        pool = eligible() if state == "draft" else []
+        drawn_ids = {d["map"] for d in draws}
         return render_template(
             "week.html",
             w=week,
@@ -184,8 +186,8 @@ def routes(app):
             map=get("maps", week["map"]) if week["map"] else None,
             board=leaderboard(key),
             draws=draws,
-            pool=eligible() if state == "draft" else [],
-            choices={d["map"]: d["name"] for d in draws},
+            pool=pool,
+            choices=[m for m in pool if m["id"] in drawn_ids],
             options=options,
             voted=g.user
             and one(
