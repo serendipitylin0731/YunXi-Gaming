@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
-{% from 'roulette.html' import disc, zoom_dialog %}
+{% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}周作业{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css') }}">{% endblock %}
 {% block content %}
@@ -47,13 +47,13 @@
   {% if state=="draft" %}
     <section class="panel" id="weekly-roulette">
       <div class="panel-head">
-        <h2>周作业转盘</h2>
+        <h2>周作业抽图</h2>
         {{ badge(pool|length~' 张可抽') }}
       </div>
       <div class="week-draw">
-        <div class="week-wheel">
-          {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', spin=true, form_id='weekly-draw', disabled=not pool) }}
-          <script type="application/json" id="weekly-tracks">{{ pool|map(attribute='name')|list|tojson }}</script>
+        <div>
+          {{ reel('weekly-reel', winner=draws[-1] if draws else none, form_id='weekly-draw', disabled=not pool) }}
+          <script type="application/json" id="weekly-tracks">{{ reel_tracks|tojson }}</script>
         </div>
         <div class="week-draw-controls">
           <p class="muted">从三星及以上赛道抽取，排除水图、怀旧和道具赛道。</p>
@@ -61,9 +61,9 @@
             <form method="post" id="weekly-draw">
               {{ token() }}
               {{ act("draw") }}
-              <button {% if not pool %}disabled{% endif %}>转盘抽图</button>
+              <button {% if not pool %}disabled{% endif %}>开始抽图</button>
             </form>
-            <button id="open-weekly-wheel" type="button" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
+            <button id="weekly-reel-pool" type="button" class="light" aria-haspopup="dialog" hidden>查看图池</button>
           </div>
           <output class="weekly-result" id="weekly-result" aria-live="polite">
             {{ '抽中赛道 · '~draws[-1].name if draws else '等待抽取' }}
@@ -82,7 +82,7 @@
           </div>
         </div>
       </div>
-      {{ zoom_dialog() }}
+      {{ pool_dialog() }}
       {% call form_dialog('create-week-ballot', '设置匿名投票') %}
         <form method="post" class="stack">
           {{ token() }}

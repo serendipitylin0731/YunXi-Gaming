@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,badge,tagselect,icon,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog, cards, filters, tag_checkboxes %}
-{% from 'roulette.html' import disc, zoom_dialog %}
+{% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
   {% call head('赛道图鉴','浏览赛道、筛选图池，或为下一局随机抽图。') %}
@@ -10,14 +10,23 @@
       {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '') }}{% endif %}
     </div>
   {% endcall %}
-  <section id="roulette" class="roulette panel">
-    {{ disc('map-wheel', '地图抽取转盘', spin=true, disabled=true) }}
-    <div>
-      <div class="eyebrow">MAP ROULETTE</div>
-      <h2>地图转盘</h2>
+  <section id="roulette" class="draw-panel panel">
+    <header class="draw-heading">
+      <h2>赛道抽图</h2>
       <p id="pool-count" aria-live="polite"></p>
+    </header>
+    <div>
+      {{ reel('map-reel', disabled=true) }}
+      <div class="inline">
+        <button id="spin" type="button">{{ icon('map', 17) }} 开始抽图</button>
+        <button type="button" id="reset-reel" class="light">重置</button>
+        <button type="button" id="map-reel-pool" class="light" aria-haspopup="dialog" hidden>查看图池</button>
+      </div>
+      <output id="spin-result" aria-live="polite">等待抽取</output>
+    </div>
+    <div>
       {{ filters('map',tags,multi=true) }}
-      <div class="wheel-options">
+      <div class="draw-options">
         <label>
           <input type="checkbox" id="repeat" checked>
           允许重复
@@ -27,12 +36,6 @@
           仅从下方勾选赛道抽取
         </label>
       </div>
-      <div class="inline">
-        <button id="spin" type="button">{{ icon('wheel', 17) }} 开始抽图</button>
-        <button type="button" id="reset-wheel" class="light">重置</button>
-        <button type="button" id="open-map-wheel" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
-      </div>
-      <output id="spin-result" aria-live="polite">等待抽取</output>
     </div>
   </section>
   {% if is_admin %}
@@ -107,5 +110,5 @@
                                  target="_blank"
                                  rel="noopener">腾讯官方赛道图鉴</a>。</p>
   {% if is_admin %}{{ dialog(maps,tags) }}{% endif %}
-  {{ zoom_dialog() }}
+  {{ pool_dialog() }}
 {% endblock %}

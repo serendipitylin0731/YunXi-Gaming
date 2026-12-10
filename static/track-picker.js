@@ -71,8 +71,7 @@ function setupTrackPicker(dialog) {
   const fields = document.querySelectorAll(".track-field");
   const search = dialog.querySelector("#picker-search");
   const query = bindTrackSearch(search, refreshResults);
-  const stars = dialog.querySelector("#picker-stars");
-  const tag = dialog.querySelector("#picker-tag");
+  const filters = dialog.querySelector("#picker-filters");
   const selectedOnly = dialog.querySelector("#picker-selected");
   const tools = dialog.querySelector(".track-tools");
   const confirm = dialog.querySelector("#picker-apply");
@@ -152,7 +151,8 @@ function setupTrackPicker(dialog) {
       : new Set(byTrack.keys());
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
     query.clear();
-    stars.value = tag.value = "";
+    for (const select of filters.querySelectorAll("select")) select.selectedIndex = 0;
+    for (const box of filters.querySelectorAll('input[type="checkbox"]')) box.checked = false;
     selectedOnly.checked = false;
     tools.hidden = !select?.multiple;
     confirm.hidden = !select;
@@ -206,7 +206,8 @@ function setupTrackPicker(dialog) {
   document
     .querySelector("[data-track-browse]")
     ?.addEventListener("click", () => open(null));
-  for (const control of [stars, tag, selectedOnly]) {
+  const filterInputs = filters.querySelectorAll("input:not([type=search]), select");
+  for (const control of [...filterInputs, selectedOnly]) {
     control.addEventListener("input", refreshResults);
   }
   dialog.querySelector(".map-grid").addEventListener("change", (event) => {

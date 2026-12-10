@@ -96,7 +96,7 @@
 }
 .week-draw {
   display: grid;
-  grid-template-columns: minmax(0, 230px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(14px, 3vw, 30px);
 }
@@ -145,12 +145,8 @@
     width: 78px;
   }
 }
-@media (max-width: 520px) {
+@media (max-width: 760px) {
   .week-draw {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .week-wheel {
-    width: min(100%, 210px);
-    justify-self: center;
   }
 }

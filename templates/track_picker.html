@@ -80,14 +80,14 @@
   </div>
 {% endmacro %}
 
-{% macro dialog(maps, tags) %}
+{% macro dialog(maps, tags, multi_tags=false) %}
   <dialog id="track-dialog" aria-labelledby="track-title">
     <div class="track-dialog-body">
       <div class="panel-head">
         <h2 id="track-title">选择地图</h2>
         <button type="button" class="light small" data-close>关闭</button>
       </div>
-      {{ filters('picker',tags) }}
+      {{ filters('picker',tags,multi=multi_tags) }}
       <div class="track-tools" hidden>
         <button type="button" class="light small" data-mark="yes">全选筛选结果</button>
         <button type="button" class="light small" data-mark="no">取消勾选筛选结果</button>

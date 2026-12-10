@@ -13,6 +13,7 @@ from flask import (
     render_template,
     request,
     session,
+    url_for,
 )
 from werkzeug.security import generate_password_hash
 
@@ -43,18 +44,26 @@ def create_app(data_dir=None):
     @app.before_request
     def load():
         g.user = None
-        if request.endpoint == "static":
+        endpoint = request.endpoint
+        if endpoint == "static":
             return
-        g.db = c.connect(database)
+        requires_login = endpoint not in (None, "home", "login", "register", "media")
+        login_status = 303 if request.method == "POST" else 302
+        user_id = session.get("user")
+        if requires_login and user_id is None:
+            return redirect(url_for("login"), code=login_status)
         if request.method == "POST":
             if not session.get("csrf") or not c.secrets.compare_digest(
                 request.form.get("_csrf", "").encode(), session["csrf"].encode()
             ):
                 abort(400, "表单已过期，请刷新页面。")
-        if request.endpoint in ("home", "weeks_page", "week_page"):
+        g.db = c.connect(database)
+        if endpoint in ("home", "weeks_page", "week_page"):
             weeks.settle_votes()
         g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
-        g.user = c.one("SELECT * FROM users WHERE id=?", (session.get("user"),))
+        g.user = c.one("SELECT * FROM users WHERE id=?", (user_id,))
+        if requires_login and not g.user:
+            return redirect(url_for("login"), code=login_status)
 
     @app.after_request
     def finish(response):
@@ -65,7 +74,10 @@ def create_app(data_dir=None):
                 g.db.rollback()
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
-        if response.mimetype == "text/html":
+        if response.mimetype == "text/html" or request.endpoint in (
+            "media",
+            "race_poster",
+        ):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -115,12 +127,16 @@ def create_app(data_dir=None):
     @app.get("/")
     def home():
         now = c.now()
-        week = c.one(
-            """SELECT w.*, m.name, m.image, m.stars
+        week = (
+            c.one(
+                """SELECT w.*, m.name, m.image, m.stars
                FROM weeks w LEFT JOIN maps m ON m.id=w.map
                WHERE w.state IN ('open','vote') AND w.deadline>?
                ORDER BY (w.state='open') DESC,w.id DESC LIMIT 1""",
-            (now,),
+                (now,),
+            )
+            if g.user
+            else None
         )
         return render_template(
             "home.html",
@@ -135,11 +151,17 @@ def create_app(data_dir=None):
                 """SELECT * FROM matches WHERE state IN ('live','finished')
                    ORDER BY abs(julianday(start)-julianday(?)),id DESC LIMIT 3""",
                 (now,),
-            ),
+            )
+            if g.user
+            else [],
         )
 
     @app.get("/media/<int:key>")
     def media(key):
+        if not g.user:
+            latest = c.one("SELECT photo FROM news ORDER BY id DESC LIMIT 1")
+            if latest is None or latest["photo"] != key:
+                return redirect(url_for("login"))
         img = c.get("media", key)
         return Response(img["content"], mimetype="image/webp")
 

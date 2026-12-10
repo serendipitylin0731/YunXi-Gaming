@@ -15,8 +15,8 @@
       <section class="home-profile" aria-labelledby="home-profile-title">
         <h2 id="home-profile-title">{{ icon('people', 16) }}车队资料</h2>
         <div class="stats">
-          <a href="{{ url_for('team') }}"><b>{{ nmember }}</b><span>已审核成员</span></a>
-          <a href="{{ url_for('maps_page') }}"><b>{{ nmap }}</b><span>收录赛道</span></a>
+          <a href="{{ url_for('team' if g.user else 'login') }}"><b>{{ nmember }}</b><span>已审核成员</span></a>
+          <a href="{{ url_for('maps_page' if g.user else 'login') }}"><b>{{ nmap }}</b><span>收录赛道</span></a>
         </div>
       </section>
     </div>
@@ -30,13 +30,13 @@
         <section class="panel home-news" aria-labelledby="home-news-title">
           <div class="panel-head">
             <h2 id="home-news-title">{{ icon('news') }}车队公告</h2>
-            <a href="{{ url_for('announcements') }}">全部公告</a>
+            {% if g.user %}<a href="{{ url_for('announcements') }}">全部公告</a>{% endif %}
           </div>
           {% if news %}
             {% set item = news[0] %}
             <article class="home-news-item">
               <div class="home-news-title">
-                <h3 id="home-latest-news"><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>
+                <h3 id="home-latest-news">{% if g.user %}<a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3>
                 <time datetime="{{ item.created }}">{{ item.created[:10] }}</time>
               </div>
               {% if item.body or item.photo %}
@@ -53,7 +53,7 @@
         <section class="panel home-races">
           <div class="panel-head">
             <h2>{{ icon('trophy') }}最近赛事</h2>
-            <a href="{{ url_for('matches_page') }}">赛事中心</a>
+            <a href="{{ url_for('matches_page' if g.user else 'login') }}">{{ '赛事中心' if g.user else '登录查看赛事' }}</a>
           </div>
           {% for race in races %}
             <a class="home-race-row" href="{{ url_for('match_page', key=race.id) }}">
@@ -61,20 +61,24 @@
               <time datetime="{{ race.start }}">{{ race.start[:16]|replace('T', ' ') }}</time>
             </a>
           {% else %}
+            {% if g.user %}
             {{ empty('暂无已获批赛事', '成员可前往赛事中心发起比赛。', 'trophy') }}
+            {% else %}
+            {{ empty('登录后查看赛程与战报', '', 'trophy') }}
+            {% endif %}
           {% endfor %}
         </section>
         <section class="panel home-wheel">
-          <div class="home-wheel-icon">{{ icon('wheel', 28) }}</div>
+          <div class="home-wheel-icon">{{ icon('map', 28) }}</div>
           <div class="home-wheel-copy">
-            <h2>地图转盘</h2>
+            <h2>赛道抽图</h2>
             <p>按星级、名称或标签筛选，再从图池随机抽取。</p>
           </div>
-          <a class="button" href="{{ url_for('maps_page') }}#roulette">进入抽图页</a>
+          <a class="button" href="{{ url_for('maps_page', _anchor='roulette') if g.user else url_for('login') }}">{{ '进入抽图页' if g.user else '登录后抽图' }}</a>
         </section>
       </div>
 
-      <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}" aria-labelledby="home-weekly-title">
+      <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page' if g.user else 'login') }}" aria-labelledby="home-weekly-title">
         <div class="panel-head">
           <h2 id="home-weekly-title">{{ icon('flag') }}本期周作业</h2>
         </div>
@@ -97,7 +101,7 @@
             </div>
           {% endif %}
         {% else %}
-          <p class="home-week-empty muted">暂无本期周作业和成绩。</p>
+          <p class="home-week-empty muted">{{ '暂无本期周作业和成绩。' if g.user else '登录后查看本期作业与成绩。' }}</p>
         {% endif %}
       </a>
     </div>

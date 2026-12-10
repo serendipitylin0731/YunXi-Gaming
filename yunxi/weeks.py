@@ -74,10 +74,14 @@ def validate_vote_deadline(week):
 
 def week_draws(key):
     return rows(
-        """SELECT d.id,m.id map,m.name FROM draws d JOIN maps m ON m.id=d.map
+        """SELECT d.id,m.id map,m.name,m.image FROM draws d JOIN maps m ON m.id=d.map
            WHERE d.week=? ORDER BY d.id""",
         (key,),
     )
+
+
+def reel_tracks(pool):
+    return [{"name": track["name"], "image": track["image"]} for track in pool]
 
 
 def delete_week(key):
@@ -195,6 +199,7 @@ def routes(app):
                         "winner": chosen["name"],
                         "map": chosen["id"],
                         "pool": [track["name"] for track in pool],
+                        "tracks": reel_tracks(pool),
                         "draws": [dict(draw) for draw in draws],
                         "candidate_ids": sorted(
                             eligible_ids & {draw["map"] for draw in draws}
@@ -225,7 +230,10 @@ def routes(app):
                 deadline = validate_vote_deadline(week)
                 run("DELETE FROM options WHERE week=?", (key,))
                 run("DELETE FROM voters WHERE week=?", (key,))
-                run("UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?", (deadline, key))
+                run(
+                    "UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?",
+                    (deadline, key),
+                )
                 g.db.executemany(
                     "INSERT INTO options(week,map) VALUES(?,?)",
                     [(key, k) for k in sorted(choices)],
@@ -318,6 +326,7 @@ def routes(app):
             board=leaderboard(key),
             draws=draws,
             pool=pool,
+            reel_tracks=reel_tracks(pool),
             direct_maps=ordered_maps(weekly=True)
             if admin() and state in ("draft", "vote")
             else [],

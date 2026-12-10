@@ -222,8 +222,8 @@ class Workflows(unittest.TestCase):
                 r'class="map-card"\s+data-id="\d+"\s+data-name="([^"]+)"', html
             )
 
-        guest = self.app.test_client()
-        catalog = cards(guest, "/maps")
+        _, viewer = self.person("2003", "图鉴查阅")
+        catalog = cards(viewer, "/maps")
         self.assertEqual(catalog[:4], ["大坝", "滨海沙滩", "中国城", "老街管道"])
         self.assertEqual(cards(self.admin, "/matches"), catalog)
         self.assertEqual(
@@ -251,7 +251,7 @@ class Workflows(unittest.TestCase):
                 photo=photo(),
                 release_date=date_value,
             )
-        ordered = cards(guest, "/maps")
+        ordered = cards(viewer, "/maps")
         self.assertEqual(
             ordered[:7], ["补录旧图", *catalog[:4], "A 练习赛道", "日期未知"]
         )
@@ -272,7 +272,7 @@ class Workflows(unittest.TestCase):
             self.admin, "/maps", action="edit_date", map=key, release_date="2017-12-15"
         )
         self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=?", key), "联赛")
-        self.assertEqual(cards(guest, "/maps")[:2], ["补录旧图", "日期未知"])
+        self.assertEqual(cards(viewer, "/maps")[:2], ["补录旧图", "日期未知"])
         self.post(self.admin, "/maps", action="edit", map=key, tag="水图")
         self.assertEqual(
             self.scalar("SELECT release_date FROM maps WHERE id=?", key), "2017-12-15"
@@ -467,7 +467,7 @@ class Workflows(unittest.TestCase):
             self.scalar("SELECT team FROM users WHERE id=?", applicant_id), 0
         )
         self.assertIn(
-            "管理员队伍", self.app.test_client().get("/team").get_data(as_text=True)
+            "管理员队伍", officer.get("/team").get_data(as_text=True)
         )
 
     def test_announcement_markdown_preview_and_publication(self):
@@ -482,7 +482,7 @@ class Workflows(unittest.TestCase):
         guest = self.app.test_client()
         guest.get("/login")
         _, member = self.person("2001", "队员")
-        self.assertEqual(self.post(guest, path, body=draft).status_code, 403)
+        self.assertEqual(self.post(guest, path, body=draft).location, "/login")
         self.assertEqual(self.post(member, path, body=draft).status_code, 403)
         self.assertEqual(self.admin.post(path, data={"body": draft}).status_code, 400)
         self.assertEqual(self.post(self.admin, path, body="长" * 4001).status_code, 400)
@@ -511,8 +511,8 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(self.scalar("SELECT body FROM news"), draft)
         pic = self.scalar("SELECT photo FROM news")
-        for url in ("/announcements", "/"):
-            page = guest.get(url).get_data(as_text=True)
+        for client, url in ((member, "/announcements"), (guest, "/")):
+            page = client.get(url).get_data(as_text=True)
             self.assertIn(rendered, page)
             self.assertIn(f'src="/media/{pic}"', page)
 
@@ -523,7 +523,7 @@ class Workflows(unittest.TestCase):
         )
         path = "/announcements/2/edit"
         guest = self.app.test_client()
-        self.assertEqual(guest.get(path).status_code, 403)
+        self.assertEqual(guest.get(path).location, "/login")
         _, member = self.person("2002", "车手")
         self.assertEqual(
             self.post(member, path, title="越权", body="测试").status_code, 403
@@ -550,8 +550,8 @@ class Workflows(unittest.TestCase):
             ),
             (photo_id, author, created),
         )
-        for url in ("/", "/announcements"):
-            html = guest.get(url).get_data(as_text=True)
+        for client, url in ((guest, "/"), (member, "/announcements")):
+            html = client.get(url).get_data(as_text=True)
             self.assertIn("训练变更", html)
             self.assertIn("<strong>新时间</strong>", html)
             self.assertIn(f'src="/media/{photo_id}"', html)
@@ -569,7 +569,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(replacement.status_code, 303)
         new_photo = self.scalar("SELECT photo FROM news WHERE id=2")
         self.assertNotEqual(new_photo, photo_id)
-        self.assertEqual(guest.get(f"/media/{photo_id}").status_code, 404)
+        self.assertEqual(member.get(f"/media/{photo_id}").status_code, 404)
         self.assertEqual(guest.get(f"/media/{new_photo}").status_code, 200)
         self.post(
             self.admin,
@@ -580,7 +580,7 @@ class Workflows(unittest.TestCase):
             version=version(path),
         )
         self.assertIsNone(self.scalar("SELECT photo FROM news WHERE id=2"))
-        self.assertEqual(guest.get(f"/media/{new_photo}").status_code, 404)
+        self.assertEqual(member.get(f"/media/{new_photo}").status_code, 404)
 
         older = "/announcements/1/edit"
         self.post(
@@ -654,6 +654,8 @@ class Workflows(unittest.TestCase):
             self.assertEqual(payload["draws"][-1]["map"], payload["map"])
             self.assertEqual(payload["draws"][-1]["name"], payload["winner"])
             self.assertIn(payload["winner"], payload["pool"])
+            self.assertEqual([track["name"] for track in payload["tracks"]], payload["pool"])
+            self.assertTrue(payload["tracks"][index]["image"])
             self.assertEqual(len(payload["candidate_ids"]), index + 1)
         self.db.execute("UPDATE weeks SET state='open', map=1 WHERE id=1")
         conflict = self.admin.post(
@@ -799,7 +801,35 @@ class Workflows(unittest.TestCase):
             home = guest.get("/").get_data(as_text=True)
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
         self.assertEqual(self.scalar("SELECT map FROM weeks"), 2)
-        self.assertIn("八闽山海", home)
+        self.assertNotIn("八闽山海", home)
+        self.assertIn("八闽山海", self.admin.get("/").get_data(as_text=True))
+
+    def test_guest_routes_require_login_and_home_keeps_latest_announcement(self):
+        self.post(self.admin, "/announcements", title="内部旧公告", photo=photo())
+        self.post(self.admin, "/announcements", title="首页公告", photo=photo("blue"))
+        self.post(
+            self.admin, "/weeks", title="登录后可见的作业", deadline="2099-12-20T20:00", map=2
+        )
+        pub = self.scalar("SELECT photo FROM news WHERE id=2")
+        private = self.scalar("SELECT photo FROM news WHERE id=1")
+        guest = self.app.test_client()
+        for path in ("/", "/login", "/register", "/static/mark.svg", f"/media/{pub}"):
+            with closing(guest.get(path)) as response:
+                self.assertEqual(response.status_code, 200, path)
+        home = guest.get("/").get_data(as_text=True)
+        self.assertIn("首页公告", home)
+        self.assertNotIn("登录后可见的作业", home)
+        for path in (
+            "/maps", "/weeks", "/weeks/1", "/matches", "/matches/1",
+            "/matches/1/posters/summary.png", "/announcements", "/team",
+            "/reviews", "/account", f"/media/{private}",
+        ):
+            response = guest.get(path)
+            self.assertEqual(response.location, "/login", path)
+            self.assertEqual(response.status_code, 302, path)
+        self.assertEqual(guest.post("/maps", data={"action": "edit"}).location, "/login")
+        self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
+        self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
     def test_duel_corrections_and_posters(self):
         _, host = self.person("1002", "发起人")
