@@ -495,6 +495,55 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(DISTINCT user) FROM prizes"), 2)
         self.assertEqual(self.scalar("SELECT max(round) FROM prizes"), 2)
 
+    def test_delete_week_cleans_records_and_reserves_old_url(self):
+        user, member = self.person("1002", "参赛成员")
+        self.post(self.admin, "/weeks", title="待删除作业", deadline="2099-12-15T20:00")
+        self.db.execute("UPDATE weeks SET state='open',map=1 WHERE id=1")
+        self.db.execute("INSERT INTO draws(week,map) VALUES(1,1)")
+        self.db.execute("INSERT INTO options VALUES(1,1,1)")
+        self.db.execute("INSERT INTO voters VALUES(1,?)", (user,))
+        self.post(member, "/weeks/1", action="submit", time="2.11.52", photo=photo())
+        self.db.execute(
+            "INSERT INTO prizes(week,round,user,place,lo,hi) VALUES(1,1,?,1,1,1)",
+            (user,),
+        )
+        screenshot = self.scalar("SELECT photo FROM entries WHERE week=1")
+        self.post(self.admin, "/weeks", title="其他作业", deadline="2099-12-18T20:00")
+        self.db.execute("UPDATE weeks SET state='open',map=2 WHERE id=2")
+        self.post(member, "/weeks/2", action="submit", time="2.11.52", photo=photo())
+        other_screenshot = self.scalar("SELECT photo FROM entries WHERE week=2")
+
+        self.assertNotIn(
+            ">删除作业</button>", member.get("/weeks/1").get_data(as_text=True)
+        )
+        self.assertEqual(
+            self.post(member, "/weeks/1", action="delete").status_code, 403
+        )
+        self.assertEqual(
+            self.admin.post("/weeks/1", data={"action": "delete"}).status_code, 400
+        )
+        self.assertIn(
+            ">删除作业</button>", self.admin.get("/weeks/1").get_data(as_text=True)
+        )
+        response = self.post(self.admin, "/weeks/1", action="delete")
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["Location"], "/weeks")
+        self.assertNotIn("待删除作业", self.admin.get("/weeks").get_data(as_text=True))
+        self.assertEqual(self.admin.get("/weeks/1").status_code, 404)
+        self.assertEqual(self.admin.get(f"/media/{screenshot}").status_code, 404)
+        self.assertEqual(self.admin.get(f"/media/{other_screenshot}").status_code, 200)
+        for table in ("draws", "options", "voters", "entries", "prizes"):
+            self.assertEqual(
+                self.scalar(f"SELECT count(*) FROM {table} WHERE week=1"), 0
+            )
+
+        self.post(self.admin, "/weeks/2", action="delete")
+        self.post(self.admin, "/weeks", title="新作业", deadline="2099-12-20T20:00")
+        self.assertEqual(
+            self.post(self.admin, "/weeks/2", action="delete").status_code, 404
+        )
+        self.assertEqual(self.admin.get("/weeks/3").status_code, 200)
+
     def test_existing_poll_can_set_deadline_and_settles_tie_on_homepage(self):
         self.db.execute(
             "INSERT INTO weeks(title, deadline, state) VALUES(?, ?, 'vote')",

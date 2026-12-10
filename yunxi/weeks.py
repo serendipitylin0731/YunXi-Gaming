@@ -59,6 +59,25 @@ def validate_vote_deadline(week):
     return deadline
 
 
+def delete_week(key):
+    photos = rows("SELECT DISTINCT photo FROM entries WHERE week=?", (key,))
+    for table in ("draws", "options", "voters", "entries", "prizes"):
+        run(f"DELETE FROM {table} WHERE week=?", (key,))
+    g.db.executemany(
+        """DELETE FROM media WHERE id=?
+           AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
+           AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
+           AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
+        [(row["photo"],) for row in photos],
+    )
+    # Reserve the old URL so a saved form can never target a future assignment.
+    run(
+        """UPDATE weeks SET state='deleted',title='',deadline='',map=NULL,vote_deadline=NULL
+           WHERE id=?""",
+        (key,),
+    )
+
+
 def routes(app):
     @app.route("/weeks", methods=["GET", "POST"])
     def weeks_page():
@@ -74,7 +93,8 @@ def routes(app):
             return redirect(url_for("week_page", key=key))
         weeks = rows(
             """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id) total
-                      FROM weeks w LEFT JOIN maps m ON m.id=w.map WHERE w.state!='draft' OR ? ORDER BY w.id DESC""",
+                      FROM weeks w LEFT JOIN maps m ON m.id=w.map
+                      WHERE w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
             (admin(),),
         )
         return render_template("weeks.html", weeks=weeks)
@@ -82,11 +102,18 @@ def routes(app):
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):
         week = get("weeks", key)
+        if week["state"] == "deleted":
+            abort(404)
         state = effective(week)
         if state == "draft" and not admin():
             abort(403)
         if request.method == "POST":
             action = request.form.get("action")
+            if action == "delete":
+                require_admin()
+                delete_week(key)
+                flash("周作业已删除。")
+                return redirect(url_for("weeks_page"), code=303)
             if action in (
                 "draw",
                 "select",

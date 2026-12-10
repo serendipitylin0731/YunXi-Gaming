@@ -5,7 +5,15 @@
 {% block title %}周作业详情{% endblock %}
 {% block content %}
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
-    {{ badge(states[state]) }}
+    <div class="inline">
+      {{ badge(states[state]) }}
+      {% if is_admin %}
+        <form method="post" data-confirm="确定删除这期周作业？投票、成绩、截图及抽奖记录会一起删除，无法撤销。">
+          {{ token() }}{{ act('delete') }}
+          <button class="small light">删除作业</button>
+        </form>
+      {% endif %}
+    </div>
   {% endcall %}
   {% if map %}
     <section class="panel week-track">
