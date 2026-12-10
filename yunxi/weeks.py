@@ -5,6 +5,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .core import (
     MAP_ORDER,
+    WEEKLY_MAP_FILTER,
     Invalid,
     admin,
     date_input,
@@ -26,6 +27,13 @@ from .core import (
 )
 
 
+def weekly_map(value):
+    track = get("maps", num(value, "地图"))
+    if "道具" in track["tag"].split(","):
+        raise Invalid("道具赛道不能作为周作业地图。")
+    return track
+
+
 def publish(week, map_id):
     if week["deadline"] <= now():
         raise Invalid("请先将截止时间设在将来。")
@@ -34,21 +42,25 @@ def publish(week, map_id):
 
 def settle_votes():
     cutoff = now()
-    due = "state='vote' AND vote_deadline<=?"
-    if one(f"SELECT 1 FROM weeks WHERE {due} LIMIT 1", (cutoff,)):
+    due = "w.state='vote' AND w.vote_deadline<=?"
+    if one(f"SELECT 1 FROM weeks w WHERE {due} LIMIT 1", (cutoff,)):
         # Break a tie by the first draw of each tied candidate.
         run(
-            f"""UPDATE weeks SET
-                    map=(SELECT o.map FROM options o
-                         WHERE o.week=weeks.id
-                         ORDER BY o.votes DESC,
-                                  (SELECT min(d.id) FROM draws d
-                                   WHERE d.week=o.week AND d.map=o.map) NULLS LAST,
-                                  o.map
-                         LIMIT 1),
-                    state='open'
-                WHERE {due}
-                  AND EXISTS (SELECT 1 FROM options o WHERE o.week=weeks.id)""",
+            f"""WITH winners AS (
+                    SELECT w.id, (SELECT m.id FROM options o JOIN maps m ON m.id=o.map
+                                  WHERE o.week=w.id AND {WEEKLY_MAP_FILTER}
+                                  ORDER BY o.votes DESC,
+                                           (SELECT min(d.id) FROM draws d
+                                            WHERE d.week=o.week AND d.map=o.map) NULLS LAST,
+                                           o.map
+                                  LIMIT 1) AS map_id
+                    FROM weeks w WHERE {due}
+                )
+                UPDATE weeks
+                SET map=winners.map_id,
+                    state=CASE WHEN winners.map_id IS NULL THEN 'draft' ELSE 'open' END,
+                    vote_deadline=CASE WHEN winners.map_id IS NULL THEN NULL ELSE vote_deadline END
+                FROM winners WHERE weeks.id=winners.id""",
             (cutoff,),
         )
 
@@ -96,7 +108,7 @@ def routes(app):
             if deadline <= now():
                 raise Invalid("截止时间需晚于当前时间。")
             selected = request.form.get("map")
-            map_id = get("maps", num(selected, "地图"))["id"] if selected else None
+            map_id = weekly_map(selected)["id"] if selected else None
             key = run(
                 "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
                 (
@@ -114,7 +126,7 @@ def routes(app):
             (admin(),),
         )
         return render_template(
-            "weeks.html", weeks=weeks, maps=ordered_maps() if admin() else []
+            "weeks.html", weeks=weeks, maps=ordered_maps(weekly=True) if admin() else []
         )
 
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
@@ -196,7 +208,7 @@ def routes(app):
                     code=303,
                 )
             elif action == "select" and state in ("draft", "vote"):
-                selected = get("maps", num(request.form.get("map"), "地图"))
+                selected = weekly_map(request.form.get("map"))
                 publish(week, selected["id"])
                 flash(f"已指定「{selected['name']}」，成绩提交已开放。")
             elif action == "poll" and state == "draft":
@@ -210,10 +222,10 @@ def routes(app):
                     or not choices <= {r["id"] for r in eligible()}
                 ):
                     raise Invalid("请从符合条件的历史抽取结果中选择至少两张不同赛道。")
-                run(
-                    "UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?",
-                    (validate_vote_deadline(week), key),
-                )
+                deadline = validate_vote_deadline(week)
+                run("DELETE FROM options WHERE week=?", (key,))
+                run("DELETE FROM voters WHERE week=?", (key,))
+                run("UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?", (deadline, key))
                 g.db.executemany(
                     "INSERT INTO options(week,map) VALUES(?,?)",
                     [(key, k) for k in sorted(choices)],
@@ -226,7 +238,9 @@ def routes(app):
                 ):
                     raise Invalid("你已经投过票。")
                 if not run(
-                    "UPDATE options SET votes=votes+1 WHERE week=? AND map=?", (key, k)
+                    f"""UPDATE options SET votes=votes+1 WHERE week=? AND map=?
+                        AND map IN (SELECT m.id FROM maps m WHERE {WEEKLY_MAP_FILTER})""",
+                    (key, k),
                 ).rowcount:
                     raise Invalid("请选择本次投票的候选赛道。")
                 run("INSERT INTO voters VALUES(?,?)", (key, user["id"]))
@@ -279,10 +293,14 @@ def routes(app):
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
         draws = week_draws(key) if admin() else []
-        options = rows(
-            f"SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY {MAP_ORDER}",
-            (key,),
-        )
+        options = []
+        if state != "draft":
+            allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
+            options = rows(
+                f"""SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map
+                    WHERE week=?{allowed} ORDER BY {MAP_ORDER}""",
+                (key,),
+            )
         pool = eligible() if state == "draft" else []
         drawn_ids = {d["map"] for d in draws}
         vote_deadline = week["vote_deadline"]
@@ -300,7 +318,7 @@ def routes(app):
             board=leaderboard(key),
             draws=draws,
             pool=pool,
-            direct_maps=ordered_maps()
+            direct_maps=ordered_maps(weekly=True)
             if admin() and state in ("draft", "vote")
             else [],
             choices=[m for m in pool if m["id"] in drawn_ids],

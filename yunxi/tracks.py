@@ -106,8 +106,26 @@ def routes(app):
                 g.db.executemany("UPDATE maps SET tag=? WHERE id=?", updates)
             elif action == "edit":
                 k = num(request.form.get("map"), "赛道")
-                get("maps", k)
-                run("UPDATE maps SET tag=? WHERE id=?", (selected_tags(), k))
+                track = get("maps", k)
+                as_json = request.accept_mimetypes.best == "application/json"
+                original = request.form.get("original_tags")
+                if original is not None and original != track["tag"]:
+                    message = "标签已更新，请核对当前标签后再保存。"
+                    if as_json:
+                        return {"error": message, "tag": track["tag"]}, 409
+                    flash(message, "error")
+                    return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
+                try:
+                    tags = selected_tags()
+                except Invalid as error:
+                    if as_json:
+                        return {"error": str(error)}, 400
+                    raise
+                run("UPDATE maps SET tag=? WHERE id=?", (tags, k))
+                if as_json:
+                    return {"tag": tags}
+                flash("赛道标签已保存。")
+                return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
             elif action == "add":
                 name = field("name", "赛道名称")
                 stars = num(request.form.get("stars"), "星级", 1, 7)

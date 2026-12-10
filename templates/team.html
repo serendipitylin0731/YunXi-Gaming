@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,empty,badge with context %}
+{% from 'ui.html' import token,act,head,empty,dialog_button,form_dialog with context %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
@@ -12,6 +12,10 @@
         <h2>
           {{ teams[number] }} <span class="count">{{ members|length }}</span>
         </h2>
+        <div class="inline">
+        {% if number and controls(number,invite=true) %}
+          {{ dialog_button('invite-team-'~number, '发送入队邀请') }}
+        {% endif %}
         {% if number and g.user and g.user.city and g.user.team!=number %}
           <form method="post">
             {{ token() }}
@@ -20,6 +24,7 @@
             <button class="small">申请加入</button>
           </form>
         {% endif %}
+        </div>
       </div>
       {% if members %}
         <div class="table-wrap">
@@ -55,8 +60,8 @@
                 {% if is_admin or controls(number) %}
                   <td>
                     {% if is_admin and (g.user.role=="system" or p.role not in ("admin","system")) %}
-                      <details>
-                        <summary>调整职务</summary>
+                      {{ dialog_button('assign-role-'~p.id, '调整职务') }}
+                      {% call form_dialog('assign-role-'~p.id, '调整职务 · '~p.nick) %}
                         <form class="stack" method="post">
                           {{ token() }}
                           {{ act("assign") }}
@@ -79,7 +84,7 @@
                           <small>队长和考官须归属一队或二队。</small>
                           <button>保存</button>
                         </form>
-                      </details>
+                      {% endcall %}
                     {% endif %}
                     {% if g.user and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
                       <form method="post">
@@ -108,9 +113,8 @@
         {{ empty('暂无成员', '', 'people') }}
       {% endif %}
       {% if number and controls(number,invite=true) %}
-        <details>
-          <summary>发送入队邀请</summary>
-          <form method="post" class="bar">
+        {% call form_dialog('invite-team-'~number, '发送入队邀请 · '~teams[number]) %}
+          <form method="post" class="stack">
             {{ token() }}
             {{ act("invite") }}
             <input type="hidden" name="team" value="{{ number }}">
@@ -123,7 +127,7 @@
             </label>
             <button>发送邀请</button>
           </form>
-        </details>
+        {% endcall %}
       {% endif %}
     </section>
   {% endfor %}

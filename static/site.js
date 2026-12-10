@@ -5,6 +5,13 @@ const reducedMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
 
+document.addEventListener("click", (event) => {
+  const opener = event.target.closest("[data-open-dialog]");
+  if (opener) byId(opener.dataset.openDialog).showModal();
+  const closer = event.target.closest("[data-close-dialog]");
+  if (closer) closer.closest("dialog").close();
+});
+
 function randomIndex(length) {
   const space = 2 ** 32;
   const limit = space - (space % length);
@@ -52,6 +59,80 @@ for (const btn of document.querySelectorAll(".random-map")) {
 
 if (byId("map-wheel")) {
   const cards = Array.from(document.querySelectorAll(".catalog .map-card"));
+  const tagEditor = byId("edit-track-tags");
+  if (tagEditor) {
+    const form = tagEditor.querySelector("form");
+    const save = form.querySelector("button");
+    const close = tagEditor.querySelector("[data-close-dialog]");
+    const message = byId("track-tag-error");
+    const feedback = byId("track-tag-feedback");
+    let editing;
+    let feedbackTimer;
+    function prefill(tag) {
+      form.elements.original_tags.value = tag;
+      const labels = tag.split(",");
+      for (const input of form.querySelectorAll('input[name="tags"]')) {
+        input.checked = labels.includes(input.value);
+      }
+    }
+    function updateCard(card, tag) {
+      if (!card) return;
+      card.dataset.tag = tag;
+      const summary = card.dataset.stars + " 星" + (tag ? " · " + tag.replaceAll(",", "、") : "");
+      card.querySelector("[data-track-summary]").textContent = summary;
+    }
+    document.querySelector(".catalog").addEventListener("click", (event) => {
+      const button = event.target.closest('[data-open-dialog="edit-track-tags"]');
+      if (!button) return;
+      editing = button.previousElementSibling;
+      const track = editing.dataset;
+      form.elements.map.value = track.id;
+      tagEditor.querySelector("h2").textContent = "编辑标签 · " + track.name;
+      message.hidden = true;
+      prefill(track.tag);
+    });
+    tagEditor.addEventListener("cancel", (event) => {
+      if (save.disabled) event.preventDefault();
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      close.disabled = save.disabled = true;
+      message.hidden = true;
+      const position = window.scrollY;
+      try {
+        const response = await fetch(form.getAttribute("action") || location.pathname, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: new FormData(form),
+          redirect: "error",
+        });
+        const result = await response.json();
+        if (typeof result.tag === "string") {
+          updateCard(editing, result.tag);
+          updateCard(document.querySelector(`#track-dialog .map-card[data-id="${editing.dataset.id}"]`), result.tag);
+          prefill(result.tag);
+          refresh(!busy);
+        }
+        if (response.ok) {
+          tagEditor.close();
+          window.scrollTo({ top: position, behavior: "instant" });
+          feedback.hidden = false;
+          feedback.textContent = "赛道标签已保存。";
+          clearTimeout(feedbackTimer);
+          feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 3000);
+        } else {
+          message.textContent = result.error || "标签未保存，请重试。";
+          message.hidden = false;
+        }
+      } catch {
+        message.textContent = "无法确认保存结果，请重试。";
+        message.hidden = false;
+      } finally {
+        close.disabled = save.disabled = false;
+      }
+    });
+  }
   const wheel = new TrackWheel(byId("map-wheel"), byId("open-map-wheel"));
   const repeat = byId("repeat");
   const spinButtons = [byId("spin"), byId("map-wheel-spin")];
@@ -74,6 +155,7 @@ if (byId("map-wheel")) {
     for (const card of cards) {
       const d = card.dataset;
       card.hidden = !matches(d);
+      if (tagEditor) card.parentElement.hidden = card.hidden;
       if (!card.hidden) {
         shown++;
         if (
@@ -147,15 +229,15 @@ if (weeklyForm) {
   const zoom = byId("open-weekly-wheel");
   const wheel = new TrackWheel(canvas, zoom);
   const result = byId("weekly-result");
-  const direct = byId("weekly-map-form").elements.map;
-  const candidateSelect = byId("weekly-ballot").querySelector("select");
+  const direct = byId("weekly-map-form")?.elements.map;
+  const candidateSelect = byId("create-week-ballot").querySelector("select");
   const buttons = [
     weeklyForm.querySelector("button"),
     byId("weekly-wheel-spin"),
   ];
   let busy = false;
   let latestMap = canvas.dataset.winner
-    ? Array.from(direct.options).find(
+    ? Array.from(direct?.options || []).find(
         (option) => option.dataset.name === canvas.dataset.winner,
       )?.value
     : "";
@@ -167,7 +249,7 @@ if (weeklyForm) {
       Array.from(candidateSelect.selectedOptions, (option) => option.value),
     );
     const candidates = new Set(draw.candidate_ids.map(String));
-    const options = Array.from(direct.options)
+    const options = Array.from(direct?.options || [])
       .filter((option) => candidates.has(option.value))
       .map(
         (option) =>
@@ -190,7 +272,7 @@ if (weeklyForm) {
     byId("weekly-history-items").replaceChildren(...history);
     byId("weekly-history").hidden = false;
 
-    if (!direct.value || direct.value === latestMap) {
+    if (direct && (!direct.value || direct.value === latestMap)) {
       direct.value = String(draw.map);
       direct.dispatchEvent(new Event("change", { bubbles: true }));
     }

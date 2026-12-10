@@ -1,11 +1,14 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,tagselect,icon with context %}
+{% from 'ui.html' import token,act,head,badge,tagselect,icon,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog, cards, filters, tag_checkboxes %}
 {% from 'roulette.html' import disc, zoom_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
   {% call head('赛道图鉴','浏览赛道、筛选图池，或为下一局随机抽图。') %}
-    {{ badge(maps|length~' 张赛道') }}
+    <div class="inline">
+      {{ badge(maps|length~' 张赛道') }}
+      {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '') }}{% endif %}
+    </div>
   {% endcall %}
   <section id="roulette" class="roulette panel">
     {{ disc('map-wheel', '地图抽取转盘', spin=true, disabled=true) }}
@@ -33,62 +36,55 @@
     </div>
   </section>
   {% if is_admin %}
-    <details class="panel">
-      <summary>管理图池</summary>
-      <div class="manager-grid">
-        <form class="stack" method="post" enctype="multipart/form-data">
-          {{ token() }}
-          {{ act("add") }}
-          <h3>新增赛道</h3>
-          <label>
-            赛道名称<input name="name" required maxlength="80">
-          </label>
-          <label>
-            星级<input type="number" name="stars" min="1" max="7" required>
-          </label>
-          <label>上线日期（可选）<input type="date" name="release_date"></label>
-          <small>日期未知时，赛道排在同星级末尾。</small>
-          {{ tag_checkboxes(tags, 'tags', 'new-tag') }}
-          <label>
-            赛道图片<input type="file"
-                       name="photo"
-                       accept="image/png,image/jpeg,image/webp"
-                       required>
-          </label>
-          <button>新增赛道</button>
-        </form>
-        <div>
-          <form class="stack" method="post">
-            {{ token() }}
-            {{ act("edit") }}
-            <h3>单图标签</h3>
-            {{ mapselect(maps, 'map', '赛道') }}
-            <div data-track-tags>{{ tag_checkboxes(tags, 'tags', 'edit-tag') }}</div>
-            <button>保存标签</button>
-          </form>
-          <form class="stack" method="post">
-            {{ token() }}{{ act("edit_date") }}
-            <h3>补录或修正上线日期</h3>
-            {{ mapselect(maps, 'map', '调整日期的赛道') }}
-            <label>上线日期<input type="date" name="release_date" data-track-date required></label>
-            <button>保存上线日期</button>
-          </form>
-          <form class="stack" method="post">
-            {{ token() }}
-            {{ act("bulk") }}
-            <h3>批量设置标签</h3>
-            <label>标签{{ tagselect('',false) }}</label>
-            <label>
-              完整名单<textarea name="names" rows="4" placeholder="按行或逗号分隔赛道名称">
-</textarea>
-            </label>
-            {{ mapselect(maps, '', '按地图勾选名单', multiple=true, minimum=0, textfield=true) }}
-            <small>保存将替换此标签的完整名单，其他标签会保留。</small>
-            <button>保存名单</button>
-          </form>
-        </div>
-      </div>
-    </details>
+    {% call form_dialog('add-track', '新增赛道') %}
+      <form class="stack" method="post" enctype="multipart/form-data">
+        {{ token() }}
+        {{ act("add") }}
+        <label>
+          赛道名称<input name="name" required maxlength="80">
+        </label>
+        <label>
+          星级<input type="number" name="stars" min="1" max="7" required>
+        </label>
+        <label>上线日期（可选）<input type="date" name="release_date"></label>
+        <small>日期未知时，赛道排在同星级末尾。</small>
+        {{ tag_checkboxes(tags, 'tags', 'new-tag') }}
+        <label>
+          赛道图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
+        </label>
+        <button>新增赛道</button>
+      </form>
+    {% endcall %}
+    {% call form_dialog('edit-track-tags', '编辑标签') %}
+      <form class="stack" method="post">
+        {{ token() }}{{ act("edit") }}
+        <input type="hidden" name="map">
+        <input type="hidden" name="original_tags">
+        {{ tag_checkboxes(tags, 'tags', 'edit-tag') }}
+        <small>全部取消勾选即可清空标签。</small>
+        <p id="track-tag-error" class="notice error" role="alert" hidden></p>
+        <button>保存标签</button>
+      </form>
+    {% endcall %}
+    {% call form_dialog('edit-track-date', '补录或修正上线日期') %}
+      <form class="stack" method="post">
+        {{ token() }}{{ act("edit_date") }}
+        {{ mapselect(maps, 'map', '调整日期的赛道') }}
+        <label>上线日期<input type="date" name="release_date" data-track-date required></label>
+        <button>保存上线日期</button>
+      </form>
+    {% endcall %}
+    {% call form_dialog('bulk-track-tags', '批量设置标签') %}
+      <form class="stack" method="post">
+        {{ token() }}
+        {{ act("bulk") }}
+        <label>标签{{ tagselect('',false) }}</label>
+        <label>完整名单<textarea name="names" rows="4" placeholder="按行或逗号分隔赛道名称"></textarea></label>
+        {{ mapselect(maps, '', '按地图勾选名单', multiple=true, minimum=0, textfield=true) }}
+        <small>保存将替换此标签的完整名单，其他标签会保留。</small>
+        <button>保存名单</button>
+      </form>
+    {% endcall %}
   {% endif %}
   <section class="panel catalog">
     <div class="panel-head">
@@ -98,10 +94,15 @@
     <div class="inline map-selection-tools">
       <button type="button" id="mark-maps" class="light small">全选筛选结果</button>
       <button type="button" id="invert-maps" class="light small">反选筛选结果</button>
+      {% if is_admin %}
+        {{ dialog_button('edit-track-date', '调整上线日期') }}
+        {{ dialog_button('bulk-track-tags', '批量设置标签') }}
+      {% endif %}
     </div>
-    {{ cards(maps) }}
+    {{ cards(maps, edit_tags=is_admin) }}
     <p class="muted" id="map-empty" hidden>没有符合条件的赛道。</p>
   </section>
+  {% if is_admin %}<output id="track-tag-feedback" class="save-feedback" role="status" hidden></output>{% endif %}
   <p class="source">赛道名称、星级与配图来自<a href="https://speedm.qq.com/web201712/map_list.shtml"
                                  target="_blank"
                                  rel="noopener">腾讯官方赛道图鉴</a>。</p>

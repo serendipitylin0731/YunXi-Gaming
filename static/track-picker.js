@@ -138,13 +138,6 @@ function setupTrackPicker(dialog) {
         dateInput.value = byTrack.get(select.value)?.dataset.releaseDate || "";
       });
     }
-    const tagInputs = select.form.querySelectorAll("[data-track-tags] input");
-    if (tagInputs.length) {
-      select.addEventListener("change", () => {
-        const saved = (byTrack.get(select.value)?.dataset.tag || "").split(",");
-        for (const box of tagInputs) box.checked = saved.includes(box.value);
-      });
-    }
     if (container.hasAttribute("data-sync-names")) {
       const text = select.form.elements.names;
       function syncFromText() {

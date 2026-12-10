@@ -13,7 +13,7 @@ from flask import abort, g, request, session
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parent.parent
-TAGS = ("怀旧", "水图", "联赛", "巅峰赛")
+TAGS = ("怀旧", "水图", "联赛", "巅峰赛", "道具")
 ROLES = {
     "system": "系统管理员",
     "admin": "普通管理员",
@@ -204,16 +204,19 @@ def upload(key="photo", optional=False):
 
 
 MAP_ORDER = "m.stars, m.release_date IS NULL, m.release_date, m.catalog_order IS NULL, m.catalog_order, m.name COLLATE NOCASE, m.id"
+WEEKLY_MAP_FILTER = "instr(',' || m.tag || ',', ',道具,')=0"
 
 
-def ordered_maps():
-    return rows(f"SELECT m.* FROM maps m ORDER BY {MAP_ORDER}")
+def ordered_maps(*, weekly=False):
+    where = f" WHERE {WEEKLY_MAP_FILTER}" if weekly else ""
+    return rows(f"SELECT m.* FROM maps m{where} ORDER BY {MAP_ORDER}")
 
 
 def eligible():
     return rows(
         f"""SELECT m.* FROM maps m
-             WHERE stars>=3 AND instr(',' || m.tag || ',', ',怀旧,')=0
+             WHERE {WEEKLY_MAP_FILTER} AND stars>=3
+               AND instr(',' || m.tag || ',', ',怀旧,')=0
                AND instr(',' || m.tag || ',', ',水图,')=0
              ORDER BY {MAP_ORDER}"""
     )

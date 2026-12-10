@@ -26,6 +26,27 @@
     const shade = document.getElementById("scrim");
     const workspace = document.querySelector(".workspace");
     const skip = document.querySelector(".skip");
+    const back = document.querySelector("[data-page-back]");
+
+    back?.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const navigation = window.navigation;
+      const current = navigation?.currentEntry;
+      const previous = current && navigation.entries().findLast((entry) =>
+        entry.index < current.index && new URL(entry.url).pathname !== location.pathname,
+      );
+      if (previous) {
+        event.preventDefault();
+        history.go(previous.index - current.index);
+        return;
+      }
+      if (!document.referrer || history.length < 2) return;
+      const referrer = new URL(document.referrer);
+      if (referrer.origin === location.origin && referrer.pathname !== location.pathname) {
+        event.preventDefault();
+        history.back();
+      }
+    });
 
     function render() {
       setWidth();

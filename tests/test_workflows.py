@@ -100,7 +100,7 @@ class Workflows(unittest.TestCase):
             'data-name="八闽山海"', week
         )  # Direct selection and history still include the track.
 
-    def test_manual_week_selection_can_use_full_catalogue(self):
+    def test_manual_week_selection_can_use_water_tracks(self):
         _, member = self.person("1002", "组员")
         self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "水图"])
         fields = {"title": "指定地图", "deadline": "2099-12-15T20:00"}
@@ -160,6 +160,60 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/maps", action="bulk", tag="联赛", names="八闽山海")
         self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图")
         self.assertIn("联赛", self.scalar("SELECT tag FROM maps WHERE id=2").split(","))
+
+    def test_track_card_tag_editor_checks_permissions_and_preserves_newer_edits(self):
+        _, member = self.person("1002", "组员")
+        editor = 'data-open-dialog="edit-track-tags"'
+        self.assertIn(editor, self.admin.get("/maps").get_data(as_text=True))
+        self.assertNotIn(editor, member.get("/maps").get_data(as_text=True))
+
+        original = self.scalar("SELECT tag FROM maps WHERE id=1")
+        fields = dict(action="edit", map=1, original_tags=original, tags=["水图", "联赛"])
+        self.assertEqual(self.post(member, "/maps", **fields).status_code, 403)
+        response = self.post(self.admin, "/maps", **fields)
+        self.assertEqual(response.location, "/maps#map-1")
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图,联赛")
+
+        with self.admin.session_transaction() as session:
+            fields["_csrf"] = session["csrf"]
+        headers = {"Accept": "application/json"}
+        fields["tags"] = ["道具"]
+        stale = self.admin.post("/maps", data=fields, headers=headers)
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.get_json()["tag"], "水图,联赛")
+        fields["original_tags"] = "水图,联赛"
+        saved = self.admin.post("/maps", data=fields, headers=headers)
+        self.assertEqual(saved.get_json(), {"tag": "道具"})
+        fields["original_tags"] = "道具"
+        fields.pop("tags")
+        cleared = self.admin.post("/maps", data=fields, headers=headers)
+        self.assertEqual(cleared.get_json(), {"tag": ""})
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "")
+
+    def test_weekly_assignments_exclude_item_tracks(self):
+        self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "道具"])
+        fields = {"title": "周练习", "deadline": "2099-12-15T20:00"}
+        self.post(self.admin, "/weeks", **fields, map=2)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
+        self.post(self.admin, "/weeks", **fields)
+        self.db.executemany("INSERT INTO draws(week,map) VALUES(1,?)", [(1,), (2,), (3,)])
+        week = self.admin.get("/weeks/1").get_data(as_text=True)
+        self.assertNotIn('data-name="八闽山海"', week)
+        self.post(self.admin, "/weeks/1", action="select", map=2)
+        self.assertEqual(self.scalar("SELECT state FROM weeks WHERE id=1"), "draft")
+        self.post(
+            self.admin, "/weeks/1", action="poll", choice=[1, 2],
+            vote_deadline="2099-12-14T20:00",
+        )
+        self.assertEqual(self.scalar("SELECT state FROM weeks WHERE id=1"), "draft")
+
+        self.db.execute("UPDATE weeks SET state='vote',vote_deadline='2099-12-14T20:00:00' WHERE id=1")
+        self.db.executemany("INSERT INTO options(week,map,votes) VALUES(1,?,?)", [(1, 0), (2, 5)])
+        self.post(self.admin, "/weeks/1", action="vote", choice=2)
+        self.assertEqual(self.scalar("SELECT votes FROM options WHERE week=1 AND map=2"), 5)
+        with patch("yunxi.weeks.now", return_value="2099-12-14T20:00:00"):
+            self.admin.get("/")
+        self.assertEqual(self.scalar("SELECT map FROM weeks WHERE id=1"), 1)
 
     def test_map_order_and_older_additions(self):
         def cards(client, path):
@@ -279,8 +333,12 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("<canvas", home)
         self.assertNotIn("最新赛道", home)
         self.assertNotIn("车队总览", home)
+        self.assertIn('class="home-weekly panel" href="/weeks/1"', home)
+        self.assertNotIn("作业详情", home)
         self.assertIn("本期练习", home)
         self.assertIn("八闽山海", home)
+        week = self.admin.get("/weeks/1").get_data(as_text=True)
+        self.assertIn('href="/weeks" data-page-back', week)
 
     def test_access_and_team_transfers(self):
         key = self.register("1002", "新车手")

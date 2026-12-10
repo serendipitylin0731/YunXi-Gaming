@@ -1,13 +1,16 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,empty with context %}
+{% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'roulette.html' import disc, zoom_dialog %}
-{% block title %}周作业详情{% endblock %}
+{% block title %}周作业{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css') }}">{% endblock %}
 {% block content %}
+  <div class="weekly-page">
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
     <div class="inline">
       {{ badge(states[state]) }}
       {% if is_admin %}
+        {% if state in ('draft', 'vote') %}{{ dialog_button('change-week-deadline', '调整截止时间') }}{% endif %}
         <form method="post" data-confirm="确定删除这期周作业？投票、成绩、截图及抽奖记录会一起删除，无法撤销。">
           {{ token() }}{{ act('delete') }}
           <button class="small light">删除作业</button>
@@ -15,30 +18,20 @@
       {% endif %}
     </div>
   {% endcall %}
-  {% if map %}
-    <section class="panel week-track">
-      <img class="week-track-thumb" src="{{ map.image }}" alt="">
-      <div>
-        <small>本期赛道 · {{ map.stars }} 星</small>
-        <h2>{{ map.name }}</h2>
-      </div>
-    </section>
-  {% endif %}
   {% if direct_maps %}
-    <section class="panel">
-      <h2>直接指定赛道</h2>
-      <form method="post" id="weekly-map-form" class="bar"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
+    {% call form_dialog('choose-week-map', '直接指定赛道') %}
+      <form method="post" id="weekly-map-form" class="stack"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
         {{ token() }}
         {{ act("select") }}
-        {{ mapselect(direct_maps, 'map', '本期赛道', draws[-1].map if draws and state=='draft' else none) }}
+        {% set last_map = draws[-1].map if draws and state=='draft' else none %}
+        {{ mapselect(direct_maps, 'map', '本期赛道', last_map if last_map in direct_maps|map(attribute='id') else none) }}
         <button>确定并开放提交</button>
       </form>
-    </section>
+    {% endcall %}
   {% endif %}
   {% if is_admin and state in ("draft","vote") %}
-    <details class="panel">
-      <summary>调整作业提交截止时间</summary>
-      <form method="post" class="bar">
+    {% call form_dialog('change-week-deadline', '调整作业提交截止时间') %}
+      <form method="post" class="stack">
         {{ token() }}
         {{ act("deadline") }}
         <label>
@@ -49,7 +42,7 @@
         </label>
         <button>保存时间</button>
       </form>
-    </details>
+    {% endcall %}
   {% endif %}
   {% if state=="draft" %}
     <section class="panel" id="weekly-roulette">
@@ -57,33 +50,40 @@
         <h2>周作业转盘</h2>
         {{ badge(pool|length~' 张可抽') }}
       </div>
-      <div class="week-wheel">
-        {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', spin=true, form_id='weekly-draw', disabled=not pool) }}
-        <script type="application/json" id="weekly-tracks">{{ pool|map(attribute='name')|list|tojson }}</script>
-      </div>
-      <p>从三星及以上赛道抽取，排除水图和怀旧赛道。</p>
-      <div class="inline">
-        <form method="post" id="weekly-draw" class="bar">
-          {{ token() }}
-          {{ act("draw") }}
-          <button {% if not pool %}disabled{% endif %}>转盘抽图</button>
-        </form>
-        <button id="open-weekly-wheel" type="button" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
-      </div>
-      <output class="weekly-result" id="weekly-result" aria-live="polite">
-        {{ '抽中赛道 · '~draws[-1].name if draws else '等待抽取' }}
-      </output>
-      {{ zoom_dialog() }}
-      <div id="weekly-history" {% if not draws %}hidden{% endif %}>
-        <h3>抽取记录</h3>
-        <div class="chips" id="weekly-history-items">
-          {% for d in draws %}
-            <span>#{{ loop.index }}　{{ d.name }}</span>
-          {% endfor %}
+      <div class="week-draw">
+        <div class="week-wheel">
+          {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', spin=true, form_id='weekly-draw', disabled=not pool) }}
+          <script type="application/json" id="weekly-tracks">{{ pool|map(attribute='name')|list|tojson }}</script>
+        </div>
+        <div class="week-draw-controls">
+          <p class="muted">从三星及以上赛道抽取，排除水图、怀旧和道具赛道。</p>
+          <div class="inline">
+            <form method="post" id="weekly-draw">
+              {{ token() }}
+              {{ act("draw") }}
+              <button {% if not pool %}disabled{% endif %}>转盘抽图</button>
+            </form>
+            <button id="open-weekly-wheel" type="button" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
+          </div>
+          <output class="weekly-result" id="weekly-result" aria-live="polite">
+            {{ '抽中赛道 · '~draws[-1].name if draws else '等待抽取' }}
+          </output>
+          <div id="weekly-history" {% if not draws %}hidden{% endif %}>
+            <h3>抽取记录</h3>
+            <div class="chips" id="weekly-history-items">
+              {% for d in draws %}
+                <span>#{{ loop.index }}　{{ d.name }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="inline">
+            {% if direct_maps %}{{ dialog_button('choose-week-map', '直接指定赛道') }}{% endif %}
+            <span id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>{{ dialog_button('create-week-ballot', '设置匿名投票') }}</span>
+          </div>
         </div>
       </div>
-      <div id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>
-        <h3>匿名投票候选</h3>
+      {{ zoom_dialog() }}
+      {% call form_dialog('create-week-ballot', '设置匿名投票') %}
         <form method="post" class="stack">
           {{ token() }}
           {{ act("poll") }}
@@ -92,12 +92,20 @@
           <p class="muted">投票截止后自动采用票数最高的地图。并列时选最先抽到的地图。</p>
           <button>开启匿名投票</button>
         </form>
-      </div>
+      {% endcall %}
     </section>
   {% endif %}
-  {% if options %}
-    <section class="panel">
-      <h2>匿名投票{% if state!='vote' %}记录{% endif %}</h2>
+  {% if options or state=='vote' %}
+    <section class="panel week-vote">
+      <div class="panel-head">
+        <h2>匿名投票{% if state!='vote' %}记录{% endif %}</h2>
+        {% if is_admin and state=='vote' %}
+          <div class="inline">
+            {{ dialog_button('change-vote-deadline', '设置投票截止时间') }}
+            {% if direct_maps %}{{ dialog_button('choose-week-map', '直接指定赛道') }}{% endif %}
+          </div>
+        {% endif %}
+      </div>
       {% if w.vote_deadline %}
         <p>投票截止
           <time datetime="{{ w.vote_deadline }}+08:00"{% if vote_reload_ms is not none %} data-vote-reload-ms="{{ vote_reload_ms }}"{% endif %}>{{ w.vote_deadline[:16]|replace('T', ' ') }}</time>
@@ -105,17 +113,17 @@
       {% elif state=='vote' and is_admin %}
         <p>请为当前投票设置截止时间。</p>
       {% endif %}
+      {% if not options %}<p>当前投票没有符合条件的赛道。</p>{% endif %}
       {% if is_admin and state=='vote' %}
-        <details{% if not w.vote_deadline %} open{% endif %}>
-          <summary>设置投票截止时间</summary>
-          <form method="post" class="bar">
+        {% call form_dialog('change-vote-deadline', '设置投票截止时间') %}
+          <form method="post" class="stack">
             {{ token() }}{{ act('vote_deadline') }}
             <label>投票截止时间
               <input type="datetime-local" name="vote_deadline" value="{{ w.vote_deadline[:16] if w.vote_deadline else '' }}" required>
             </label>
             <button>保存投票截止时间</button>
           </form>
-        </details>
+        {% endcall %}
       {% endif %}
       {% for o in options|sort(attribute="votes",reverse=true) %}
         <div class="ballot-option">
@@ -136,16 +144,30 @@
     </section>
   {% endif %}
   {% if state in ("open","closed") %}
-    <section class="panel">
-      <h2>本期排名</h2>
+    <section class="panel week-results">
+      {% if map %}
+        <div class="week-track">
+          <img class="week-track-thumb" src="{{ map.image }}" alt="">
+          <div>
+            <h2>{{ map.name }}</h2>
+            <small>本期赛道 · {{ map.stars }} 星</small>
+          </div>
+        </div>
+      {% endif %}
+      <div class="panel-head">
+        <h2>本期排名</h2>
+        {% if state=="open" %}
+          {% if g.user and g.user.city %}
+            {{ dialog_button('submit-week-result', '提交成绩', 'small') }}
+          {% else %}
+            <a class="week-sign-in" href="{{ url_for('account' if g.user else 'login') }}">登录并登记后提交成绩</a>
+          {% endif %}
+        {% endif %}
+      </div>
       {{ leaderboard(board,true) }}
-    </section>
-    {% if state=="open" %}
-      <section class="panel">
-        <h2>提交成绩</h2>
-        {% if g.user and g.user.city %}
-          <p>重复提交会替换此前的成绩和截图。</p>
-          <form method="post" enctype="multipart/form-data" class="bar">
+      {% if state=="open" and g.user and g.user.city %}
+        {% call form_dialog('submit-week-result', '提交成绩') %}
+          <form method="post" enctype="multipart/form-data" class="stack">
             {{ token() }}
             {{ act("submit") }}
             <label>成绩{{ timeinput("time") }}</label>
@@ -155,21 +177,25 @@
                          accept="image/png,image/jpeg,image/webp"
                          required>
             </label>
+            <small>重复提交会替换此前的成绩和截图。</small>
             <button>提交成绩</button>
           </form>
-        {% else %}
-          <a href="{{ url_for('account' if g.user else 'login') }}">请先登录并完成成绩登记</a>
-        {% endif %}
-      </section>
-    {% endif %}
+        {% endcall %}
+      {% endif %}
+    </section>
   {% endif %}
   {% if state=="closed" %}
     <section class="panel">
-      <h2>周作业奖励</h2>
+      <div class="panel-head">
+        <h2>周作业奖励</h2>
+        {% if is_admin and board %}{{ dialog_button('draw-week-prize', '抽取奖励', 'small') }}{% endif %}
+      </div>
       {% if is_admin and board %}
-        <form method="post" class="bar">
+        {% call form_dialog('draw-week-prize', '抽取奖励') %}
+        <form method="post" class="stack">
           {{ token() }}
           {{ act("raffle") }}
+          <div class="fields">
           <label>
             起始名次<input type="number"
                        name="lo"
@@ -186,6 +212,7 @@
                        max="{{ board|length }}"
                        required>
           </label>
+          </div>
           <label>
             中奖人数<input name="count"
                        type="number"
@@ -196,6 +223,7 @@
           </label>
           <button>抽取本轮奖励</button>
         </form>
+        {% endcall %}
       {% endif %}
       {% for p in prizes %}
         <div class="bar">
@@ -218,5 +246,6 @@
       </div>
     </details>
   {% endif %}
-  {% if direct_maps %}{{ dialog(direct_maps,tags) }}{% endif %}
+  {% if direct_maps %}{{ dialog(direct_maps,tags|reject('equalto','道具')|list) }}{% endif %}
+  </div>
 {% endblock %}

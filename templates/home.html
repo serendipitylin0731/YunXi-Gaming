@@ -74,10 +74,9 @@
         </section>
       </div>
 
-      <aside class="home-weekly panel" aria-label="本期周作业与成绩排名">
+      <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}" aria-labelledby="home-weekly-title">
         <div class="panel-head">
-          <h2>{{ icon('flag') }}本期周作业</h2>
-          <a href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}">{{ '作业详情' if week else '全部作业' }}</a>
+          <h2 id="home-weekly-title">{{ icon('flag') }}本期周作业</h2>
         </div>
         {% if week %}
           <div class="home-assignment">
@@ -100,7 +99,7 @@
         {% else %}
           <p class="home-week-empty muted">暂无本期周作业和成绩。</p>
         {% endif %}
-      </aside>
+      </a>
     </div>
   </div>
 {% endblock %}

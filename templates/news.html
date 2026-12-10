@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,empty with context %}
+{% from 'ui.html' import token,act,head,empty,dialog_button,form_dialog with context %}
 {% from 'announcement_form.html' import editor with context %}
 {% block title %}公告栏{% endblock %}
 {% block content %}
-  {{ head('车队公告', '车队通知与活动安排。') }}
+  {% call head('车队公告', '车队通知与活动安排。') %}
+    {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '') }}{% endif %}
+  {% endcall %}
   {% if is_admin %}
-    <details class="panel">
-      <summary>发布公告</summary>
+    {% call form_dialog('publish-announcement', '发布公告', wide=true) %}
       {{ editor() }}
-    </details>
+    {% endcall %}
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">

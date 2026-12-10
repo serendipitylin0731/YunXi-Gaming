@@ -59,7 +59,7 @@
   color: var(--ink);
 }
 
-:root[data-theme="dark"] :is(.empty, details details) {
+:root[data-theme="dark"] .empty {
   background: var(--field-bg);
 }
 

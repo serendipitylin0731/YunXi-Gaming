@@ -52,18 +52,23 @@
   </div>
 {% endmacro %}
 
-{% macro cards(maps) %}
+{% macro cards(maps, edit_tags=false) %}
   <div class="map-grid">
     {% for m in maps %}
+      {% if edit_tags %}<div class="map-card-entry" id="map-{{ m.id }}">{% endif %}
       <label class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
         <img src="{{ m.image }}" alt="" loading="lazy">
         <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
         <span class="map-caption">
           <b>{{ m.name }}</b>
-          <small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag|replace(',', '、') }}{% endif %}</small>
+          <small data-track-summary>{{ m.stars }} 星{% if m.tag %} · {{ m.tag|replace(',', '、') }}{% endif %}</small>
           {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
         </span>
       </label>
+      {% if edit_tags %}
+        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-haspopup="dialog" aria-controls="edit-track-tags" aria-label="编辑{{ m.name }}的标签">编辑标签</button>
+        </div>
+      {% endif %}
     {% endfor %}
   </div>
 {% endmacro %}

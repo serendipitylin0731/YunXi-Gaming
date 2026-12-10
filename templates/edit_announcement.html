@@ -3,9 +3,7 @@
 {% from 'announcement_form.html' import editor with context %}
 {% block title %}编辑公告{% endblock %}
 {% block content %}
-  {% call head('编辑公告') %}
-    <a class="button light" href="{{ url_for('announcements', _anchor='news-'~item.id) }}">返回公告</a>
-  {% endcall %}
+  {{ head('编辑公告') }}
   <section class="panel">
     {{ editor(item, version) }}
   </section>

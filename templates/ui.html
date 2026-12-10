@@ -42,12 +42,24 @@
     {{ caller() if caller is defined }}
   </div>
 {% endmacro %}
+{% macro dialog_button(id, label, style='light small') %}
+  <button type="button"{% if style %} class="{{ style }}"{% endif %} data-open-dialog="{{ id }}" aria-haspopup="dialog" aria-controls="{{ id }}">{{ label }}</button>
+{% endmacro %}
+{% macro form_dialog(id, title, wide=false) %}
+  <dialog id="{{ id }}" class="form-dialog{% if wide %} form-dialog-wide{% endif %}" aria-labelledby="{{ id }}-title">
+    <div class="form-dialog-head">
+      <h2 id="{{ id }}-title">{{ title }}</h2>
+      <button type="button" class="light small" data-close-dialog>关闭</button>
+    </div>
+    <div class="form-dialog-body">{{ caller() }}</div>
+  </dialog>
+{% endmacro %}
 {% macro tagselect(current='',allow_empty=true) %}
   <select name="tag">
     {% if allow_empty %}
       <option value="">无标签</option>
     {% endif %}
-    {% for t in ('怀旧','水图','联赛','巅峰赛') %}
+    {% for t in tags %}
       <option {% if t==current %}selected{% endif %}>{{ t }}</option>
     {% endfor %}
   </select>

@@ -1,12 +1,17 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,badge,empty with context %}
+{% from 'ui.html' import head,token,badge,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}赛事中心{% endblock %}
 {% block content %}
-  {{ head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') }}
+  {% call head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') %}
+    {% if g.user and g.user.city %}
+      {{ dialog_button('create-match', '发起比赛申请', '') }}
+    {% else %}
+      <a class="button" href="{{ url_for('account' if g.user else 'login') }}">登录后发起比赛</a>
+    {% endif %}
+  {% endcall %}
   {% if g.user and g.user.city %}
-    <details class="panel" id="create-match">
-      <summary>发起比赛申请</summary>
+    {% call form_dialog('create-match', '发起比赛申请', wide=true) %}
       <form method="post" class="stack">
         {{ token() }}
         <div class="fields">
@@ -73,11 +78,7 @@
         </div>
         <button>提交比赛申请</button>
       </form>
-    </details>
-  {% else %}
-    <p>
-      <a class="button" href="{{ url_for('account' if g.user else 'login') }}">登录后发起比赛</a>
-    </p>
+    {% endcall %}
   {% endif %}
   {% for r in races %}
     <a class="race-row panel" href="{{ url_for('match_page',key=r.id) }}">

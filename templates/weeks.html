@@ -1,13 +1,16 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,head,empty,badge with context %}
+{% from 'ui.html' import token,head,empty,badge,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}周作业{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css') }}">{% endblock %}
 {% block content %}
-  {{ head('周作业', '抽取每周赛道、提交成绩并查看榜单。') }}
+  <div class="weekly-page">
+  {% call head('周作业', '抽取每周赛道、提交成绩并查看榜单。') %}
+    {% if is_admin %}{{ dialog_button('create-week', '创建周作业', '') }}{% endif %}
+  {% endcall %}
   {% if is_admin %}
-    <details class="panel">
-      <summary>创建周作业</summary>
-      <form method="post" class="bar">
+    {% call form_dialog('create-week', '创建周作业') %}
+      <form method="post" class="stack">
         {{ token() }}
         <label>
           作业名称<input name="title" required maxlength="80" placeholder="例如：十二月第二周">
@@ -16,27 +19,32 @@
           提交截止时间<input type="datetime-local" name="deadline" required>
         </label>
         {{ mapselect(maps, 'map', '直接指定赛道（可选）', minimum=0) }}
-        <button>创建作业</button>
         <small>选定赛道后直接开放成绩提交，留空则创建草稿。</small>
+        <button>创建作业</button>
       </form>
-    </details>
-    {{ dialog(maps,tags) }}
+    {% endcall %}
+    {{ dialog(maps,tags|reject('equalto','道具')|list) }}
   {% endif %}
   {% if weeks %}
-    <div class="week-list">
+    <div class="panel week-list">
       {% for w in weeks %}
-        <a class="panel week-track" href="{{ url_for('week_page',key=w.id) }}">
+        <a class="week-list-item" href="{{ url_for('week_page',key=w.id) }}">
           {% if w.image %}
             <img class="week-track-thumb" src="{{ w.image }}" alt="" loading="lazy">
+          {% else %}
+            <span class="week-track-placeholder" aria-hidden="true">{{ '票选中' if w.state=='vote' else '待定' }}</span>
           {% endif %}
-          <div>
-            <div class="week-list-title"><h2>{{ w.title }}</h2>{{ badge(states[effective(w)]) }}</div>
-            <p>{{ w.name or '赛道待定' }} · {{ w.total }} 人已提交</p>
+          <div class="week-list-copy">
+            <h2>{{ w.title }}</h2>
+            <small>{% if w.name %}{{ w.name }} · {% endif %}{{ w.total }} 人已提交</small>
+          </div>
+          <div class="week-list-meta">
             {% if w.state=='vote' and w.vote_deadline %}
               <small>投票截止 <time datetime="{{ w.vote_deadline }}+08:00">{{ w.vote_deadline[:16]|replace('T', ' ') }}</time></small>
             {% else %}
               <small>提交截止 <time datetime="{{ w.deadline }}+08:00">{{ w.deadline[:16]|replace('T', ' ') }}</time></small>
             {% endif %}
+            {{ badge(states[effective(w)]) }}
           </div>
         </a>
       {% endfor %}
@@ -44,4 +52,5 @@
   {% else %}
     <div class="panel">{{ empty('暂无已发布的周作业', '新一期作业开放后，可在此投票、提交和查看排名。') }}</div>
   {% endif %}
+  </div>
 {% endblock %}
