@@ -78,8 +78,13 @@ if (byId("map-wheel")) {
     function updateCard(card, tag) {
       if (!card) return;
       card.dataset.tag = tag;
-      const summary = card.dataset.stars + " 星" + (tag ? " · " + tag.replaceAll(",", "、") : "");
-      card.querySelector("[data-track-summary]").textContent = summary;
+      const chips = (tag ? tag.split(",") : []).map((label) => {
+        const chip = document.createElement("span");
+        chip.className = "map-tag";
+        chip.textContent = label;
+        return chip;
+      });
+      card.querySelector("[data-track-tags]").replaceChildren(...chips);
     }
     document.querySelector(".catalog").addEventListener("click", (event) => {
       const button = event.target.closest('[data-open-dialog="edit-track-tags"]');

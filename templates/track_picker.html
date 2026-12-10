@@ -60,8 +60,15 @@
         <img src="{{ m.image }}" alt="" loading="lazy">
         <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
         <span class="map-caption">
-          <b>{{ m.name }}</b>
-          <small data-track-summary>{{ m.stars }} 星{% if m.tag %} · {{ m.tag|replace(',', '、') }}{% endif %}</small>
+          <b class="map-name">{{ m.name }}</b>
+          <small class="map-meta">
+            <span class="map-stars">{{ m.stars }} 星</span>
+            <span class="map-tags" data-track-tags>
+              {% if m.tag %}
+                {% for tag in m.tag.split(',') %}<span class="map-tag">{{ tag }}</span>{% endfor %}
+              {% endif %}
+            </span>
+          </small>
           {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
         </span>
       </label>

@@ -945,21 +945,40 @@ tr:last-child td {
 }
 .map-caption {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
   padding: 11px;
 }
-.map-caption small {
+.map-name {
+  font-size: 0.93rem;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.map-caption .map-date {
-  grid-column: 1 / -1;
+.map-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+}
+.map-stars,
+.map-tag {
+  white-space: nowrap;
+}
+.map-tags {
+  display: contents;
+}
+.map-tag {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.map-date {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
-}
-.map-caption b {
-  font-size: 0.93rem;
+  overflow-wrap: anywhere;
 }
 .race-row {
   display: flex;
@@ -1191,8 +1210,6 @@ tr:last-child td {
     gap: 8px;
   }
   .map-caption {
-    align-items: start;
-    grid-template-columns: minmax(0, 1fr);
     padding: 8px;
   }
   .bar {
