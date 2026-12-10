@@ -612,9 +612,12 @@ class Workflows(unittest.TestCase):
         self.post(
             self.admin, "/maps", action="bulk", tag="水图", names="荒墟日月，11城"
         )
-        self.assertEqual(self.scalar("SELECT count(*) FROM maps WHERE tag='水图'"), 2)
+        water_tracks = """SELECT group_concat(name, '，') FROM (
+            SELECT name FROM maps WHERE instr(',' || tag || ',', ',水图,') > 0 ORDER BY id
+        )"""
+        self.assertEqual(self.scalar(water_tracks), "荒墟日月，11城")
         self.post(self.admin, "/maps", action="bulk", tag="水图", names="不存在")
-        self.assertEqual(self.scalar("SELECT count(*) FROM maps WHERE tag='水图'"), 2)
+        self.assertEqual(self.scalar(water_tracks), "荒墟日月，11城")
         self.post(
             self.admin,
             "/announcements",
