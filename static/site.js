@@ -140,6 +140,8 @@ if (byId("map-wheel")) {
   }
   const wheel = new TrackWheel(byId("map-wheel"), byId("open-map-wheel"));
   const repeat = byId("repeat");
+  const search = byId("map-search");
+  const query = bindTrackSearch(search, () => refresh(!busy));
   const spinButtons = [byId("spin"), byId("map-wheel-spin")];
   const used = new Set();
   const controls = [
@@ -156,7 +158,7 @@ if (byId("map-wheel")) {
   function refresh(redraw = true) {
     pool = [];
     let shown = 0;
-    const matches = trackFilter("map");
+    const matches = trackFilter("map", query.value);
     for (const card of cards) {
       const d = card.dataset;
       card.hidden = !matches(d);
@@ -179,7 +181,8 @@ if (byId("map-wheel")) {
     for (const button of spinButtons) button.disabled = busy || !pool.length;
     if (redraw) wheel.update(pool);
   }
-  for (const ctrl of controls.filter((e) => e.matches("input, select"))) {
+  const filterInputs = controls.filter((e) => e !== search && e.matches("input, select"));
+  for (const ctrl of filterInputs) {
     ctrl.addEventListener("input", () => refresh());
   }
   for (const button of [byId("mark-maps"), byId("invert-maps")]) {

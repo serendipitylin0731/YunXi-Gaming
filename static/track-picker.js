@@ -1,10 +1,46 @@
 "use strict";
 
+function bindTrackSearch(input, refresh) {
+  const normalize = () => input.value.trim().normalize("NFKC").toLowerCase();
+  let query = normalize();
+  let composing = false;
+
+  function commit() {
+    if (composing) return;
+    const next = normalize();
+    if (next === query) return;
+    query = next;
+    refresh();
+  }
+
+  input.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  input.addEventListener("compositionend", () => {
+    composing = false;
+    // Read the confirmed text after the IME's final input event.
+    requestAnimationFrame(commit);
+  });
+  input.addEventListener("input", (event) => {
+    if (!event.isComposing) commit();
+  });
+
+  return {
+    get value() {
+      return query;
+    },
+    clear() {
+      input.value = "";
+      query = "";
+      composing = false;
+    },
+  };
+}
+
 // The public roulette and the form pickers filter the same map card metadata.
-function trackFilter(prefix) {
+function trackFilter(prefix, query) {
   const value = (suffix) =>
     document.getElementById(prefix + "-" + suffix).value;
-  const query = value("search").trim().normalize("NFKC").toLowerCase();
   const stars = value("stars");
   const mode = document.getElementById(prefix + "-tag-mode")?.value || "any";
   const selected = Array.from(
@@ -34,6 +70,7 @@ function setupTrackPicker(dialog) {
   const byTrack = new Map(cards.map((card) => [card.dataset.id, card]));
   const fields = document.querySelectorAll(".track-field");
   const search = dialog.querySelector("#picker-search");
+  const query = bindTrackSearch(search, refreshResults);
   const stars = dialog.querySelector("#picker-stars");
   const tag = dialog.querySelector("#picker-tag");
   const selectedOnly = dialog.querySelector("#picker-selected");
@@ -73,7 +110,7 @@ function setupTrackPicker(dialog) {
   }
 
   function refresh() {
-    const matches = trackFilter("picker");
+    const matches = trackFilter("picker", query.value);
     let count = 0;
     for (const card of cards) {
       const id = card.dataset.id;
@@ -102,6 +139,11 @@ function setupTrackPicker(dialog) {
       button.disabled = !count;
   }
 
+  function refreshResults() {
+    refresh();
+    dialog.querySelector(".track-results").scrollTop = 0;
+  }
+
   function open(nextField) {
     field = nextField;
     const select = field && selectOf(field);
@@ -109,7 +151,8 @@ function setupTrackPicker(dialog) {
       ? new Set(Array.from(select.options, (o) => o.value))
       : new Set(byTrack.keys());
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
-    search.value = stars.value = tag.value = "";
+    query.clear();
+    stars.value = tag.value = "";
     selectedOnly.checked = false;
     tools.hidden = !select?.multiple;
     confirm.hidden = !select;
@@ -163,11 +206,8 @@ function setupTrackPicker(dialog) {
   document
     .querySelector("[data-track-browse]")
     ?.addEventListener("click", () => open(null));
-  for (const control of [search, stars, tag, selectedOnly]) {
-    control.addEventListener("input", () => {
-      refresh();
-      dialog.querySelector(".track-results").scrollTop = 0;
-    });
+  for (const control of [stars, tag, selectedOnly]) {
+    control.addEventListener("input", refreshResults);
   }
   dialog.querySelector(".map-grid").addEventListener("change", (event) => {
     const input = event.target;
