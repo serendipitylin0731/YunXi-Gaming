@@ -28,7 +28,11 @@
           <div>
             <div class="week-list-title"><h2>{{ w.title }}</h2>{{ badge(states[effective(w)]) }}</div>
             <p>{{ w.name or '赛道待定' }} · {{ w.total }} 人已提交</p>
-            <small><time datetime="{{ w.deadline }}">{{ w.deadline[:16]|replace('T', ' ') }}</time> 截止</small>
+            {% if w.state=='vote' and w.vote_deadline %}
+              <small>投票截止 <time datetime="{{ w.vote_deadline }}+08:00">{{ w.vote_deadline[:16]|replace('T', ' ') }}</time></small>
+            {% else %}
+              <small>提交截止 <time datetime="{{ w.deadline }}+08:00">{{ w.deadline[:16]|replace('T', ' ') }}</time></small>
+            {% endif %}
           </div>
         </a>
       {% endfor %}

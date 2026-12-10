@@ -18,12 +18,12 @@
   {% endif %}
   {% if is_admin and state in ("draft","vote") %}
     <details class="panel">
-      <summary>调整截止时间</summary>
+      <summary>调整作业提交截止时间</summary>
       <form method="post" class="bar">
         {{ token() }}
         {{ act("deadline") }}
         <label>
-          截止时间<input type="datetime-local"
+          作业提交截止时间<input type="datetime-local"
                      name="deadline"
                      value="{{ w.deadline[:16] }}"
                      required>
@@ -65,6 +65,8 @@
           {{ token() }}
           {{ act("poll") }}
           {{ mapselect(choices, 'choice', '投票候选赛道', multiple=true, minimum=2) }}
+          <label>投票截止时间（北京时间）<input type="datetime-local" name="vote_deadline" required></label>
+          <p class="muted">投票截止后自动采用票数最高的地图。并列时选最先抽到的地图。</p>
           <button>开启匿名投票</button>
         </form>
       {% endif %}
@@ -81,31 +83,42 @@
   {% endif %}
   {% if options %}
     <section class="panel">
-      <h2>匿名投票</h2>
+      <h2>匿名投票{% if state!='vote' %}结果{% endif %}</h2>
+      {% if w.vote_deadline %}
+        <p>投票截止（北京时间）
+          <time datetime="{{ w.vote_deadline }}+08:00"{% if vote_reload_ms is not none %} data-vote-reload-ms="{{ vote_reload_ms }}"{% endif %}>{{ w.vote_deadline[:16]|replace('T', ' ') }}</time>
+        </p>
+      {% elif state=='vote' and is_admin %}
+        <p>请为当前投票设置截止时间。</p>
+      {% endif %}
+      {% if is_admin and state=='vote' %}
+        <details{% if not w.vote_deadline %} open{% endif %}>
+          <summary>设置投票截止时间</summary>
+          <form method="post" class="bar">
+            {{ token() }}{{ act('vote_deadline') }}
+            <label>投票截止时间（北京时间）
+              <input type="datetime-local" name="vote_deadline" value="{{ w.vote_deadline[:16] if w.vote_deadline else '' }}" required>
+            </label>
+            <button>保存投票截止时间</button>
+          </form>
+        </details>
+      {% endif %}
       {% for o in options|sort(attribute="votes",reverse=true) %}
-        <div class="bar">
+        <div class="ballot-option">
           <img class="track-thumb" src="{{ o.image }}" alt="" loading="lazy">
-          <b>{{ o.name }}</b><small>{{ o.stars }} 星</small><span>{{ o.votes }} 票</span>
+          <div class="ballot-track"><b>{{ o.name }}</b><small>{{ o.stars }} 星 · {{ o.votes }} 票</small></div>
+          {% if state=='vote' and g.user and g.user.city and not voted %}
+            <form method="post">
+              {{ token() }}{{ act('vote') }}
+              <input type="hidden" name="choice" value="{{ o.id }}">
+              <button class="small light" aria-label="投给{{ o.name }}">投票</button>
+            </form>
+          {% elif state!='vote' and w.map==o.id %}
+            {{ badge('已选为作业地图') }}
+          {% endif %}
         </div>
       {% endfor %}
-      {% if state=='vote' and g.user and g.user.city and not voted %}
-        <form method="post" class="bar">
-          {{ token() }}{{ act('vote') }}
-          {{ mapselect(options, 'choice', '投票赛道') }}
-          <button>提交匿名投票</button>
-        </form>
-      {% endif %}
-      {% if voted %}
-        <p class="muted">你的选票已计入。</p>
-      {% endif %}
-      {% if is_admin and state=="vote" %}
-        <form method="post" class="bar">
-          {{ token() }}
-          {{ act("finalize") }}
-          {{ mapselect(options|selectattr('votes','equalto',highest_votes)|list, 'map', '票选胜出赛道') }}
-          <button>结束投票并开放提交</button>
-        </form>
-      {% endif %}
+      {% if voted and state=='vote' %}<p class="muted">你的选票已计入。</p>{% endif %}
     </section>
   {% endif %}
   {% if state in ("open","closed") %}
@@ -191,6 +204,5 @@
       </div>
     </details>
   {% endif %}
-  {% if state=='draft' %}{{ dialog(pool,tags) }}
-  {% elif state=='vote' and g.user and g.user.city and (not voted or is_admin) %}{{ dialog(options,tags) }}{% endif %}
+  {% if state=='draft' %}{{ dialog(pool,tags) }}{% endif %}
 {% endblock %}

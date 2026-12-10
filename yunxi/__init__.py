@@ -51,9 +51,9 @@ def create_app(data_dir=None):
                 request.form.get("_csrf", "").encode(), session["csrf"].encode()
             ):
                 abort(400, "表单已过期，请刷新页面。")
-            g.db.execute("BEGIN IMMEDIATE")
-        else:
-            g.db.execute("BEGIN")
+        if request.endpoint in ("home", "weeks_page", "week_page"):
+            weeks.settle_votes()
+        g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
         g.user = c.one("SELECT * FROM users WHERE id=?", (session.get("user"),))
 
     @app.after_request

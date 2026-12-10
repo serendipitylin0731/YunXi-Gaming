@@ -444,13 +444,31 @@ class Workflows(unittest.TestCase):
         draws = self.db.execute("SELECT map FROM draws").fetchall()
         self.assertEqual(len(draws), 3)
         choices = [draws[0][0], draws[1][0]]
-        self.post(self.admin, path, action="poll", choice=choices)
+        for deadline in ("", "2001-01-01T00:00", "2099-12-15T20:00"):
+            self.post(
+                self.admin, path, action="poll", choice=choices, vote_deadline=deadline
+            )
+            self.assertEqual(self.scalar("SELECT state FROM weeks"), "draft")
+        self.post(
+            self.admin,
+            path,
+            action="poll",
+            choice=choices,
+            vote_deadline="2099-12-14T20:00",
+        )
+        ballot = member.get(path).get_data(as_text=True)
+        for choice in choices:
+            self.assertIn(f'name="choice" value="{choice}"', ballot)
         self.post(member, path, action="vote", choice=choices[1])
         self.post(member, path, action="vote", choice=choices[0])
         self.assertEqual(self.scalar("SELECT sum(votes) FROM options"), 1)
-        self.post(self.admin, path, action="finalize", map=choices[0])
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "vote")
-        self.post(self.admin, path, action="finalize", map=choices[1])
+        # A POST at the exact cutoff tallies the poll before rejecting a late vote.
+        with patch("yunxi.weeks.now", return_value="2099-12-14T20:00:00"):
+            self.post(self.admin, path, action="vote", choice=choices[0])
+        self.assertEqual(self.scalar("SELECT sum(votes) FROM options"), 1)
+        self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
+        self.assertEqual(self.scalar("SELECT map FROM weeks"), choices[1])
         self.post(member, path, action="submit", time="invalid")
         week = member.get(path).get_data(as_text=True)
         self.assertRegex(week, r'name="time"\s+placeholder="2\.11\.52"')
@@ -476,6 +494,30 @@ class Workflows(unittest.TestCase):
             self.post(self.admin, path, action="raffle", lo=1, hi=2, count=1)
         self.assertEqual(self.scalar("SELECT count(DISTINCT user) FROM prizes"), 2)
         self.assertEqual(self.scalar("SELECT max(round) FROM prizes"), 2)
+
+    def test_existing_poll_can_set_deadline_and_settles_tie_on_homepage(self):
+        self.db.execute(
+            "INSERT INTO weeks(title, deadline, state) VALUES(?, ?, 'vote')",
+            ("并列验证", "2099-12-15T20:00:00"),
+        )
+        self.db.executemany("INSERT INTO draws(week,map) VALUES(1,?)", [(2,), (1,)])
+        self.db.executemany(
+            "INSERT INTO options(week,map,votes) VALUES(1,?,1)", [(1,), (2,)]
+        )
+        guest = self.app.test_client()
+        guest.get("/")
+        self.assertEqual(self.scalar("SELECT state FROM weeks"), "vote")
+        self.post(
+            self.admin,
+            "/weeks/1",
+            action="vote_deadline",
+            vote_deadline="2099-12-14T20:00",
+        )
+        with patch("yunxi.weeks.now", return_value="2099-12-15T10:00:00"):
+            home = guest.get("/").get_data(as_text=True)
+        self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
+        self.assertEqual(self.scalar("SELECT map FROM weeks"), 2)
+        self.assertIn("八闽山海", home)
 
     def test_duel_corrections_and_posters(self):
         _, host = self.person("1002", "发起人")

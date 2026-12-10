@@ -5,7 +5,16 @@
 {% endblock %}
 {% block content %}
   <div class="home-dashboard">
-    <h1 class="home-welcome">YUNXI CLUB</h1>
+    <div class="home-masthead">
+      <h1 class="home-welcome">欢迎来到云曦车队</h1>
+      <section class="panel home-profile" aria-labelledby="home-profile-title">
+        <h2 id="home-profile-title">{{ icon('people', 16) }}车队资料</h2>
+        <div class="stats">
+          <a href="{{ url_for('team') }}"><b>{{ nmember }}</b><span>已审核成员</span></a>
+          <a href="{{ url_for('maps_page') }}"><b>{{ nmap }}</b><span>收录赛道</span></a>
+        </div>
+      </section>
+    </div>
     <div class="home-pager" id="home-pager" role="group" aria-label="首页栏目">
       {% for value, label in [('news','公告'),('races','赛事'),('tracks','抽图'),('week','作业')] %}
         <label><input type="radio" name="home-section" id="home-section-{{ value }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
@@ -13,39 +22,28 @@
     </div>
     <div class="home-body">
       <div class="home-primary">
-        <section class="panel home-overview" aria-label="车队公告与资料">
-          <div class="home-news">
-            <div class="panel-head">
-              <h2>{{ icon('news') }}车队公告</h2>
-              <a href="{{ url_for('announcements') }}">全部公告</a>
-            </div>
-            {% if news %}
-              {% set item = news[0] %}
-              <article class="home-news-item">
-                {% if item.photo %}
-                  <a class="home-news-photo" href="{{ url_for('announcements') }}#news-{{ item.id }}" tabindex="-1" aria-hidden="true">
-                    <img src="{{ url_for('media', key=item.photo) }}" alt="">
-                  </a>
-                {% endif %}
-                <div class="home-news-copy">
-                  <time datetime="{{ item.created }}">{{ item.created[:10] }}</time>
-                  <h3><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>
-                  {% if item.body %}
-                    <div class="home-news-preview"><div class="markdown-body home-news-excerpt">{{ item.body | announcement_markdown }}</div></div>
-                  {% endif %}
+        <section class="panel home-news" aria-labelledby="home-news-title">
+          <div class="panel-head">
+            <h2 id="home-news-title">{{ icon('news') }}车队公告</h2>
+            <a href="{{ url_for('announcements') }}">全部公告</a>
+          </div>
+          {% if news %}
+            {% set item = news[0] %}
+            <article class="home-news-item">
+              <div class="home-news-title">
+                <h3 id="home-latest-news"><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>
+                <time datetime="{{ item.created }}">{{ item.created[:10] }}</time>
+              </div>
+              {% if item.body or item.photo %}
+                <div class="home-news-scroll" role="region" aria-labelledby="home-latest-news" tabindex="0">
+                  {% if item.body %}<div class="markdown-body">{{ item.body | announcement_markdown }}</div>{% endif %}
+                  {% if item.photo %}<img class="home-news-photo" src="{{ url_for('media', key=item.photo) }}" alt="{{ item.title }}配图">{% endif %}
                 </div>
-              </article>
-            {% else %}
-              {{ empty('暂无公告', '车队通知和活动安排将在这里发布。', 'news') }}
-            {% endif %}
-          </div>
-          <div class="home-profile">
-            <div class="panel-head"><h2>{{ icon('people') }}车队资料</h2></div>
-            <div class="stats">
-              <a href="{{ url_for('team') }}"><b>{{ nmember }}</b><span>已审核成员</span></a>
-              <a href="{{ url_for('maps_page') }}"><b>{{ nmap }}</b><span>收录赛道</span></a>
-            </div>
-          </div>
+              {% endif %}
+            </article>
+          {% else %}
+            {{ empty('暂无公告', '车队通知和活动安排将在这里发布。', 'news') }}
+          {% endif %}
         </section>
         <section class="panel home-races">
           <div class="panel-head">
@@ -82,7 +80,11 @@
               {% if week.image %}<img src="{{ week.image }}" alt="">{% endif %}
               <div><strong>{{ week.title }}</strong><span>{{ week.name or '赛道票选中' }}</span></div>
             </div>
-            <p class="home-deadline">{{ icon('clock', 15) }}<span><time datetime="{{ week.deadline }}">{{ week.deadline[:16]|replace('T', ' ') }}</time> 截止</span></p>
+            {% if week.state=='vote' and week.vote_deadline %}
+              <p class="home-deadline">{{ icon('clock', 15) }}<span>投票截止 <time datetime="{{ week.vote_deadline }}+08:00">{{ week.vote_deadline[:16]|replace('T', ' ') }}</time></span></p>
+            {% else %}
+              <p class="home-deadline">{{ icon('clock', 15) }}<span>提交截止 <time datetime="{{ week.deadline }}+08:00">{{ week.deadline[:16]|replace('T', ' ') }}</time></span></p>
+            {% endif %}
           </div>
           {% if week.state=='open' %}
             <div class="home-board">

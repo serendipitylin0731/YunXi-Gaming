@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
@@ -30,6 +31,34 @@ def publish(week, map_id):
     run("UPDATE weeks SET state='open',map=? WHERE id=?", (map_id, week["id"]))
 
 
+def settle_votes():
+    cutoff = now()
+    due = "state='vote' AND vote_deadline<=?"
+    if one(f"SELECT 1 FROM weeks WHERE {due} LIMIT 1", (cutoff,)):
+        # Break a tie by the first draw of each tied candidate.
+        run(
+            f"""UPDATE weeks SET
+                    map=(SELECT o.map FROM options o
+                         WHERE o.week=weeks.id
+                         ORDER BY o.votes DESC,
+                                  (SELECT min(d.id) FROM draws d
+                                   WHERE d.week=o.week AND d.map=o.map) NULLS LAST,
+                                  o.map
+                         LIMIT 1),
+                    state='open'
+                WHERE {due}
+                  AND EXISTS (SELECT 1 FROM options o WHERE o.week=weeks.id)""",
+            (cutoff,),
+        )
+
+
+def validate_vote_deadline(week):
+    deadline = date_input("vote_deadline")
+    if not now() < deadline < week["deadline"]:
+        raise Invalid("投票截止时间须晚于当前时间，并早于作业提交截止时间。")
+    return deadline
+
+
 def routes(app):
     @app.route("/weeks", methods=["GET", "POST"])
     def weeks_page():
@@ -58,13 +87,33 @@ def routes(app):
             abort(403)
         if request.method == "POST":
             action = request.form.get("action")
-            if action in ("draw", "select", "poll", "finalize", "raffle", "deadline"):
+            if action in (
+                "draw",
+                "select",
+                "poll",
+                "vote_deadline",
+                "raffle",
+                "deadline",
+            ):
                 require_admin()
+            if (
+                state == "vote"
+                and week["vote_deadline"]
+                and week["vote_deadline"] <= now()
+            ):
+                raise Invalid("本期投票已经截止。")
             if action == "deadline" and state in ("draft", "vote"):
                 deadline = date_input("deadline")
                 if deadline <= now():
                     raise Invalid("截止时间需晚于当前时间。")
+                if week["vote_deadline"] and deadline <= week["vote_deadline"]:
+                    raise Invalid("作业提交截止时间须晚于投票截止时间。")
                 run("UPDATE weeks SET deadline=? WHERE id=?", (deadline, key))
+            elif action == "vote_deadline" and state == "vote":
+                run(
+                    "UPDATE weeks SET vote_deadline=? WHERE id=?",
+                    (validate_vote_deadline(week), key),
+                )
             elif action == "draw" and state == "draft":
                 pool = eligible()
                 if not pool:
@@ -91,7 +140,10 @@ def routes(app):
                     or not choices <= {r["id"] for r in eligible()}
                 ):
                     raise Invalid("请从符合条件的历史抽取结果中选择至少两张不同赛道。")
-                run("UPDATE weeks SET state='vote' WHERE id=?", (key,))
+                run(
+                    "UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?",
+                    (validate_vote_deadline(week), key),
+                )
                 g.db.executemany(
                     "INSERT INTO options(week,map) VALUES(?,?)",
                     [(key, k) for k in sorted(choices)],
@@ -109,16 +161,6 @@ def routes(app):
                     raise Invalid("请选择本次投票的候选赛道。")
                 run("INSERT INTO voters VALUES(?,?)", (key, user["id"]))
                 flash("匿名投票已计入。")
-            elif action == "finalize" and state == "vote":
-                k = num(request.form.get("map"), "胜出地图")
-                options = rows(
-                    "SELECT * FROM options WHERE week=? ORDER BY votes DESC", (key,)
-                )
-                if k not in {
-                    o["map"] for o in options if o["votes"] == options[0]["votes"]
-                }:
-                    raise Invalid("请选择得票最高的赛道，并列时可任选其一。")
-                publish(week, k)
             elif action == "submit" and state == "open":
                 uid = member()["id"]
                 value, ticks = timing("time")
@@ -180,6 +222,13 @@ def routes(app):
         )
         pool = eligible() if state == "draft" else []
         drawn_ids = {d["map"] for d in draws}
+        vote_deadline = week["vote_deadline"]
+        vote_reload_ms = None
+        if state == "vote" and vote_deadline:
+            remaining = datetime.fromisoformat(vote_deadline) - datetime.fromisoformat(
+                now()
+            )
+            vote_reload_ms = max(0, int(remaining.total_seconds() * 1000))
         return render_template(
             "week.html",
             w=week,
@@ -190,7 +239,7 @@ def routes(app):
             pool=pool,
             choices=[m for m in pool if m["id"] in drawn_ids],
             options=options,
-            highest_votes=max((o["votes"] for o in options), default=0),
+            vote_reload_ms=vote_reload_ms,
             voted=g.user
             and one(
                 "SELECT 1 FROM voters WHERE week=? AND user=?", (key, g.user["id"])

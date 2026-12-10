@@ -138,3 +138,18 @@ if (weeklyCanvas) {
       zoom.disabled = false;
     });
 }
+
+const voteDeadline = document.querySelector("[data-vote-reload-ms]");
+if (voteDeadline) {
+  const deadline = Date.now() + Number(voteDeadline.dataset.voteReloadMs);
+  function checkVoteDeadline() {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) window.location.reload();
+    else
+      window.setTimeout(
+        checkVoteDeadline,
+        Math.min(remaining, 24 * 60 * 60 * 1000),
+      );
+  }
+  checkVoteDeadline();
+}
