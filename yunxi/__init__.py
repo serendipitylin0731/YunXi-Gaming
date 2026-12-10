@@ -1,0 +1,164 @@
+import os
+from contextlib import closing
+from pathlib import Path
+
+import click
+from flask import (
+    Flask,
+    Response,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+)
+from werkzeug.security import generate_password_hash
+
+from . import core as c
+from . import racing, teams, tracks, weeks
+
+
+def create_app(data_dir=None):
+    app = Flask(
+        __name__,
+        template_folder=str(c.ROOT / "templates"),
+        static_folder=str(c.ROOT / "static"),
+    )
+    storage = Path(
+        data_dir or os.environ.get("YUNXI_DATA_DIR", c.ROOT / "instance")
+    ).resolve()
+    storage.mkdir(parents=True, exist_ok=True)
+    database = storage / "yunxi.sqlite3"
+    app.config.update(
+        SECRET_KEY=c.secret(storage / "session.key"),
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.environ.get("YUNXI_HTTPS") == "1",
+    )
+    c.setup(database)
+
+    @app.before_request
+    def load():
+        g.user = None
+        if request.endpoint == "static":
+            return
+        g.db = c.connect(database)
+        if request.method == "POST":
+            if not session.get("csrf") or not c.secrets.compare_digest(
+                request.form.get("_csrf", "").encode(), session["csrf"].encode()
+            ):
+                abort(400, "表单已过期，请刷新页面。")
+            g.db.execute("BEGIN IMMEDIATE")
+        else:
+            g.db.execute("BEGIN")
+        g.user = c.one("SELECT * FROM users WHERE id=?", (session.get("user"),))
+
+    @app.after_request
+    def finish(response):
+        if hasattr(g, "db") and g.db.in_transaction:
+            if response.status_code < 400:
+                g.db.commit()
+            else:
+                g.db.rollback()
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.teardown_request
+    def close(error):
+        if hasattr(g, "db"):
+            g.db.close()
+
+    @app.errorhandler(c.Invalid)
+    def invalid(error):
+        g.db.rollback()
+        flash(str(error), "error")
+        return redirect(request.path, code=303)
+
+    @app.errorhandler(400)
+    @app.errorhandler(403)
+    @app.errorhandler(404)
+    @app.errorhandler(413)
+    def error_page(error):
+        messages = {
+            400: "请求无效，请刷新后再试。",
+            403: "当前账号没有此操作权限。",
+            404: "找不到这个页面或记录。",
+            413: "单次上传最大为 10 MB。",
+        }
+        desc = (
+            error.description
+            if error.description and any(ord(ch) > 127 for ch in error.description)
+            else messages[error.code]
+        )
+        return render_template("error.html", code=error.code, message=desc), error.code
+
+    @app.context_processor
+    def shared():
+        return dict(
+            csrf=c.csrf,
+            is_admin=c.admin(),
+            teams=c.TEAMS,
+            roles=c.ROLES,
+            states=c.STATES,
+            tags=c.TAGS,
+            effective=c.effective,
+            today=c.datetime.now(c.TZ).strftime("%Y.%m.%d"),
+        )
+
+    @app.get("/")
+    def home():
+        week = c.one(
+            """SELECT w.*,m.name,m.image,m.stars FROM weeks w JOIN maps m ON m.id=w.map
+                        WHERE state='open' AND deadline>? ORDER BY w.id DESC LIMIT 1""",
+            (c.now(),),
+        )
+        feature = week or c.one(
+            "SELECT * FROM maps ORDER BY (name='荒墟日月') DESC,id LIMIT 1"
+        )
+        return render_template(
+            "home.html",
+            week=week,
+            feature=feature,
+            leaders=c.leaderboard(week["id"])[:5] if week else [],
+            news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 3"),
+            nmap=c.one("SELECT count(*) n FROM maps")["n"],
+            nmember=c.one("SELECT count(*) n FROM users WHERE status='approved'")["n"],
+            races=c.rows(
+                "SELECT * FROM matches WHERE state IN ('live','finished') ORDER BY start DESC LIMIT 3"
+            ),
+        )
+
+    @app.get("/media/<int:key>")
+    def media(key):
+        img = c.get("media", key)
+        return Response(img["content"], mimetype="image/webp")
+
+    @app.cli.command("create-admin")
+    @click.option("--uid", prompt="游戏 UID")
+    @click.option("--nick", prompt="昵称")
+    @click.password_option(prompt="设置密码")
+    def create_admin(uid, nick, password):
+        """Create a system administrator from the server console."""
+        try:
+            teams.validate_account(uid, nick, password)
+        except c.Invalid as err:
+            raise click.ClickException(str(err)) from None
+        with closing(c.connect(database)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT id FROM users WHERE uid=?", (uid,)).fetchone():
+                raise click.ClickException("该 UID 已存在。")
+            db.execute(
+                "INSERT INTO users(uid,nick,password,role,status) VALUES(?,?,?,'system','approved')",
+                (uid, nick, generate_password_hash(password)),
+            )
+        click.echo("系统管理员已创建。首次登录后请登记成绩。")
+
+    for module in (teams, weeks, racing, tracks):
+        module.routes(app)
+    return app

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% from 'ui.html' import token,act,head,empty,badge with context %}
+{% block title %}车队成员{% endblock %}
+{% block content %}
+  {{ head('车队成员', '查看队伍编制、车手与个人赛道纪录。') }}
+  {% if is_admin and pending %}
+    <section class="panel">
+      <h2>注册审核</h2>
+      {% for u in pending %}
+        <form method="post" class="bar">
+          {{ token() }}
+          <b>
+            {{ u.nick }}
+          </b>
+          <small>UID {{ u.uid }}</small>
+          <input type="hidden" name="user" value="{{ u.id }}">
+          <button name="action" value="approve_user">通过注册</button>
+          <button class="light" name="action" value="reject_user">驳回</button>
+        </form>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% if items %}
+    <section class="panel">
+      <h2>入队请求</h2>
+      {% for i in items %}
+        <div class="bar">
+          <b>
+            {{ i.nick }}
+          </b>
+          <span>{{ teams[i.team] }} · {{'入队申请' if i.kind=='apply' else '入队邀请'}}</span>
+          {% if (i.kind=="invite" and i.user==g.user.id) or (i.kind=="apply" and controls(i.team,review=true)) %}
+            <form class="inline" method="post">
+              {{ token() }}
+              <input type="hidden" name="item" value="{{ i.id }}">
+              <button name="action" value="accept">同意</button>
+              <button class="light" name="action" value="reject">拒绝</button>
+            </form>
+          {% else %}
+            {{ badge("待处理") }}
+          {% endif %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+  {% for number in [1,2,0] %}
+    {% set members = people|selectattr('team','equalto',number)|list %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2>
+          {{ teams[number] }} <span class="count">{{ members|length }}</span>
+        </h2>
+        {% if number and g.user and g.user.city and g.user.team!=number %}
+          <form method="post">
+            {{ token() }}
+            {{ act("apply") }}
+            <input type="hidden" name="team" value="{{ number }}">
+            <button class="small">申请加入</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if members %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>昵称</th>
+                <th>职务</th>
+                <th>11城</th>
+                <th>王图纪录</th>
+                {% if is_admin or controls(number) %}
+                  <th>成员管理</th>
+                {% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in members %}
+                <tr>
+                  <td>
+                    <b>
+                      {{ p.nick }}
+                    </b>
+                  </td>
+                  <td>{{ roles[p.role] }}</td>
+                  <td class="digits">{{ p.city or '待登记' }}</td>
+                  <td>
+                    {% if p.city %}
+                      {{ p.a1 }} · {{ p.t1 }}
+                      <br>
+                      {{ p.a2 }} · {{ p.t2 }}
+              {% else %}待登记{% endif %}
+                </td>
+                {% if is_admin or controls(number) %}
+                  <td>
+                    {% if is_admin and (g.user.role=="system" or p.role not in ("admin","system")) %}
+                      <details>
+                        <summary>调整职务</summary>
+                        <form class="stack" method="post">
+                          {{ token() }}
+                          {{ act("assign") }}
+                          <input type="hidden" name="user" value="{{ p.id }}">
+                          <label>
+                            职务<select name="role">
+                            {% for k,v in roles.items() if g.user.role=='system' or k not in ('admin','system') %}
+                              <option value="{{ k }}" {% if p.role==k %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                            </select>
+                          </label>
+                          <label>
+                            归属队伍<select name="team">
+                            {% for t in teams %}
+                              <option value="{{ loop.index0 }}"
+                                      {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>
+                            {% endfor %}
+                            </select>
+                          </label>
+                          <button>保存</button>
+                        </form>
+                      </details>
+                    {% endif %}
+                    {% if g.user and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
+                      <form method="post">
+                        {{ token() }}{{ act("set_examiner") }}
+                        <input type="hidden" name="user" value="{{ p.id }}">
+                        <input type="hidden" name="role" value="{{ 'member' if p.role=='examiner' else 'examiner' }}">
+                        <button class="textbtn">{{ '卸任考官' if p.role=='examiner' else '任命考官' }}</button>
+                      </form>
+                    {% endif %}
+                    {% if number and (is_admin or p.role=="member" or (g.user.role=="captain" and p.role=="examiner")) and (p.role!="system" or g.user.role=="system") %}
+                      <form method="post" data-confirm="确定将该成员移回未识别队伍？">
+                        {{ token() }}
+                        {{ act("remove") }}
+                        <input type="hidden" name="user" value="{{ p.id }}">
+                        <button class="textbtn">清理退队</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty('暂无成员', '', 'people') }}
+      {% endif %}
+      {% if number and controls(number,invite=true) %}
+        <details>
+          <summary>发送入队邀请</summary>
+          <form method="post" class="bar">
+            {{ token() }}
+            {{ act("invite") }}
+            <input type="hidden" name="team" value="{{ number }}">
+            <label>
+              成员<select name="user" required>
+              {% for p in people if p.team!=number and (not p.team or (number==1 and p.team==2) or is_admin) %}
+                <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] }}</option>
+              {% endfor %}
+              </select>
+            </label>
+            <button>发送邀请</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  {% endfor %}
+{% endblock %}

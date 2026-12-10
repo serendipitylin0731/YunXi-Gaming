@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% from 'ui.html' import head,token,act,badge,mapselect,empty with context %}
+{% block title %}比赛详情{% endblock %}
+{% macro gameform(s,game=none) %}
+  <form method="post" class="game-form stack">
+    {{ token() }}
+    <input type="hidden" name="version" value="{{ version }}">
+    {{ act('edit_game' if game else 'add_game') }}
+    <input type="hidden" name="stage" value="{{ s.id }}">
+    {% if game %}
+      <input type="hidden" name="game" value="{{ game.id }}">
+    {% endif %}
+    <div class="bar">
+      <label>赛道{{ mapselect(pool,'map',game.map if game else none) }}</label>
+      <button type="button" class="light random-map">从图池抽图</button>
+    </div>
+    <div class="fields scores">
+      {% for name in labels %}
+        <label>
+          {{ name }} 得分<input name="score{{ loop.index0 }}"
+                              type="number"
+                              min="0"
+                              max="9999"
+                              required
+                              value="{{ game.scores[loop.index0] if game else '' }}">
+        </label>
+      {% endfor %}
+    </div>
+    <button>{{'保存更正' if game else '记录小局'}}</button>
+  </form>
+{% endmacro %}
+{% block content %}
+  {% call head(m.name,('双方对战' if m.kind=='duel' else '多人混战')~' · '~m.start[:16]|replace('T',' ')) %}
+    {{ badge(states[m.state]) }}
+  {% endcall %}
+  {% if is_admin and m.state=="pending" %}
+    <form method="post" class="bar panel">
+      {{ token() }}
+      <input type="hidden" name="version" value="{{ version }}">
+      <b>审核比赛申请</b>
+      <button name="action" value="approve">通过</button>
+      <button name="action" value="reject" class="light">驳回</button>
+    </form>
+  {% endif %}
+  <section class="scoreboard">
+    {% if m.kind=="duel" %}
+      <div class="eyebrow">双方对战 · 大分抢 {{ m.target }}</div>
+      <div class="versus">
+        <div>
+          <h2>{{ m.sides[0] }}</h2>
+          <p>{{ m.players[0]|join("、") }}</p>
+        </div>
+        <b>
+          {{ overall[0] }} : {{ overall[1] }}
+        </b>
+        <div>
+          <h2>{{ m.sides[1] }}</h2>
+          <p>{{ m.players[1]|join("、") }}</p>
+        </div>
+      </div>
+    {% else %}
+      <div class="eyebrow">多人混战 · {{ stages[0].mode }}</div>
+      <h2>{{'最终排名' if m.state=='finished' else '实时积分'}}</h2>
+      <div class="chips">
+        {% for i in order %}
+          <span>{{ loop.index }}. {{ labels[i] }} · {{ overall[i] }} 分</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+  <details class="panel">
+    <summary>查看比赛图池（{{ pool|length }}）</summary>
+    <div class="chips">
+      {% for p in pool %}
+        <span>{{ p.name }}</span>
+      {% endfor %}
+    </div>
+  </details>
+  {% set editing = can and m.state in ('live','finished') %}
+  {% for s in stages %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2>
+          {% if m.kind=="duel" %}第 {{ loop.index }} 大局 ·{% endif %}
+          {{ s.mode }}
+        </h2>
+        {% if m.kind=="duel" and s.winner is not none %}
+          {{ badge(m.sides[s.winner]~' 胜') }}
+        {% endif %}
+      </div>
+      {% if s.games %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>小局</th>
+                <th>赛道</th>
+                {% for label in labels %}
+                  <th>{{ label }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in s.games %}
+                <tr>
+                  <td>{{ loop.index }}</td>
+                  <td>{{ r.name }}</td>
+                  {% for v in r.scores %}
+                    <td class="digits">{{ v }}</td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+              <tr>
+                <td colspan="2">
+                  <b>合计</b>
+                </td>
+                {% for v in s.totals %}
+                  <td>
+                    <b>
+                      {{ v }}
+                    </b>
+                  </td>
+                {% endfor %}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty('暂无小局记录', '', 'flag') }}
+      {% endif %}
+      {% if editing %}
+        <details>
+          <summary>记录小局</summary>
+          {{ gameform(s) }}
+        </details>
+        {% if s.games %}
+          <details>
+            <summary>更正已记录小局</summary>
+            {% for r in s.games %}
+              <details>
+                <summary>第 {{ loop.index }} 局 · {{ r.name }}</summary>
+                {{ gameform(s,r) }}
+                <form method="post" data-confirm="确定删除本小局？">
+                  {{ token() }}
+                  <input type="hidden" name="version" value="{{ version }}">
+                  {{ act("remove_game") }}
+                  <input type="hidden" name="stage" value="{{ s.id }}">
+                  <input type="hidden" name="game" value="{{ r.id }}">
+                  <button class="textbtn">删除小局</button>
+                </form>
+              </details>
+            {% endfor %}
+          </details>
+        {% endif %}
+        {% if m.kind=="duel" and s.games %}
+          <form method="post" class="bar">
+            {{ token() }}
+            <input type="hidden" name="version" value="{{ version }}">
+            {{ act("set_winner") }}
+            <input type="hidden" name="stage" value="{{ s.id }}">
+            <label>
+              大局胜方<select name="winner">
+              {% for name in m.sides %}
+                <option value="{{ loop.index0 }}"
+                        {% if loop.index0==s.winner %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+              </select>
+            </label>
+            <button>{{'更正胜方' if s.winner is not none else '结束大局并判胜'}}</button>
+          </form>
+        {% endif %}
+        <details>
+          <summary>调整本局设置</summary>
+          <form method="post" class="bar">
+            {{ token() }}
+            <input type="hidden" name="version" value="{{ version }}">
+            {{ act("rename_set") }}
+            <input type="hidden" name="stage" value="{{ s.id }}">
+            <label>
+              模式名称<input name="mode" value="{{ s.mode }}" required>
+            </label>
+            <button>保存</button>
+          </form>
+          {% if stages|length>1 %}
+            <form method="post" data-confirm="删除此大局及其所有小局？">
+              {{ token() }}
+              <input type="hidden" name="version" value="{{ version }}">
+              {{ act("remove_set") }}
+              <input type="hidden" name="stage" value="{{ s.id }}">
+              <button class="textbtn">删除大局</button>
+            </form>
+          {% endif %}
+        </details>
+      {% endif %}
+    </section>
+  {% endfor %}
+  {% if editing %}
+    {% if m.kind=="duel" and overall|max<m.target and stages[-1].winner is not none %}
+      <section class="panel">
+        <h2>下一大局</h2>
+        <form method="post" class="bar">
+          {{ token() }}
+          <input type="hidden" name="version" value="{{ version }}">
+          {{ act("add_set") }}
+          <label>
+            模式名称<input name="mode" required placeholder="输入下一大局模式">
+          </label>
+          <button>新增大局</button>
+        </form>
+      </section>
+    {% endif %}
+    {% if m.state!="finished" or m.kind=="ffa" %}
+      <section class="panel">
+        <h2>{{'更正最终排名' if m.state=='finished' else '结束比赛'}}</h2>
+        <form class="stack" method="post">
+          {{ token() }}
+          <input type="hidden" name="version" value="{{ version }}">
+          {{ act("finish") }}
+          {% if m.kind=="ffa" %}
+            <p>确认每位车手的最终名次。</p>
+            <div class="fields scores">
+              {% for i in order %}
+                <label>
+                  {{ labels[i] }} 的名次<input name="pos{{ i }}"
+                                            type="number"
+                                            required
+                                            min="1"
+                                            max="{{ labels|length }}"
+                                            value="{{ loop.index }}">
+                </label>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <button>确认排名并生成海报</button>
+        </form>
+      </section>
+    {% endif %}
+  {% endif %}
+  {% if m.state=="finished" %}
+    <section class="panel">
+      <h2>赛后战报</h2>
+      {% if m.kind=="ffa" or stages|length>1 %}
+        <figure class="poster">
+          <img alt="{{ m.name }}总战报"
+               src="{{ url_for('race_poster',key=m.id,part='summary') }}">
+          <figcaption>
+            <a download="总战报.png"
+               href="{{ url_for('race_poster',key=m.id,part='summary') }}">下载总战报 PNG</a>
+          </figcaption>
+        </figure>
+      {% endif %}
+      {% if m.kind=="duel" %}
+        {% for s in stages %}
+          <figure class="poster">
+            <img loading="lazy"
+                 alt="第 {{ loop.index }} 大局详情海报"
+                 src="{{ url_for('race_poster',key=m.id,part=s.id) }}">
+            <figcaption>
+              <a download="第{{ loop.index }}大局.png"
+                 href="{{ url_for('race_poster',key=m.id,part=s.id) }}">下载第 {{ loop.index }} 大局海报 PNG</a>
+            </figcaption>
+          </figure>
+        {% endfor %}
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

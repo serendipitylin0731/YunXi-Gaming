@@ -1,0 +1,208 @@
+import io
+import json
+import os
+import re
+import secrets
+import sqlite3
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from flask import abort, g, request, session
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+ROOT = Path(__file__).resolve().parent.parent
+TAGS = ("怀旧", "水图", "联赛", "巅峰赛")
+ROLES = {
+    "system": "系统管理员",
+    "admin": "普通管理员",
+    "captain": "队长",
+    "examiner": "考官",
+    "member": "成员",
+}
+TEAMS = ("未识别队伍", "一队", "二队")
+STATES = {
+    "draft": "待抽图",
+    "vote": "匿名投票中",
+    "open": "提交中",
+    "closed": "已截止",
+    "pending": "待审核",
+    "live": "已获批",
+    "finished": "已结束",
+    "rejected": "已驳回",
+    "approved": "已通过",
+    "cancelled": "已取消",
+}
+TZ = ZoneInfo("Asia/Shanghai")
+
+
+class Invalid(ValueError):
+    pass
+
+
+def now():
+    return datetime.now(TZ).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
+def date_input(key):
+    try:
+        return datetime.strptime(request.form.get(key, ""), "%Y-%m-%dT%H:%M").isoformat(
+            timespec="seconds"
+        )
+    except ValueError:
+        raise Invalid("请填写有效的日期和时间。") from None
+
+
+def field(key, label, limit=80, optional=False):
+    value = request.form.get(key, "").strip()
+    if (not value and not optional) or len(value) > limit:
+        raise Invalid(f"请检查{label}，最多 {limit} 个字符。")
+    return value
+
+
+def num(value, label, low=1, high=2147483647):
+    try:
+        value = int(value)
+        if low <= value <= high:
+            return value
+    except (ValueError, TypeError):
+        pass
+    raise Invalid(f"请检查{label}，需填写 {low} 至 {high} 的整数。")
+
+
+def timing(key):
+    value = request.form.get(key, "").strip()
+    if not re.fullmatch(r"[0-9]\.[0-5][0-9]\.[0-9]{2}", value) or value == "0.00.00":
+        raise Invalid("成绩请按 分.秒.百分秒 填写，例如 1.32.08。")
+    minutes, seconds, cents = map(int, value.split("."))
+    return value, (minutes * 60 + seconds) * 100 + cents
+
+
+def connect(path):
+    db = sqlite3.connect(path, timeout=15, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    return db
+
+
+def setup(path):
+    with closing(connect(path)) as db, db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.executescript((ROOT / "yunxi/schema.sql").read_text())
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT id FROM maps LIMIT 1").fetchone():
+            catalog = json.loads((ROOT / "data/maps.json").read_text())
+            db.executemany(
+                "INSERT INTO maps(name,stars,image,tag) VALUES(:name,:stars,:image,:tag)",
+                catalog,
+            )
+
+
+def secret(path):
+    override = os.environ.get("YUNXI_SECRET")
+    if override:
+        return override
+    try:
+        with path.open("rb") as stream:
+            return stream.read()
+    except FileNotFoundError:
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+            handle.write(secrets.token_bytes(32))
+            temp = Path(handle.name)
+        try:
+            os.link(temp, path)
+        except FileExistsError:
+            pass
+        finally:
+            temp.unlink()
+        return path.read_bytes()
+
+
+def run(sql, args=()):
+    return g.db.execute(sql, args)
+
+
+def one(sql, args=()):
+    return run(sql, args).fetchone()
+
+
+def rows(sql, args=()):
+    return run(sql, args).fetchall()
+
+
+def get(table, key):
+    obj = one(f"SELECT * FROM {table} WHERE id=?", (key,))
+    if obj is None:
+        abort(404)
+    return obj
+
+
+def admin():
+    return bool(
+        g.user
+        and g.user["status"] == "approved"
+        and g.user["city"]
+        and g.user["role"] in ("system", "admin")
+    )
+
+
+def member():
+    if not g.user or g.user["status"] != "approved" or not g.user["city"]:
+        abort(403, "请先登录已审核账号并完成首次成绩登记。")
+    return g.user
+
+
+def require_admin():
+    member()
+    if not admin():
+        abort(403)
+
+
+def upload(key="photo", optional=False):
+    file = request.files.get(key)
+    if not file or not file.filename:
+        if optional:
+            return None
+        raise Invalid("请上传一张图片。")
+    try:
+        with Image.open(file) as image:
+            if (
+                image.format not in ("JPEG", "PNG", "WEBP")
+                or image.width * image.height > 24_000_000
+            ):
+                raise Invalid("图片须为 JPG、PNG 或 WebP，最多 2400 万像素。")
+            image = ImageOps.exif_transpose(image).convert("RGB")
+            image.thumbnail((1920, 1920))
+            buf = io.BytesIO()
+            image.save(buf, "WEBP", quality=88)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise Invalid("图片无法读取，请重新上传。") from None
+    return run("INSERT INTO media(content) VALUES(?)", (buf.getvalue(),)).lastrowid
+
+
+def eligible():
+    return rows(
+        "SELECT * FROM maps WHERE stars>=3 AND tag NOT IN ('怀旧','水图') ORDER BY name"
+    )
+
+
+def csrf():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(24)
+    return session["csrf"]
+
+
+def effective(week):
+    if week["state"] == "open" and week["deadline"] <= now():
+        return "closed"
+    return week["state"]
+
+
+def leaderboard(week):
+    return rows(
+        "SELECT e.*,u.nick FROM entries e JOIN users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
+        (week,),
+    )

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from 'ui.html' import head,token,badge,empty with context %}
+{% block title %}赛事中心{% endblock %}
+{% block content %}
+  {{ head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') }}
+  {% if g.user and g.user.city %}
+    <details class="panel" id="create-match">
+      <summary>发起比赛申请</summary>
+      <form method="post" class="stack">
+        {{ token() }}
+        <div class="fields">
+          <label>
+            比赛名称<input name="name" required maxlength="80">
+          </label>
+          <label>
+            开始时间<input type="datetime-local" name="start" required>
+          </label>
+        </div>
+        <div class="fields">
+          <label>
+            比赛类型<select name="kind" id="kind">
+            <option value="duel">双方对战</option>
+            <option value="ffa">多人混战</option>
+            </select>
+          </label>
+          <label>
+            模式名称（首局）<input name="mode" placeholder="例如：个人竞速" required>
+          </label>
+        </div>
+        <div data-kind="duel">
+          <div class="fields">
+            {% for n in (0,1) %}
+              <div class="stack">
+                <label>
+                  {{'A' if n==0 else 'B'}} 队名称（可选）<input name="side{{ n }}" maxlength="30">
+                </label>
+                <label>
+                  参赛成员<textarea name="roster{{n}}" placeholder="每行一个昵称，可含外部车手" required>
+</textarea>
+                </label>
+              </div>
+            {% endfor %}
+          </div>
+          <label>
+            大分抢几<input name="target" type="number" min="1" max="99" value="2" required>
+          </label>
+        </div>
+        <div data-kind="ffa">
+          <label>
+            参赛成员<textarea name="players" placeholder="每行一个昵称，可含外部车手" required>
+</textarea>
+          </label>
+        </div>
+        {% if nicks %}
+          <details>
+            <summary>查看队内昵称</summary>
+            <div class="chips">
+              {% for n in nicks %}
+                <span>{{ n.nick }}</span>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+        <label>
+          比赛图池<select name="pool_mode" id="pool-mode">
+          <option value="all">全部赛道</option>
+          <option value="custom">自定义图池</option>
+          </select>
+        </label>
+        <div id="choose-pool">
+          <label>
+            按标签勾选<select id="race-tag">
+            <option value="">选择标签</option>
+            {% for t in tags %}
+              <option>{{ t }}</option>
+            {% endfor %}
+            </select>
+          </label>
+          <div class="chips pool-checks">
+            {% for p in maps %}
+              <label>
+                <input type="checkbox" name="pool" value="{{ p.id }}" data-tag="{{ p.tag }}">
+                {{ p.name }}
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        <button>提交比赛申请</button>
+      </form>
+    </details>
+  {% else %}
+    <p>
+      <a class="button" href="{{ url_for('account' if g.user else 'login') }}">登录后发起比赛</a>
+    </p>
+  {% endif %}
+  {% for r in races %}
+    <a class="race-row panel" href="{{ url_for('match_page',key=r.id) }}">
+      <div class="race-sigil">{{'VS' if r.kind=='duel' else 'FFA'}}</div>
+      <div>
+        <h2>{{ r.name }}</h2>
+        <p>
+          {{'双方对战' if r.kind=='duel' else '多人混战'}} · {{ r.nick }} 发起 · {{ r.start[:16]|replace('T', ' ') }}
+        </p>
+      </div>
+      {{ badge(states[r.state]) }}
+    </a>
+  {% else %}
+    <section class="panel">
+      {{ empty('暂无比赛', '比赛申请通过后，全队均可查看赛程与战报。', 'trophy') }}
+    </section>
+  {% endfor %}
+{% endblock %}

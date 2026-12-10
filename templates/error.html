@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}访问提示{% endblock %}
+{% block content %}
+  <section class="panel auth">
+    <div class="eyebrow">{{ code }}</div>
+    <h1>{{ message }}</h1>
+    <a class="button" href="/">返回首页</a>
+  </section>
+{% endblock %}

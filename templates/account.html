@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from 'ui.html' import token,timeinput,mapselect,head with context %}
+{% block title %}个人资料{% endblock %}
+{% block content %}
+  {{ head(g.user.nick) }}
+  <section class="panel narrow">
+    <h2>个人资料</h2>
+    <div class="facts">
+      <span>游戏 UID <b>
+        {{ g.user.uid }}
+        </b>
+      </span>
+      <span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>
+      <span>{{ states[g.user.status] }}</span>
+    </div>
+    {% if g.user.status=="approved" %}
+      <h3>{{'个人赛道纪录' if g.user.city else '首次登录 · 登记赛道纪录'}}</h3>
+      <p class="notice">请如实填写。虚报成绩将会受到制裁。</p>
+      <form method="post" class="stack">
+        {{ token() }}
+        <label>11城成绩{{ timeinput('city',g.user.city) }}</label>
+        {% for n in (1,2) %}
+          <div class="fields">
+            <label>第 {{ n }} 张王图{{ mapselect(maps,'ace'~n,g.user['ace'~n]) }}</label>
+            <label>个人成绩{{ timeinput('t'~n,g.user['t'~n]) }}</label>
+          </div>
+        {% endfor %}
+        <button>保存成绩</button>
+      </form>
+    {% else %}
+      <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
+    {% endif %}
+  </section>
+{% endblock %}
