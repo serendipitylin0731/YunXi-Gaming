@@ -1,7 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-labelledby="yx-title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 0 113 88" role="img" aria-labelledby="yx-title">
   <title id="yx-title">云曦车队 YX</title>
-  <path fill="#a9bfd9" d="M14 2h47l9 9v47a12 12 0 0 1-12 12H11l-9-9V14A12 12 0 0 1 14 2Z"/>
-  <path fill="#20344e" d="M7 18h9l5 12 10-12h10L24 39l-3 13h-9l4-16Z"/>
-  <path fill="#20344e" d="M39 23h9l4 9 7-9h8L54 39l7 15H51l-4-9-8 9H28l15-17Z"/>
-  <path fill="#536d90" d="M32 60h18l-3 4H26Zm22 0h5l-3 4h-5Z"/>
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2=".32" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f8fbff"/>
+      <stop offset=".56" stop-color="#dce8f5"/>
+      <stop offset="1" stop-color="#99b1cc"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".35" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#d9e7f6"/>
+      <stop offset=".55" stop-color="#adc3df"/>
+      <stop offset="1" stop-color="#7897bf"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#263d5b" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" paint-order="stroke">
+    <path fill="url(#silver)" d="M8 22h24l8 16 23-25h17L47 51l-7 19H24l8-21-11-21z"/>
+    <path fill="url(#steel)" d="M60 32h13l7 11 18-20h12L86 54l13 20H83L75 61 62 75H45l21-26z"/>
+    <path fill="#96afcd" d="M6 43h15l3 6H2z"/>
+    <path fill="#7694b9" d="M4 52h17l-3 6H1z"/>
+    <path fill="#aec3df" d="M75 80h27l-5 5H70z"/>
+  </g>
+  <path fill="#f7fbff" opacity=".74" d="M32 22l8 16 23-25h4L40 43 29 22zM98 23h7L80 50l-2-4z"/>
+  <path fill="#506d94" opacity=".45" d="M32 49l6 1-8 20h-6zM83 74l-8-13 5-5 12 18z"/>
 </svg>

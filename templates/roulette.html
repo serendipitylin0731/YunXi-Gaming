@@ -3,7 +3,7 @@
     <div class="pointer" aria-hidden="true"></div>
     <canvas id="{{ id }}" width="1440" height="1440" role="img" aria-label="{{ label }}"
             {% if winner %}data-winner="{{ winner }}"{% endif %}{% if animate %} data-animate{% endif %}></canvas>
-    <img class="wheel-badge" src="{{ url_for('static', filename='mark.svg') }}" alt="">
+    <img class="wheel-badge" src="{{ url_for('static', filename='mark.svg', v=4) }}" alt="">
   </div>
 {% endmacro %}
 

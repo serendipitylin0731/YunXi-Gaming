@@ -162,14 +162,15 @@ h2 svg {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-decoration: none;
   padding: 35px 24px 37px;
   color: white;
 }
 .brand img {
-  width: 42px;
+  width: 52px;
   height: 42px;
+  flex-shrink: 0;
 }
 .brand b,
 .brand small,
@@ -242,7 +243,7 @@ h2 svg {
   padding: 29px 0;
 }
 [data-rail="compact"] .brand img {
-  width: 38px;
+  width: 44px;
   height: 38px;
 }
 [data-rail="compact"]
@@ -970,6 +971,10 @@ tr:last-child td {
   }
   .brand {
     padding-inline: 18px;
+    gap: 8px;
+  }
+  .brand img {
+    width: 44px;
   }
   .top {
     height: 62px;
@@ -991,7 +996,7 @@ tr:last-child td {
     padding: 16px 0 22px;
   }
   [data-rail="compact"] .brand img {
-    width: 34px;
+    width: 38px;
     height: 34px;
   }
   [data-rail="compact"] .rail nav,

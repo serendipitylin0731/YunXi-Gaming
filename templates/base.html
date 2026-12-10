@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1c2d42">
     <title>{% block title %}首页{% endblock %} · 云曦车队</title>
-    <link rel="icon" href="{{ url_for('static',filename='mark.svg',v=3) }}">
+    <link rel="icon" href="{{ url_for('static',filename='mark.svg',v=4) }}">
     <script src="{{ url_for('static',filename='navigation.js') }}"></script>
     <script src="{{ url_for('static',filename='theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
@@ -73,7 +73,7 @@
     <a class="skip" href="#main">跳至内容</a>
     <aside class="rail" id="rail">
       <a class="brand" href="/" aria-label="云曦车队首页" title="云曦车队首页">
-        <img src="{{ url_for('static',filename='mark.svg') }}" alt="">
+        <img src="{{ url_for('static',filename='mark.svg',v=4) }}" alt="">
         <span>
           <b>云曦车队</b>
           <small>YUNXI RACING CLUB</small>
