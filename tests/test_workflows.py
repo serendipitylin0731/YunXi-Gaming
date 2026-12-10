@@ -3,13 +3,14 @@ import json
 import re
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image
 
 from yunxi import create_app
-from yunxi.core import connect
+from yunxi.core import MAP_ORDER, connect, setup
 
 
 def photo(color="green"):
@@ -82,7 +83,8 @@ class Workflows(unittest.TestCase):
 
     def test_track_pickers_reflect_the_current_weekly_pool(self):
         account = self.admin.get("/account").get_data(as_text=True)
-        self.assertRegex(account, r'name="city"\s+placeholder="1\.46\.38"')
+        for field in ("city", "t1", "t2"):
+            self.assertRegex(account, rf'name="{field}"\s+placeholder="2\.11\.52"')
         self.assertNotIn('data-name="11城"', account)
         self.post(self.admin, "/weeks", title="本周图池", deadline="2099-12-15T20:00")
         self.db.executemany(
@@ -95,6 +97,127 @@ class Workflows(unittest.TestCase):
         self.assertIn('data-name="天工水城"', week)
         self.assertNotIn('data-name="八闽山海"', week)
         self.assertIn("八闽山海", week)  # Past draws still list the reclassified track.
+
+    def test_map_order_and_older_additions(self):
+        def cards(client, path):
+            html = client.get(path).get_data(as_text=True)
+            return re.findall(
+                r'class="map-card"\s+data-id="\d+"\s+data-name="([^"]+)"', html
+            )
+
+        guest = self.app.test_client()
+        catalog = cards(guest, "/maps")
+        self.assertEqual(catalog[:4], ["大坝", "滨海沙滩", "中国城", "老街管道"])
+        self.assertEqual(cards(self.admin, "/matches"), catalog)
+        self.assertEqual(
+            cards(self.admin, "/account"), [n for n in catalog if n != "11城"]
+        )
+        self.assertLess(catalog.index("11城"), catalog.index("八闽山海"))
+        self.assertLess(catalog.index("八闽山海"), catalog.index("荒墟日月"))
+        # The catalogue lists Los Angeles first, but the ice track launched two months earlier.
+        self.assertLess(catalog.index("极地冰镇"), catalog.index("洛杉矶"))
+        self.assertEqual(
+            self.scalar("SELECT count(*) FROM maps WHERE release_date IS NOT NULL"), 140
+        )
+        for name, date_value in [
+            ("日期未知", ""),
+            ("A 练习赛道", ""),
+            ("补录旧图", "2017-12-01"),
+        ]:
+            self.post(
+                self.admin,
+                "/maps",
+                action="add",
+                name=name,
+                stars=1,
+                tag="联赛",
+                photo=photo(),
+                release_date=date_value,
+            )
+        ordered = cards(guest, "/maps")
+        self.assertEqual(
+            ordered[:7], ["补录旧图", *catalog[:4], "A 练习赛道", "日期未知"]
+        )
+        self.assertEqual(ordered[7:], catalog[4:])
+        key = self.scalar("SELECT id FROM maps WHERE name='日期未知'")
+        for date_value in ("", "2017-02-30"):
+            self.post(
+                self.admin,
+                "/maps",
+                action="edit_date",
+                map=key,
+                release_date=date_value,
+            )
+            self.assertIsNone(
+                self.scalar("SELECT release_date FROM maps WHERE id=?", key)
+            )
+        self.post(
+            self.admin, "/maps", action="edit_date", map=key, release_date="2017-12-15"
+        )
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=?", key), "联赛")
+        self.assertEqual(cards(guest, "/maps")[:2], ["补录旧图", "日期未知"])
+        self.post(self.admin, "/maps", action="edit", map=key, tag="水图")
+        self.assertEqual(
+            self.scalar("SELECT release_date FROM maps WHERE id=?", key), "2017-12-15"
+        )
+
+    def test_migrate_existing_map_order(self):
+        for preview_schema in (False, True):
+            with (
+                self.subTest(preview_schema=preview_schema),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                path = Path(directory) / "old.sqlite3"
+                with closing(connect(path)) as db:
+                    db.execute(
+                        "CREATE TABLE maps(id INTEGER PRIMARY KEY,name TEXT UNIQUE,stars INTEGER,image TEXT,tag TEXT)"
+                    )
+                    db.executemany(
+                        "INSERT INTO maps VALUES(?,?,3,'/map.webp','联赛')",
+                        [
+                            (80, "洛杉矶"),
+                            (3, "极地冰镇"),
+                            (20, "旧库自建"),
+                            (21, "旧库自建二"),
+                        ],
+                    )
+                    if preview_schema:
+                        db.execute(
+                            "ALTER TABLE maps ADD COLUMN release_order INTEGER NOT NULL DEFAULT 0"
+                        )
+                setup(path)
+                with closing(connect(path)) as db:
+                    tracks = db.execute(
+                        f"SELECT m.* FROM maps m ORDER BY {MAP_ORDER}"
+                    ).fetchall()
+                    self.assertEqual([row["id"] for row in tracks], [3, 80, 20, 21])
+                    self.assertEqual(
+                        [row["release_date"] for row in tracks],
+                        ["2018-01-18", "2018-03-23", None, None],
+                    )
+                    self.assertTrue(all(row["tag"] == "联赛" for row in tracks))
+                    db.execute("UPDATE maps SET release_date='2018-04-01' WHERE id=80")
+                setup(path)
+                with closing(connect(path)) as db:
+                    self.assertEqual(
+                        db.execute(
+                            "SELECT release_date FROM maps WHERE id=80"
+                        ).fetchone()[0],
+                        "2018-04-01",
+                    )
+
+    def test_home_links_to_roulette_and_keeps_weekly_assignment(self):
+        self.db.execute(
+            "INSERT INTO weeks(title, deadline, state, map) VALUES(?, ?, 'open', ?)",
+            ("本期练习", "2099-01-01T20:00:00", 2),
+        )
+        home = self.admin.get("/").get_data(as_text=True)
+        self.assertIn('href="/maps#roulette"', home)
+        self.assertNotIn("<canvas", home)
+        self.assertNotIn("最新赛道", home)
+        self.assertNotIn("车队总览", home)
+        self.assertIn("本期练习", home)
+        self.assertIn("八闽山海", home)
 
     def test_access_and_team_transfers(self):
         key = self.register("1002", "新车手")
@@ -156,6 +279,122 @@ class Workflows(unittest.TestCase):
             captain.post("/team", data={"action": "approve_user"}).status_code, 400
         )
 
+    def test_admin_team_membership_and_review(self):
+        applicant_id, applicant = self.person("1002", "申请车手")
+        officer_id, officer = self.person("1003", "一队干事")
+        self.post(applicant, "/team", action="apply", team=3)
+        request_id = self.scalar("SELECT id FROM requests WHERE team=3")
+        for role in ("captain", "examiner"):
+            self.post(
+                self.admin, "/team", action="assign", user=officer_id, role=role, team=1
+            )
+            self.assertEqual(
+                self.post(
+                    officer, "/team", action="accept", item=request_id
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.post(
+                    officer, "/team", action="invite", user=applicant_id, team=3
+                ).status_code,
+                403,
+            )
+
+        self.post(self.admin, "/team", action="accept", item=request_id)
+        self.assertIn(
+            "管理员队伍 · 成员", applicant.get("/account").get_data(as_text=True)
+        )
+        self.assertEqual(
+            self.post(
+                applicant, "/team", action="approve_user", user=officer_id
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.post(officer, "/team", action="remove", user=applicant_id).status_code,
+            403,
+        )
+        self.post(
+            self.admin,
+            "/team",
+            action="assign",
+            user=applicant_id,
+            role="captain",
+            team=3,
+        )
+        self.assertEqual(
+            self.scalar("SELECT role FROM users WHERE id=?", applicant_id), "member"
+        )
+
+        self.post(self.admin, "/team", action="invite", user=officer_id, team=3)
+        invite_id = self.scalar(
+            "SELECT id FROM requests WHERE team=3 AND kind='invite'"
+        )
+        self.post(officer, "/team", action="accept", item=invite_id)
+        self.assertIn(
+            "管理员队伍 · 成员", officer.get("/account").get_data(as_text=True)
+        )
+        self.post(
+            self.admin, "/team", action="assign", user=officer_id, role="admin", team=3
+        )
+        self.assertIn(
+            "管理员队伍 · 普通管理员", officer.get("/account").get_data(as_text=True)
+        )
+        self.post(officer, "/team", action="remove", user=applicant_id)
+        self.assertEqual(
+            self.scalar("SELECT team FROM users WHERE id=?", applicant_id), 0
+        )
+        self.assertIn(
+            "管理员队伍", self.app.test_client().get("/team").get_data(as_text=True)
+        )
+
+    def test_announcement_markdown_preview_and_publication(self):
+        draft = (
+            "## 周训练\n\n**集合**\n第二行\n\n- `十一城`\n- [地图](/maps)\n\n"
+            "> 准时签到\n\n![路线图](/static/mark.svg)\n\n"
+            "| 图片 | 圈数 |\n| --- | --- |\n| 路线图 | 2 |\n\n"
+            "<aside>原样文字</aside>\n\n[危险目标](javascript:unused) "
+            "![非法图片](data:text/plain,hello) [不安全](jav&#x61;script:unused)"
+        )
+        path = "/announcements/preview"
+        guest = self.app.test_client()
+        guest.get("/login")
+        _, member = self.person("2001", "队员")
+        self.assertEqual(self.post(guest, path, body=draft).status_code, 403)
+        self.assertEqual(self.post(member, path, body=draft).status_code, 403)
+        self.assertEqual(self.admin.post(path, data={"body": draft}).status_code, 400)
+        self.assertEqual(self.post(self.admin, path, body="长" * 4001).status_code, 400)
+        code = self.post(self.admin, path, body="    <路线>\r\n    继续")
+        self.assertIn("<pre><code>&lt;路线&gt;\n继续", code.get_json()["html"])
+        preview = self.post(self.admin, path, body=draft)
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(self.scalar("SELECT count(*) FROM news"), 0)
+        rendered = preview.get_json()["html"]
+        for part in (
+            "<h2>周训练</h2>",
+            "<strong>集合</strong><br />\n第二行",
+            "<ul>",
+            "<li><code>十一城</code></li>",
+            '<a href="/maps">地图</a>',
+            "<blockquote>",
+            '<img src="/static/mark.svg" alt="路线图"',
+            "<table>",
+            "&lt;aside&gt;原样文字&lt;/aside&gt;",
+        ):
+            self.assertIn(part, rendered)
+        self.assertNotRegex(rendered, r'(?:href|src)="(?:javascript|data):')
+        self.assertNotIn("<aside>", rendered)
+        self.post(
+            self.admin, "/announcements", title="周训练安排", body=draft, photo=photo()
+        )
+        self.assertEqual(self.scalar("SELECT body FROM news"), draft)
+        pic = self.scalar("SELECT photo FROM news")
+        for url in ("/announcements", "/"):
+            page = guest.get(url).get_data(as_text=True)
+            self.assertIn(rendered, page)
+            self.assertIn(f'src="/media/{pic}"', page)
+
     def test_catalog_and_announcements(self):
         self.assertEqual(self.scalar("SELECT count(*) FROM maps"), 140)
         self.assertEqual(
@@ -178,9 +417,17 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/maps", action="bulk", tag="水图", names="不存在")
         self.assertEqual(self.scalar("SELECT count(*) FROM maps WHERE tag='水图'"), 2)
         self.post(
-            self.admin, "/announcements", title="练习日", body="周末集合", photo=photo()
+            self.admin,
+            "/announcements",
+            title="练习日",
+            body="周末集合\n准时出发",
+            photo=photo(),
         )
         self.assertIn("练习日", self.admin.get("/").get_data(as_text=True))
+        self.assertIn(
+            "周末集合<br />\n准时出发",
+            self.admin.get("/announcements").get_data(as_text=True),
+        )
         pic = self.scalar("SELECT photo FROM news")
         self.assertEqual(self.admin.get(f"/media/{pic}").mimetype, "image/webp")
 
@@ -204,6 +451,10 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, path, action="finalize", map=choices[0])
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "vote")
         self.post(self.admin, path, action="finalize", map=choices[1])
+        self.post(member, path, action="submit", time="invalid")
+        week = member.get(path).get_data(as_text=True)
+        self.assertRegex(week, r'name="time"\s+placeholder="2\.11\.52"')
+        self.assertIn("成绩请按 分.秒.百分秒 填写，例如 2.11.52。", week)
         self.post(member, path, action="submit", time="2.01.03", photo=photo())
         last = self.scalar("SELECT photo FROM entries")
         self.post(member, path, action="submit", time="1.20.03", photo=photo("red"))

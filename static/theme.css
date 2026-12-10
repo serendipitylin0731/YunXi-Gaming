@@ -1,0 +1,179 @@
+.theme-control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.theme-control::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 50%, currentColor 50%);
+  transform: translateY(-50%) rotate(-35deg);
+  pointer-events: none;
+}
+
+.theme-control select {
+  cursor: pointer;
+  min-height: 36px;
+  padding: 6px 28px 6px 32px;
+  font-size: 0.875rem;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8eef7;
+  --muted: #adbed2;
+  --paper: #141c29;
+  --white: #1d293a;
+  --deep: #192a40;
+  --line: #3b4d65;
+  --surface-raised: #28384c;
+  --surface-hover: #374b66;
+  --field-bg: #162235;
+  --field-border: #7085a0;
+  --focus: #b5d0ef;
+  --on-accent: #162b44;
+}
+
+:root[data-theme="dark"] .rail {
+  box-shadow: inset -1px 0 var(--line);
+}
+
+:root[data-theme="dark"] .top {
+  background: #192436;
+}
+
+:root[data-theme="dark"] :is(.account-link, .map-card, .skip) {
+  background: var(--surface-raised);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] :is(.empty, details details) {
+  background: var(--field-bg);
+}
+
+:root[data-theme="dark"] :is(.empty > svg, .panel-head h2 svg, .eyebrow) {
+  color: #b8cce5;
+}
+
+:root[data-theme="dark"] .stats a {
+  border-color: #7999be;
+}
+
+:root[data-theme="dark"]
+  :is(.badge, .count, .chips > span, .chips > label, .rank.r1, .notice) {
+  background: #2c425f;
+  color: #cfddf0;
+}
+
+:root[data-theme="dark"] .notice.error {
+  background: #442d2b;
+  color: #ffc8bc;
+}
+
+:root[data-theme="dark"] main :is(button:not(.light, .textbtn), .button) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:root[data-theme="dark"]
+  main
+  :is(button:not(.light, .textbtn), .button):enabled:hover,
+:root[data-theme="dark"] main a.button:hover {
+  background: #cbdcf0;
+}
+
+:root[data-theme="dark"] .light {
+  background: var(--surface-raised);
+  border-color: var(--field-border);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] :is(.light, .textbtn, .account-link):hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"]
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  background-color: var(--field-bg);
+  color: var(--ink);
+  border-color: var(--field-border);
+}
+
+:root[data-theme="dark"] select {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+}
+
+:root[data-theme="dark"] ::placeholder {
+  color: #a7b8cd;
+  opacity: 1;
+}
+
+:root[data-theme="dark"] input[type="file"]::file-selector-button {
+  background: var(--surface-raised);
+  border: 1px solid var(--field-border);
+  border-radius: 4px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] :is(input[type="checkbox"], input[type="radio"]),
+:root[data-theme="dark"] #track-dialog .map-check input {
+  accent-color: var(--accent);
+}
+
+:root[data-theme="dark"] .map-card:has(:checked) {
+  background: #2f4562;
+  outline-color: var(--accent);
+}
+
+:root[data-theme="dark"] :focus-visible,
+:root[data-theme="dark"] #track-dialog .map-card:focus-within {
+  outline-color: #b5d0ef;
+}
+
+:root[data-theme="dark"] #track-dialog {
+  background: var(--white);
+}
+
+:root[data-theme="dark"] #track-dialog::backdrop {
+  background: rgb(4 10 12 / 78%);
+}
+
+@media (max-width: 620px) {
+  .theme-control select {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: transparent;
+    background-image: none;
+  }
+
+  :root[data-theme="dark"] .theme-control select {
+    color: transparent;
+    background-image: none;
+  }
+
+  .theme-control option {
+    background-color: var(--white);
+    color: var(--ink);
+  }
+
+  .theme-control::before {
+    z-index: 1;
+  }
+}

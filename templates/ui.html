@@ -54,7 +54,8 @@
 {% endmacro %}
 {% macro timeinput(name,value='') %}
   <input name="{{ name }}"
-         placeholder="{{ '1.46.38' if name=='city' else '1.32.08' }}"
+         placeholder="{{ time_example }}"
+         title="分.秒.百分秒，例如 {{ time_example }}"
          pattern="[0-9]\.[0-5][0-9]\.[0-9]{2}"
          maxlength="7"
          value="{{ value or '' }}"

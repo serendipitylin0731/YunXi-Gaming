@@ -36,10 +36,14 @@
 {% macro cards(maps) %}
   <div class="map-grid">
     {% for m in maps %}
-      <label class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}">
+      <label class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
         <img src="{{ m.image }}" alt="" loading="lazy">
         <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
-        <span class="map-caption"><b>{{ m.name }}</b><small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag }}{% endif %}</small></span>
+        <span class="map-caption">
+          <b>{{ m.name }}</b>
+          <small>{{ m.stars }} 星{% if m.tag %} · {{ m.tag }}{% endif %}</small>
+          {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
+        </span>
       </label>
     {% endfor %}
   </div>

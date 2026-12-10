@@ -107,30 +107,34 @@ def create_app(data_dir=None):
             roles=c.ROLES,
             states=c.STATES,
             tags=c.TAGS,
+            time_example=c.TIME_EXAMPLE,
             effective=c.effective,
             today=c.datetime.now(c.TZ).strftime("%Y.%m.%d"),
         )
 
     @app.get("/")
     def home():
+        now = c.now()
         week = c.one(
-            """SELECT w.*,m.name,m.image,m.stars FROM weeks w JOIN maps m ON m.id=w.map
-                        WHERE state='open' AND deadline>? ORDER BY w.id DESC LIMIT 1""",
-            (c.now(),),
-        )
-        feature = week or c.one(
-            "SELECT * FROM maps ORDER BY (name='荒墟日月') DESC,id LIMIT 1"
+            """SELECT w.*, m.name, m.image, m.stars
+               FROM weeks w LEFT JOIN maps m ON m.id=w.map
+               WHERE w.state IN ('open','vote') AND w.deadline>?
+               ORDER BY (w.state='open') DESC,w.id DESC LIMIT 1""",
+            (now,),
         )
         return render_template(
             "home.html",
             week=week,
-            feature=feature,
-            leaders=c.leaderboard(week["id"])[:5] if week else [],
-            news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 3"),
-            nmap=c.one("SELECT count(*) n FROM maps")["n"],
+            leaders=c.leaderboard(week["id"])[:5]
+            if week and week["state"] == "open"
+            else [],
+            news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 1"),
             nmember=c.one("SELECT count(*) n FROM users WHERE status='approved'")["n"],
+            nmap=c.one("SELECT count(*) n FROM maps")["n"],
             races=c.rows(
-                "SELECT * FROM matches WHERE state IN ('live','finished') ORDER BY start DESC LIMIT 3"
+                """SELECT * FROM matches WHERE state IN ('live','finished')
+                   ORDER BY abs(julianday(start)-julianday(?)),id DESC LIMIT 3""",
+                (now,),
             ),
         )
 

@@ -1,0 +1,95 @@
+.markdown-body {
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.markdown-body > * {
+  margin: 0 0 .85em;
+}
+
+.markdown-body > :last-child,
+.markdown-body :is(li, blockquote) > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.1em 0 .4em;
+  line-height: 1.4;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body h1 { font-size: 1.45rem; }
+.markdown-body h2 { font-size: 1.25rem; }
+.markdown-body :is(h3, h4, h5, h6) { font-size: 1.06rem; }
+
+.markdown-body a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.markdown-body :is(ol, ul) {
+  padding-inline-start: 1.7em;
+}
+
+.markdown-body blockquote {
+  margin-inline: 0;
+  border-inline-start: 3px solid var(--muted);
+  padding-inline-start: 1em;
+  color: var(--muted);
+}
+
+.markdown-body :is(pre, code),
+#markdown-help code {
+  font-family: ui-monospace, monospace;
+  background: var(--paper);
+  border-radius: 4px;
+}
+
+.markdown-body code,
+#markdown-help code {
+  padding: .1em .3em;
+}
+
+.markdown-body pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+  padding: .7em 1em;
+}
+
+.markdown-body pre code {
+  padding: 0;
+}
+
+.markdown-body img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.markdown-body hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.markdown-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown-body + .news-photo {
+  margin-top: 1em;
+}
+
+.markdown-preview {
+  padding: 1em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}

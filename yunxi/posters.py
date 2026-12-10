@@ -7,10 +7,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .core import ROOT, get
 
-INK = "#10292c"
-MUTED = "#536968"
-ACCENT = "#c6f76f"
-PAPER = "#f4f6ef"
+INK = "#1d304a"
+MUTED = "#536785"
+ACCENT = "#b5c9e1"
+PAPER = "#f0f3f7"
 W = 1200
 
 
@@ -60,10 +60,10 @@ def poster(m, stages, scores, stage):
     draw = ImageDraw.Draw(img)
     draw.rectangle((0, 0, W, 300), fill=INK)
     for x in range(780, 1330, 45):
-        draw.line((x + 160, 0, x - 100, 300), fill="#1b3b3e", width=2)
+        draw.line((x + 160, 0, x - 100, 300), fill="#2b4262", width=2)
     draw.rectangle((0, 0, 18, 300), fill=ACCENT)
     label(draw, (56, 49), "YUNXI  /  RACE REPORT", 22, ACCENT, 650)
-    label(draw, (1144, 49), m["start"][:10], 22, "#cfdbd6", 250, "rm")
+    label(draw, (1144, 49), m["start"][:10], 22, "#d1ddec", 250, "rm")
     label(draw, (55, 121), m["name"], 54, "white", 1070)
     if duel:
         values = stage["totals"] if stage else scores
@@ -122,7 +122,7 @@ def poster(m, stages, scores, stage):
             else:
                 label(draw, (166, y + 32), m["players"][item], 29, INK, 700)
                 label(draw, (1120, y + 32), f"{scores[item]} 分", 26, INK, 185, "rm")
-    draw.line((56, height - 57, 1144, height - 57), fill="#bfcbc2", width=2)
+    draw.line((56, height - 57, 1144, height - 57), fill="#bbc9db", width=2)
     label(draw, (56, height - 30), "云曦车队  /  YUNXI RACING CLUB", 17, MUTED, 640)
     out = io.BytesIO()
     img.save(out, "PNG")

@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#c6f76f"/><path fill="#142c2e" d="m9 17 15 0 8 13 15-16h12L37 41l-5 11H20l6-15z"/><path fill="#568242" d="M5 25h10l5 8h-9z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-labelledby="yx-title">
+  <title id="yx-title">云曦车队 YX</title>
+  <path fill="#a9bfd9" d="M14 2h47l9 9v47a12 12 0 0 1-12 12H11l-9-9V14A12 12 0 0 1 14 2Z"/>
+  <path fill="#20344e" d="M7 18h9l5 12 10-12h10L24 39l-3 13h-9l4-16Z"/>
+  <path fill="#20344e" d="M39 23h9l4 9 7-9h8L54 39l7 15H51l-4-9-8 9H28l15-17Z"/>
+  <path fill="#536d90" d="M32 60h18l-3 4H26Zm22 0h5l-3 4h-5Z"/>
+</svg>

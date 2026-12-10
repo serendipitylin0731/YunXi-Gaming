@@ -3,6 +3,7 @@ import secrets
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .core import (
+    MAP_ORDER,
     Invalid,
     admin,
     date_input,
@@ -174,7 +175,7 @@ def routes(app):
             else []
         )
         options = rows(
-            "SELECT o.*,m.id,m.name,m.image,m.stars,m.tag FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY o.votes DESC,m.name",
+            f"SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map WHERE week=? ORDER BY {MAP_ORDER}",
             (key,),
         )
         pool = eligible() if state == "draft" else []
@@ -189,6 +190,7 @@ def routes(app):
             pool=pool,
             choices=[m for m in pool if m["id"] in drawn_ids],
             options=options,
+            highest_votes=max((o["votes"] for o in options), default=0),
             voted=g.user
             and one(
                 "SELECT 1 FROM voters WHERE week=? AND user=?", (key, g.user["id"])

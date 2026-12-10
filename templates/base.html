@@ -1,14 +1,22 @@
 {% from 'ui.html' import icon,token with context %}
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-rail="compact">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#12292c">
-    <title>{% block title %}车队总览{% endblock %} · 云曦车队</title>
-    <link rel="icon" href="{{ url_for('static',filename='mark.svg') }}">
+    <meta name="theme-color" content="#1c2d42">
+    <title>{% block title %}首页{% endblock %} · 云曦车队</title>
+    <link rel="icon" href="{{ url_for('static',filename='mark.svg',v=3) }}">
+    <script src="{{ url_for('static',filename='navigation.js') }}"></script>
+    <script src="{{ url_for('static',filename='theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css') }}">
+    {% block page_styles %}{% endblock %}
     <script defer src="{{ url_for('static',filename='track-picker.js') }}"></script>
+    {% if request.endpoint in ('maps_page', 'week_page') %}
+      <script defer src="{{ url_for('static', filename='wheel.js') }}"></script>
+    {% endif %}
     <script defer src="{{url_for('static',filename='site.js')}}"></script>
   </head>
   <body>
@@ -51,34 +59,39 @@
       <symbol id="i-podium" viewBox="0 0 24 24">
       <path d="M3 21V11h6v10m0 0V5h6v16m0 0v-8h6v8H3" />
       </symbol>
-      <symbol id="i-menu" viewBox="0 0 24 24">
-      <path d="M3 6h18M3 12h18M3 18h18" />
+      <symbol id="i-rail" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
+        <path d="M8 4v16m8-12-4 4 4 4" />
       </symbol>
       <symbol id="i-search" viewBox="0 0 24 24">
       <circle cx="10" cy="10" r="6" />
       <path d="m15 15 6 6" />
       </symbol>
     </svg>
-    {% set nav = [('home', 'home', '车队总览'), ('weeks_page', 'flag', '周作业'), ('matches_page', 'trophy', '赛事中心'), ('maps_page', 'map', '赛道图鉴'), ('team', 'people', '车队成员'), ('announcements', 'news', '公告栏')] %}
+    {% set nav = [('home', 'home', '首页'), ('weeks_page', 'flag', '周作业'), ('matches_page', 'trophy', '赛事中心'), ('maps_page', 'map', '赛道图鉴'), ('team', 'people', '车队成员'), ('announcements', 'news', '公告栏')] %}
     {% set ep = {'week_page':'weeks_page','match_page':'matches_page'}.get(request.endpoint,request.endpoint) %}
     <a class="skip" href="#main">跳至内容</a>
     <aside class="rail" id="rail">
-      <a class="brand" href="/">
+      <a class="brand" href="/" aria-label="云曦车队首页" title="云曦车队首页">
         <img src="{{ url_for('static',filename='mark.svg') }}" alt="">
         <span>
           <b>云曦车队</b>
           <small>YUNXI RACING CLUB</small>
         </span>
       </a>
-      <nav aria-label="主导航">
+      <nav id="rail-links" aria-label="主导航">
         {% for path,ico,label in nav %}
-          <a href="{{ url_for(path) }}"
+          <a href="{{ url_for(path) }}" aria-label="{{ label }}" title="{{ label }}"
              {% if ep==path %}aria-current="page"{% endif %}>
             {{ icon(ico) }}
             <span>{{ label }}</span>
           </a>
         {% endfor %}
       </nav>
+      <button type="button" id="rail-toggle" class="rail-toggle"
+              aria-label="展开侧栏" aria-expanded="false" aria-controls="rail-links" hidden>
+        {{ icon('rail', 20) }}<span>展开侧栏</span>
+      </button>
       <div class="rail-foot">
         <span class="checker"></span>
         <span>QQ 飞车手游
@@ -87,23 +100,25 @@
         </span>
       </div>
     </aside>
-    <button class="scrim" id="scrim" aria-label="关闭菜单" hidden></button>
+    <button class="scrim" id="scrim" aria-label="收起侧栏" tabindex="-1" hidden></button>
     <div class="workspace">
       <header class="top">
-        <button type="button"
-                class="mobile-toggle"
-                aria-label="打开菜单"
-                aria-expanded="false"
-                aria-controls="rail">{{ icon("menu") }}</button>
         <div class="crumb">
-          车队空间 <span>/</span> <b>
+          <span class="crumb-root">车队空间</span> <span aria-hidden="true">/</span> <b>
           {{ self.title() }}
           </b>
         </div>
         <div class="top-actions">
+          <label class="theme-control" hidden>
+            <select id="theme-choice" aria-label="显示主题">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色模式</option>
+              <option value="dark">深色模式</option>
+            </select>
+          </label>
           {% if g.user %}
-            <a class="account-link" href="{{ url_for('account') }}">
-              {{ icon('user', 16) }} {{ g.user.nick }}
+            <a class="account-link" href="{{ url_for('account') }}" title="{{ g.user.nick }}">
+              {{ icon('user', 16) }} <span>{{ g.user.nick }}</span>
             </a>
             <form method="post" action="{{ url_for('logout') }}">
               {{ token() }}

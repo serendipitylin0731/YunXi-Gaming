@@ -5,6 +5,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .core import (
     ROLES,
+    TEAMS,
     Invalid,
     admin,
     field,
@@ -12,6 +13,7 @@ from .core import (
     member,
     num,
     one,
+    ordered_maps,
     require_admin,
     rows,
     run,
@@ -29,6 +31,8 @@ def validate_account(uid, nick, password):
 def controls(team, review=False, invite=False):
     if admin():
         return True
+    if team not in (1, 2):
+        return False
     user = g.user
     if not user or not user["city"] or user["status"] != "approved":
         return False
@@ -115,7 +119,7 @@ def routes(app):
             return redirect(url_for("team"))
         return render_template(
             "account.html",
-            maps=rows("SELECT * FROM maps WHERE name!='11城' ORDER BY name"),
+            maps=[m for m in ordered_maps() if m["name"] != "11城"],
         )
 
     @app.route("/team", methods=["GET", "POST"])
@@ -128,13 +132,15 @@ def routes(app):
                 target = get("users", num(request.form.get("user"), "用户"))
                 if action == "assign":
                     role = request.form.get("role")
-                    dest = num(request.form.get("team"), "队伍", 0, 2)
+                    dest = num(request.form.get("team"), "队伍", 0, len(TEAMS) - 1)
                     if (
                         target["status"] != "approved"
                         or role not in ROLES
-                        or (role in ("captain", "examiner") and not dest)
+                        or (role in ("captain", "examiner") and dest not in (1, 2))
                     ):
-                        raise Invalid("队长和考官需要归属一支队伍，且账号须已审核。")
+                        raise Invalid(
+                            "请选择有效职务，账号须已审核，队长和考官须归属一队或二队。"
+                        )
                     if me["role"] != "system" and (
                         role in ("system", "admin")
                         or target["role"] in ("system", "admin")
@@ -163,7 +169,7 @@ def routes(app):
                         ),
                     )
             elif action in ("apply", "invite"):
-                team_no = num(request.form.get("team"), "队伍", 1, 2)
+                team_no = num(request.form.get("team"), "队伍", 1, len(TEAMS) - 1)
                 target = (
                     get("users", num(request.form.get("user"), "成员"))
                     if action == "invite"
@@ -209,6 +215,7 @@ def routes(app):
                 target = get("users", num(request.form.get("user"), "成员"))
                 if not (
                     me["role"] == "captain"
+                    and me["team"] in (1, 2)
                     and target["team"] == me["team"]
                     and target["status"] == "approved"
                     and target["role"] in ("examiner", "member")

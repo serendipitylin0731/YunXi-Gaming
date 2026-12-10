@@ -1,15 +1,19 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,empty with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
+{% from 'roulette.html' import disc, zoom_dialog %}
 {% block title %}周作业详情{% endblock %}
 {% block content %}
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
     {{ badge(states[state]) }}
   {% endcall %}
   {% if map %}
-    <section class="mini-feature" style="--track:url('{{ map.image }}')">
-      <span>本期赛道 · {{ map.stars }} 星</span>
-      <h2>{{ map.name }}</h2>
+    <section class="panel week-track">
+      <img class="week-track-thumb" src="{{ map.image }}" alt="">
+      <div>
+        <small>本期赛道 · {{ map.stars }} 星</small>
+        <h2>{{ map.name }}</h2>
+      </div>
     </section>
   {% endif %}
   {% if is_admin and state in ("draft","vote") %}
@@ -34,23 +38,19 @@
         <h2>周作业转盘</h2>
         {{ badge(pool|length~' 张可抽') }}
       </div>
-      <div class="week-wheel wheel-frame">
-        <div class="pointer"></div>
-        <canvas id="weekly-wheel"
-                width="640"
-                height="640"
-                data-winner="{{ draws[-1].name if draws and request.args.get('draw')==draws[-1].id|string else '' }}"
-                aria-label="周作业转盘">
-        </canvas>
+      <div class="week-wheel">
+        {{ disc('weekly-wheel', '周作业转盘', draws[-1].name if draws else '', draws and request.args.get('draw')==draws[-1].id|string) }}
       </div>
       <p>从三星及以上赛道抽取，排除水图和怀旧赛道。</p>
-      <form method="post" class="bar weekly-draw">
-        {{ token() }}
-        {{ act("draw") }}
-        <button>转盘抽图</button>
-        <output aria-live="polite">
-        </output>
-      </form>
+      <div class="inline">
+        <form method="post" class="bar weekly-draw">
+          {{ token() }}
+          {{ act("draw") }}
+          <button {% if not pool %}disabled{% endif %}>转盘抽图</button>
+        </form>
+        <button id="open-weekly-wheel" type="button" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
+      </div>
+      {{ zoom_dialog() }}
       {% if draws %}
         <h3>抽取记录</h3>
         <div class="chips">
@@ -82,7 +82,7 @@
   {% if options %}
     <section class="panel">
       <h2>匿名投票</h2>
-      {% for o in options %}
+      {% for o in options|sort(attribute="votes",reverse=true) %}
         <div class="bar">
           <img class="track-thumb" src="{{ o.image }}" alt="" loading="lazy">
           <b>{{ o.name }}</b><small>{{ o.stars }} 星</small><span>{{ o.votes }} 票</span>
@@ -102,7 +102,7 @@
         <form method="post" class="bar">
           {{ token() }}
           {{ act("finalize") }}
-          {{ mapselect(options|selectattr('votes','equalto',options[0].votes)|list, 'map', '票选胜出赛道') }}
+          {{ mapselect(options|selectattr('votes','equalto',highest_votes)|list, 'map', '票选胜出赛道') }}
           <button>结束投票并开放提交</button>
         </form>
       {% endif %}

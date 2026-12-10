@@ -1,116 +1,99 @@
 {% extends "base.html" %}
-{% from 'ui.html' import icon,empty,board,head with context %}
+{% from 'ui.html' import icon, empty, board with context %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
+{% endblock %}
 {% block content %}
-  {% call head('车队总览') %}
-    <div class="date-stamp">{{ icon('clock', 16) }} {{ today }}</div>
-  {% endcall %}
-  <div class="dashboard-hero">
-    <section class="feature" style="--track:url('{{ feature.image }}')">
-      <div class="feature-top">
-        <span class="flag-chip">{{ icon('flag', 15) }} {{'本期周作业' if week else '赛道聚焦'}}</span>
-        <span class="stars" aria-label="{{ feature.stars }} 星">{{'★' * feature.stars}}</span>
-      </div>
-      <div class="feature-bottom">
-        <div class="eyebrow">{{'WEEKLY CHALLENGE' if week else 'TRACK SPOTLIGHT'}}</div>
-        <h2>{{ feature.name }}</h2>
-        <p>
-          {{ (week.title ~ ' · ' ~ week.deadline[:16]|replace('T', ' ') ~ ' 截止') if week else 'QQ 飞车手游官方赛道'}}
-        </p>
-        <a class="button acid"
-           href="{{ url_for('week_page',key=week.id) if week else url_for('maps_page') }}">
-          {{ icon('flag' if week else 'map',16) }}
-          {{'查看周作业' if week else '查看赛道图鉴'}}
-        </a>
-      </div>
-    </section>
-    <section class="wheel-card">
-      <div class="wheel-glow"></div>
-      <div class="wheel-copy">
-        <div class="eyebrow">MAP ROULETTE</div>
-        <h2>地图转盘</h2>
-        <p>
-          选择图池，随机抽取
-          <br>
-          下一张赛道。
-        </p>
-      </div>
-      <div class="radar" aria-hidden="true">
-        <div class="radar-ring">
-          <i>
-          </i>
+  <div class="home-dashboard">
+    <div class="home-pager" id="home-pager" role="group" aria-label="首页栏目">
+      {% for value, label in [('news','公告'),('races','赛事'),('tracks','抽图'),('week','作业')] %}
+        <label><input type="radio" name="home-section" id="home-section-{{ value }}"{% if loop.first %} checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <section class="panel home-overview" aria-label="车队公告与资料">
+      <div class="home-news">
+        <div class="panel-head">
+          <h2>{{ icon('news') }}车队公告</h2>
+          <a href="{{ url_for('announcements') }}">全部公告</a>
         </div>
-        <b>
-        </b>
+        {% if news %}
+          {% set item = news[0] %}
+          <article class="home-news-item">
+            {% if item.photo %}
+              <a class="home-news-photo" href="{{ url_for('announcements') }}#news-{{ item.id }}" tabindex="-1" aria-hidden="true">
+                <img src="{{ url_for('media', key=item.photo) }}" alt="">
+              </a>
+            {% endif %}
+            <div class="home-news-copy">
+              <time datetime="{{ item.created }}">{{ item.created[:10] }}</time>
+              <h3><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>
+              {% if item.body %}
+                <div class="home-news-preview"><div class="markdown-body home-news-excerpt">{{ item.body | announcement_markdown }}</div></div>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          {{ empty('暂无公告', '车队通知和活动安排将在这里发布。', 'news') }}
+        {% endif %}
       </div>
-      <a class="wheel-link" href="{{ url_for('maps_page') }}#roulette">{{ icon('wheel', 18) }} 打开转盘</a>
+      <div class="home-profile">
+        <div class="panel-head"><h2>{{ icon('people') }}车队资料</h2></div>
+        <div class="stats">
+          <a href="{{ url_for('team') }}"><b>{{ nmember }}</b><span>已审核成员</span></a>
+          <a href="{{ url_for('maps_page') }}"><b>{{ nmap }}</b><span>收录赛道</span></a>
+        </div>
+      </div>
     </section>
-  </div>
-  <div class="home-columns">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ icon("podium") }}周作业排名</h2>
-        <a href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}">全部作业</a>
+
+    <div class="home-body">
+      <div class="home-primary">
+        <section class="panel home-races">
+          <div class="panel-head">
+            <h2>{{ icon('trophy') }}最近赛事</h2>
+            <a href="{{ url_for('matches_page') }}">赛事中心</a>
+          </div>
+          {% for race in races %}
+            <a class="home-race-row" href="{{ url_for('match_page', key=race.id) }}">
+              <span class="badge">{{ states[race.state] }}</span><b>{{ race.name }}</b>
+              <time datetime="{{ race.start }}">{{ race.start[:16]|replace('T', ' ') }}</time>
+            </a>
+          {% else %}
+            {{ empty('暂无已获批赛事', '成员可前往赛事中心发起比赛。', 'trophy') }}
+          {% endfor %}
+        </section>
+        <section class="panel home-wheel">
+          <div class="home-wheel-icon">{{ icon('wheel', 28) }}</div>
+          <div class="home-wheel-copy">
+            <h2>地图转盘</h2>
+            <p>按星级、名称或标签筛选，再从图池随机抽取。</p>
+          </div>
+          <a class="button" href="{{ url_for('maps_page') }}#roulette">进入抽图页</a>
+        </section>
       </div>
-      {% if week and leaders %}
-        {{ board(leaders) }}
-      {% elif week %}
-        {{ empty('等待首份成绩', '提交后即可参与本期排名。', 'podium') }}
-      {% else %}
-        {{ empty('本周作业尚未开放', '发布后可在这里查看赛道和实时排名。', 'flag') }}
-      {% endif %}
-    </section>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ icon("news") }}车队公告</h2>
-        <a href="{{ url_for('announcements') }}">全部公告</a>
-      </div>
-      {% for a in news %}
-        <a class="feed-row"
-           href="{{ url_for('announcements') }}#news-{{ a.id }}">
-          {% if a.photo %}
-            <img src="{{ url_for('media',key=a.photo) }}" alt="">
+
+      <aside class="home-weekly panel" aria-label="本期周作业与成绩排名">
+        <div class="panel-head">
+          <h2>{{ icon('flag') }}本期周作业</h2>
+          <a href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}">{{ '作业详情' if week else '全部作业' }}</a>
+        </div>
+        {% if week %}
+          <div class="home-assignment">
+            <div class="home-week-link">
+              {% if week.image %}<img src="{{ week.image }}" alt="">{% endif %}
+              <div><strong>{{ week.title }}</strong><span>{{ week.name or '赛道票选中' }}</span></div>
+            </div>
+            <p class="home-deadline">{{ icon('clock', 15) }}<span><time datetime="{{ week.deadline }}">{{ week.deadline[:16]|replace('T', ' ') }}</time> 截止</span></p>
+          </div>
+          {% if week.state=='open' %}
+            <div class="home-board">
+              <h3>成绩排名</h3>
+              {% if leaders %}{{ board(leaders) }}{% else %}<p class="muted">等待首份成绩。</p>{% endif %}
+            </div>
           {% endif %}
-          <strong>{{ a.title }}</strong>
-          <small>{{ a.created[5:10] }}</small>
-        </a>
-      {% else %}
-        {{ empty('暂无公告', '车队通知和活动安排会发布在这里。', 'news') }}
-      {% endfor %}
-    </section>
-  </div>
-  <div class="home-columns">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ icon("trophy") }}近期赛事</h2>
-        <a href="{{ url_for('matches_page') }}">赛事中心</a>
-      </div>
-      {% for r in races %}
-        <a class="feed-row" href="{{ url_for('match_page',key=r.id) }}">
-          <strong>{{ r.name }}</strong>
-          <small>{{ r.start[5:16]|replace('T', ' ') }}</small>
-        </a>
-      {% else %}
-        {{ empty('暂无已获批赛事', '成员可以在赛事中心发起比赛。', 'trophy') }}
-      {% endfor %}
-    </section>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ icon("people") }}车队资料</h2>
-      </div>
-      <div class="stats">
-        <a href="{{ url_for('team') }}">
-          <b>
-            {{ nmember }}
-          </b>
-          <span>已审核成员</span>
-        </a>
-        <a href="{{ url_for('maps_page') }}">
-          <b>
-            {{ nmap }}
-          </b>
-          <span>收录赛道</span>
-        </a>
-      </div>
-    </section>
+        {% else %}
+          <p class="home-week-empty muted">暂无本期周作业和成绩。</p>
+        {% endif %}
+      </aside>
+    </div>
   </div>
 {% endblock %}

@@ -1,17 +1,14 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,badge,tagselect,icon with context %}
 {% from 'track_picker.html' import mapselect, dialog, cards, filters %}
+{% from 'roulette.html' import disc, zoom_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
   {% call head('赛道图鉴','浏览赛道、筛选图池，或为下一局随机抽图。') %}
     {{ badge(maps|length~' 张赛道') }}
   {% endcall %}
   <section id="roulette" class="roulette panel">
-    <div class="wheel-frame">
-      <div class="pointer"></div>
-      <canvas id="map-wheel" width="640" height="640" aria-label="地图抽取转盘">
-      </canvas>
-    </div>
+    {{ disc('map-wheel', '地图抽取转盘') }}
     <div>
       <div class="eyebrow">MAP ROULETTE</div>
       <h2>地图转盘</h2>
@@ -29,6 +26,7 @@
       <div class="inline">
         <button id="spin" type="button">{{ icon('wheel', 17) }} 开始抽图</button>
         <button type="button" id="reset-wheel" class="light">重置</button>
+        <button type="button" id="open-map-wheel" class="light" aria-haspopup="dialog" hidden>放大转盘</button>
       </div>
       <output id="spin-result" aria-live="polite">等待抽取</output>
     </div>
@@ -47,6 +45,8 @@
           <label>
             星级<input type="number" name="stars" min="1" max="7" required>
           </label>
+          <label>上线日期（可选）<input type="date" name="release_date"></label>
+          <small>日期未知时，赛道排在同星级末尾。</small>
           <label>标签{{ tagselect() }}</label>
           <label>
             赛道图片<input type="file"
@@ -64,6 +64,13 @@
             {{ mapselect(maps, 'map', '赛道') }}
             <label>标签{{ tagselect() }}</label>
             <button>保存标签</button>
+          </form>
+          <form class="stack" method="post">
+            {{ token() }}{{ act("edit_date") }}
+            <h3>补录或修正上线日期</h3>
+            {{ mapselect(maps, 'map', '调整日期的赛道') }}
+            <label>上线日期<input type="date" name="release_date" data-track-date required></label>
+            <button>保存上线日期</button>
           </form>
           <form class="stack" method="post">
             {{ token() }}
@@ -95,4 +102,5 @@
                                  target="_blank"
                                  rel="noopener">腾讯官方赛道图鉴</a>。</p>
   {% if is_admin %}{{ dialog(maps,tags) }}{% endif %}
+  {{ zoom_dialog() }}
 {% endblock %}

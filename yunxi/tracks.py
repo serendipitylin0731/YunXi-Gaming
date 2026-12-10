@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
@@ -10,14 +11,38 @@ from .core import (
     now,
     num,
     one,
+    ordered_maps,
     require_admin,
     rows,
     run,
     upload,
 )
+from .markdown import announcement_markdown
+
+
+def release_date(*, required=False):
+    value = request.form.get("release_date", "").strip()
+    if not value and not required:
+        return None
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        raise Invalid("请填写有效的上线日期。") from None
+    if value != parsed.isoformat():
+        raise Invalid("上线日期请按 YYYY-MM-DD 填写。")
+    return value
+
+
+def announcement_body():
+    source = request.form.get("body", "").replace("\r\n", "\n").replace("\r", "\n")
+    if len(source) > 4000:
+        abort(400, "公告正文最多 4000 个字符。")
+    return source if source.strip() else ""
 
 
 def routes(app):
+    app.add_template_filter(announcement_markdown)
+
     @app.route("/maps", methods=["GET", "POST"])
     def maps_page():
         if request.method == "POST":
@@ -53,18 +78,29 @@ def routes(app):
                 stars = num(request.form.get("stars"), "星级", 1, 7)
                 if one("SELECT id FROM maps WHERE name=?", (name,)):
                     raise Invalid("赛道名称已经存在。")
+                launched = release_date()
                 photo = upload()
                 run(
-                    "INSERT INTO maps(name,stars,image,tag) VALUES(?,?,?,?)",
-                    (name, stars, url_for("media", key=photo), tag),
+                    "INSERT INTO maps(name,stars,image,tag,release_date) VALUES(?,?,?,?,?)",
+                    (name, stars, url_for("media", key=photo), tag, launched),
+                )
+            elif action == "edit_date":
+                key = num(request.form.get("map"), "赛道")
+                get("maps", key)
+                run(
+                    "UPDATE maps SET release_date=? WHERE id=?",
+                    (release_date(required=True), key),
                 )
             else:
                 abort(400)
             flash("图池已更新。")
             return redirect(url_for("maps_page"))
-        return render_template(
-            "maps.html", maps=[dict(m) for m in rows("SELECT * FROM maps ORDER BY id")]
-        )
+        return render_template("maps.html", maps=ordered_maps())
+
+    @app.post("/announcements/preview")
+    def preview_announcement():
+        require_admin()
+        return {"html": announcement_markdown(announcement_body())}
 
     @app.route("/announcements", methods=["GET", "POST"])
     def announcements():
@@ -81,7 +117,7 @@ def routes(app):
                     "INSERT INTO news(title,body,photo,author,created) VALUES(?,?,?,?,?)",
                     (
                         field("title", "标题"),
-                        field("body", "正文", 4000, True),
+                        announcement_body(),
                         upload(optional=True),
                         g.user["id"],
                         now(),

@@ -1,0 +1,24 @@
+{% macro disc(id, label, winner='', animate=false) %}
+  <div class="wheel-frame">
+    <div class="pointer" aria-hidden="true"></div>
+    <canvas id="{{ id }}" width="1440" height="1440" role="img" aria-label="{{ label }}"
+            {% if winner %}data-winner="{{ winner }}"{% endif %}{% if animate %} data-animate{% endif %}></canvas>
+    <img class="wheel-badge" src="{{ url_for('static', filename='mark.svg') }}" alt="">
+  </div>
+{% endmacro %}
+
+{% macro zoom_dialog() %}
+  <dialog id="wheel-dialog" aria-labelledby="wheel-title">
+    <div class="panel-head">
+      <h2 id="wheel-title">完整转盘</h2>
+      <form method="dialog"><button class="light small" autofocus>关闭</button></form>
+    </div>
+    <div class="wheel-dialog-content">
+      {{ disc('zoom-wheel', '完整赛道转盘') }}
+      <div class="wheel-names">
+        <h3 id="wheel-pool-title">盘面赛道</h3>
+        <ol aria-labelledby="wheel-pool-title"></ol>
+      </div>
+    </div>
+  </dialog>
+{% endmacro %}

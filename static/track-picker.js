@@ -113,6 +113,12 @@ function setupTrackPicker(dialog) {
   for (const container of fields) {
     const select = selectOf(container);
     const button = container.querySelector(".track-trigger");
+    const dateInput = select.form.querySelector("[data-track-date]");
+    if (dateInput) {
+      select.addEventListener("change", () => {
+        dateInput.value = byTrack.get(select.value)?.dataset.releaseDate || "";
+      });
+    }
     if (container.hasAttribute("data-sync-names")) {
       const text = select.form.elements.names;
       function syncFromText() {

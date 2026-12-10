@@ -21,7 +21,7 @@ ROLES = {
     "examiner": "考官",
     "member": "成员",
 }
-TEAMS = ("未识别队伍", "一队", "二队")
+TEAMS = ("未识别队伍", "一队", "二队", "管理员队伍")
 STATES = {
     "draft": "待抽图",
     "vote": "匿名投票中",
@@ -35,6 +35,7 @@ STATES = {
     "cancelled": "已取消",
 }
 TZ = ZoneInfo("Asia/Shanghai")
+TIME_EXAMPLE = "2.11.52"
 
 
 class Invalid(ValueError):
@@ -74,8 +75,7 @@ def num(value, label, low=1, high=2147483647):
 def timing(key):
     value = request.form.get(key, "").strip()
     if not re.fullmatch(r"[0-9]\.[0-5][0-9]\.[0-9]{2}", value) or value == "0.00.00":
-        example = "1.46.38" if key == "city" else "1.32.08"
-        raise Invalid(f"成绩请按 分.秒.百分秒 填写，例如 {example}。")
+        raise Invalid(f"成绩请按 分.秒.百分秒 填写，例如 {TIME_EXAMPLE}。")
     minutes, seconds, cents = map(int, value.split("."))
     return value, (minutes * 60 + seconds) * 100 + cents
 
@@ -92,11 +92,26 @@ def setup(path):
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript((ROOT / "yunxi/schema.sql").read_text())
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT id FROM maps LIMIT 1").fetchone():
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(maps)")}
+        if "catalog_order" not in columns:
+            db.execute("ALTER TABLE maps ADD COLUMN catalog_order INTEGER")
+        if "release_date" not in columns:
+            db.execute("ALTER TABLE maps ADD COLUMN release_date TEXT")
+        empty = db.execute("SELECT 1 FROM maps LIMIT 1").fetchone() is None
+        if empty or not {"catalog_order", "release_date"} <= columns:
             catalog = json.loads((ROOT / "data/maps.json").read_text())
+            if empty:
+                db.executemany(
+                    "INSERT INTO maps(name,stars,image,tag) VALUES(:name,:stars,:image,:tag)",
+                    catalog,
+                )
+            # The official catalogue lists newest first. Use its order to resolve ties.
             db.executemany(
-                "INSERT INTO maps(name,stars,image,tag) VALUES(:name,:stars,:image,:tag)",
-                catalog,
+                "UPDATE maps SET catalog_order=?, release_date=coalesce(release_date,?) WHERE name=?",
+                (
+                    (position, track.get("release_date"), track["name"])
+                    for position, track in enumerate(reversed(catalog), 1)
+                ),
             )
 
 
@@ -184,9 +199,16 @@ def upload(key="photo", optional=False):
     return run("INSERT INTO media(content) VALUES(?)", (buf.getvalue(),)).lastrowid
 
 
+MAP_ORDER = "m.stars, m.release_date IS NULL, m.release_date, m.catalog_order IS NULL, m.catalog_order, m.name COLLATE NOCASE, m.id"
+
+
+def ordered_maps():
+    return rows(f"SELECT m.* FROM maps m ORDER BY {MAP_ORDER}")
+
+
 def eligible():
     return rows(
-        "SELECT * FROM maps WHERE stars>=3 AND tag NOT IN ('怀旧','水图') ORDER BY name"
+        f"SELECT m.* FROM maps m WHERE stars>=3 AND tag NOT IN ('怀旧','水图') ORDER BY {MAP_ORDER}"
     )
 
 

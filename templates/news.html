@@ -6,27 +6,33 @@
   {% if is_admin %}
     <details class="panel">
       <summary>发布公告</summary>
-      <form method="post" enctype="multipart/form-data" class="stack">
+      <form method="post" enctype="multipart/form-data" class="stack" id="announcement-form" data-preview-url="{{ url_for('preview_announcement') }}">
         {{ token() }}
         <label>
           标题<input name="title" maxlength="80" required>
         </label>
         <label>
-          正文<textarea name="body" maxlength="4000" rows="4">
-</textarea>
+          正文（Markdown）
+          <textarea name="body" maxlength="4000" rows="6" aria-describedby="markdown-help"></textarea>
         </label>
+        <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
         <label>
           配图（可选）<input type="file" name="photo" accept="image/png,image/jpeg,image/webp">
         </label>
-        <button>发布公告</button>
+        <div class="inline">
+          <button type="button" class="light" id="preview-announcement" aria-controls="announcement-preview" hidden>预览正文</button>
+          <button>发布公告</button>
+        </div>
+        <div id="announcement-preview" class="markdown-body markdown-preview" aria-live="polite" hidden></div>
       </form>
     </details>
+    <script defer src="{{ url_for('static', filename='announcement-preview.js') }}"></script>
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">
       <div class="eyebrow">{{ a.created[:10] }} · {{ a.nick }}</div>
       <h2>{{ a.title }}</h2>
-      <p class="prose">{{ a.body }}</p>
+      {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
       {% if a.photo %}
         <img class="news-photo"
              src="{{ url_for('media',key=a.photo) }}"

@@ -43,7 +43,7 @@
       {% endfor %}
     </section>
   {% endif %}
-  {% for number in [1,2,0] %}
+  {% for number in range(1,teams|length)|list + [0] %}
     {% set members = people|selectattr('team','equalto',number)|list %}
     <section class="panel">
       <div class="panel-head">
@@ -114,6 +114,7 @@
                             {% endfor %}
                             </select>
                           </label>
+                          <small>队长和考官须归属一队或二队。</small>
                           <button>保存</button>
                         </form>
                       </details>

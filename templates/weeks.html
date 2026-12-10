@@ -19,17 +19,16 @@
     </details>
   {% endif %}
   {% if weeks %}
-    <div class="cards">
+    <div class="week-list">
       {% for w in weeks %}
-        <a class="list-card" href="{{ url_for('week_page',key=w.id) }}">
+        <a class="panel week-track" href="{{ url_for('week_page',key=w.id) }}">
           {% if w.image %}
-            <img src="{{ w.image }}" alt="">
+            <img class="week-track-thumb" src="{{ w.image }}" alt="" loading="lazy">
           {% endif %}
           <div>
-            {{ badge(states[effective(w)]) }}
-            <h2>{{ w.title }}</h2>
+            <div class="week-list-title"><h2>{{ w.title }}</h2>{{ badge(states[effective(w)]) }}</div>
             <p>{{ w.name or '赛道待定' }} · {{ w.total }} 人已提交</p>
-            <small>{{ w.deadline[:16]|replace('T', ' ') }} 截止</small>
+            <small><time datetime="{{ w.deadline }}">{{ w.deadline[:16]|replace('T', ' ') }}</time> 截止</small>
           </div>
         </a>
       {% endfor %}

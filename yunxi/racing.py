@@ -12,6 +12,7 @@ from .core import (
     get,
     member,
     num,
+    ordered_maps,
     require_admin,
     rows,
     run,
@@ -134,7 +135,7 @@ def routes(app):
         return render_template(
             "matches.html",
             races=races,
-            maps=rows("SELECT * FROM maps ORDER BY name"),
+            maps=ordered_maps(),
             nicks=rows("SELECT nick FROM users WHERE status='approved' ORDER BY nick"),
         )
 
@@ -272,11 +273,7 @@ def routes(app):
                     )
                     flash("更正已保存，请重新确认完赛以更新海报。")
             return redirect(url_for("match_page", key=key))
-        pool = [
-            p
-            for p in rows("SELECT * FROM maps ORDER BY name")
-            if p["id"] in m["pool"]
-        ]
+        pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])
         return render_template(
