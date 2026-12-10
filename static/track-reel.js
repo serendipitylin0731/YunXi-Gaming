@@ -3,6 +3,7 @@
 class TrackReel {
   constructor(element, poolButton) {
     this.strip = element.querySelector(".reel-strip");
+    this.name = element.querySelector(".reel-name");
     this.empty = element.querySelector(".reel-empty");
     this.dialog = document.getElementById("reel-pool");
     this.tracks = [];
@@ -33,21 +34,24 @@ class TrackReel {
   }
 
   center(index) {
-    return `translateX(calc((100% - var(--reel-card-width)) / 2 - ${index} * (var(--reel-card-width) + var(--reel-gap))))`;
+    return `translateY(calc((100% - var(--reel-card-height)) / 2 - ${index} * (var(--reel-card-height) + var(--reel-gap))))`;
   }
 
-  card(track, tagName = "div", lazy = false) {
-    const card = document.createElement(tagName);
+  card(track, inPool = false) {
+    const card = document.createElement(inPool ? "li" : "div");
     card.className = "reel-card";
     if (!track) return card;
     const image = document.createElement("img");
     image.src = track.image;
     image.alt = "";
     image.decoding = "async";
-    if (lazy) image.loading = "lazy";
-    const label = document.createElement("span");
-    label.textContent = track.name;
-    card.append(image, label);
+    card.append(image);
+    if (inPool) {
+      image.loading = "lazy";
+      const label = document.createElement("span");
+      label.textContent = track.name;
+      card.append(label);
+    }
     return card;
   }
 
@@ -55,6 +59,7 @@ class TrackReel {
     this.preview = this.neighbors(track);
     this.strip.replaceChildren(...this.preview.map((item) => this.card(item)));
     this.strip.style.transform = this.center(1);
+    this.name.textContent = track?.name ?? "";
     this.empty.hidden = Boolean(track);
   }
 
@@ -76,27 +81,29 @@ class TrackReel {
       this.tracks[(index + step + 2) % this.tracks.length],
     );
     const stopped = this.neighbors(track);
-    const cards = [...this.preview, ...steps, ...stopped].map((item) => this.card(item));
+    const cards = [...stopped, ...steps, ...this.preview].map((item) => this.card(item));
     this.strip.replaceChildren(...cards);
+    this.name.textContent = "";
     this.empty.hidden = true;
     const animation = this.strip.animate(
       [
-        { transform: this.center(1) },
         { transform: this.center(cards.length - 2) },
+        { transform: this.center(1) },
       ],
       { duration: 1850, easing: "cubic-bezier(.16,.74,.24,1)", fill: "forwards" },
     );
     await animation.finished;
     this.preview = stopped;
-    this.strip.replaceChildren(...cards.slice(-3));
+    this.strip.replaceChildren(...cards.slice(0, 3));
     this.strip.style.transform = this.center(1);
     animation.cancel();
+    this.name.textContent = track.name;
     this.winner = track.name;
   }
 
   openPool() {
     const cards = this.tracks.map((track) => {
-      const card = this.card(track, "li", true);
+      const card = this.card(track, true);
       if (track.name === this.winner) card.setAttribute("aria-current", "true");
       return card;
     });

@@ -4,7 +4,7 @@
   <div id="{{ id }}" class="track-reel"{% if winner %} data-winner="{{ winner.name }}" data-winner-image="{{ winner.image }}"{% endif %}>
     <div class="reel-viewport" aria-hidden="true">
       <div class="reel-strip"></div>
-      <span class="reel-marker"></span>
+      <div class="reel-marker"><span class="reel-name"></span></div>
       <span class="reel-empty" hidden>无可抽赛道</span>
     </div>
     <button class="reel-start light" id="{{ id }}-spin" aria-label="点击 YX 标志抽图"
