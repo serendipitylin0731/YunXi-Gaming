@@ -1,0 +1,33 @@
+{% from 'ui.html' import token with context %}
+{% macro editor(item=none, version=none) %}
+  <form method="post" enctype="multipart/form-data" class="stack" id="announcement-form"
+        data-preview-url="{{ url_for('preview_announcement') }}">
+    {{ token() }}
+    {% if item %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+    <label>
+      标题<input name="title" maxlength="80" required value="{{ item.title if item else '' }}">
+    </label>
+    <label>
+      正文（Markdown）
+      <textarea name="body" maxlength="4000" rows="6" aria-describedby="markdown-help">{{ item.body if item else '' }}</textarea>
+    </label>
+    <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
+    {% if item and item.photo %}
+      <div class="announcement-current-photo">
+        <img src="{{ url_for('media', key=item.photo) }}" alt="当前公告配图">
+        <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前配图</label>
+      </div>
+    {% endif %}
+    <label>
+      {{ '上传新配图（可选）' if item and item.photo else '配图（可选）' }}
+      <input type="file" name="photo" accept="image/png,image/jpeg,image/webp">
+      {% if item and item.photo %}<small>上传新图片会替换当前配图。</small>{% endif %}
+    </label>
+    <div class="inline">
+      <button type="button" class="light" id="preview-announcement" aria-controls="announcement-preview" hidden>预览正文</button>
+      <button>{{ '保存修改' if item else '发布公告' }}</button>
+    </div>
+    <div id="announcement-preview" class="markdown-body markdown-preview" aria-live="polite" hidden></div>
+  </form>
+  <script defer src="{{ url_for('static', filename='announcement-preview.js') }}"></script>
+{% endmacro %}

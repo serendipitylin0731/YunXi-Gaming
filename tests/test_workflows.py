@@ -458,6 +458,84 @@ class Workflows(unittest.TestCase):
             self.assertIn(rendered, page)
             self.assertIn(f'src="/media/{pic}"', page)
 
+    def test_edit_published_announcements_preserves_date_and_updates_photo(self):
+        self.post(self.admin, "/announcements", title="旧训练", body="历史安排")
+        self.post(
+            self.admin, "/announcements", title="周训练", body="**集合**", photo=photo()
+        )
+        path = "/announcements/2/edit"
+        guest = self.app.test_client()
+        self.assertEqual(guest.get(path).status_code, 403)
+        _, member = self.person("2002", "车手")
+        self.assertEqual(
+            self.post(member, path, title="越权", body="测试").status_code, 403
+        )
+
+        def version(url):
+            page = self.admin.get(url).get_data(as_text=True)
+            return re.search(r'name="version" value="([0-9a-f]+)"', page).group(1)
+
+        previous = version(path)
+        photo_id, author, created = self.db.execute(
+            "SELECT photo,author,created FROM news WHERE id=2"
+        ).fetchone()
+        response = self.post(
+            self.admin, path, title="训练变更", body="**新时间**", version=previous
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, "/announcements#news-2")
+        self.assertEqual(
+            tuple(
+                self.db.execute(
+                    "SELECT photo,author,created FROM news WHERE id=2"
+                ).fetchone()
+            ),
+            (photo_id, author, created),
+        )
+        for url in ("/", "/announcements"):
+            html = guest.get(url).get_data(as_text=True)
+            self.assertIn("训练变更", html)
+            self.assertIn("<strong>新时间</strong>", html)
+            self.assertIn(f'src="/media/{photo_id}"', html)
+
+        self.post(self.admin, path, title="失效修改", version=previous)
+        self.assertEqual(self.scalar("SELECT title FROM news WHERE id=2"), "训练变更")
+        replacement = self.post(
+            self.admin,
+            path,
+            title="训练变更",
+            body="**新时间**",
+            photo=photo("blue"),
+            version=version(path),
+        )
+        self.assertEqual(replacement.status_code, 303)
+        new_photo = self.scalar("SELECT photo FROM news WHERE id=2")
+        self.assertNotEqual(new_photo, photo_id)
+        self.assertEqual(guest.get(f"/media/{photo_id}").status_code, 404)
+        self.assertEqual(guest.get(f"/media/{new_photo}").status_code, 200)
+        self.post(
+            self.admin,
+            path,
+            title="训练变更",
+            body="**新时间**",
+            remove_photo="1",
+            version=version(path),
+        )
+        self.assertIsNone(self.scalar("SELECT photo FROM news WHERE id=2"))
+        self.assertEqual(guest.get(f"/media/{new_photo}").status_code, 404)
+
+        older = "/announcements/1/edit"
+        self.post(
+            self.admin,
+            older,
+            title="旧训练修订",
+            body="历史安排",
+            version=version(older),
+        )
+        home = guest.get("/").get_data(as_text=True)
+        self.assertIn("训练变更", home)
+        self.assertNotIn("旧训练修订", home)
+
     def test_catalog_and_announcements(self):
         self.assertEqual(self.scalar("SELECT count(*) FROM maps"), 140)
         self.assertEqual(

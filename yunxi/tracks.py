@@ -1,3 +1,4 @@
+import hashlib
 import re
 from datetime import date
 
@@ -38,6 +39,21 @@ def announcement_body():
     if len(source) > 4000:
         abort(400, "公告正文最多 4000 个字符。")
     return source if source.strip() else ""
+
+
+def announcement_version(item):
+    return hashlib.sha256(repr(tuple(item)).encode()).hexdigest()
+
+
+def discard_announcement_photo(key):
+    if key is not None:
+        run(
+            """DELETE FROM media WHERE id=?
+               AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
+               AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
+               AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
+            (key,),
+        )
 
 
 def track_tags(values):
@@ -127,6 +143,29 @@ def routes(app):
         require_admin()
         return {"html": announcement_markdown(announcement_body())}
 
+    @app.route("/announcements/<int:key>/edit", methods=["GET", "POST"])
+    def edit_announcement(key):
+        require_admin()
+        item = get("news", key)
+        version = announcement_version(item)
+        if request.method == "POST":
+            if request.form.get("version") != version:
+                raise Invalid("公告已更新，请核对当前内容后再保存。")
+            title = field("title", "标题")
+            body = announcement_body()
+            photo = upload(optional=True)
+            if photo is None and not request.form.get("remove_photo"):
+                photo = item["photo"]
+            run(
+                "UPDATE news SET title=?,body=?,photo=? WHERE id=?",
+                (title, body, photo, key),
+            )
+            if photo != item["photo"]:
+                discard_announcement_photo(item["photo"])
+            flash("公告已修改。")
+            return redirect(url_for("announcements", _anchor=f"news-{key}"), code=303)
+        return render_template("edit_announcement.html", item=item, version=version)
+
     @app.route("/announcements", methods=["GET", "POST"])
     def announcements():
         if request.method == "POST":
@@ -135,8 +174,7 @@ def routes(app):
                 key = num(request.form.get("id"), "公告")
                 item = get("news", key)
                 run("DELETE FROM news WHERE id=?", (key,))
-                if item["photo"]:
-                    run("DELETE FROM media WHERE id=?", (item["photo"],))
+                discard_announcement_photo(item["photo"])
             else:
                 run(
                     "INSERT INTO news(title,body,photo,author,created) VALUES(?,?,?,?,?)",

@@ -93,3 +93,25 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+
+.announcement-actions {
+  margin-top: 14px;
+}
+
+.announcement-current-photo {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.announcement-current-photo img {
+  display: block;
+  max-width: min(100%, 260px);
+  max-height: 160px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.announcement-current-photo label {
+  flex-direction: row;
+}

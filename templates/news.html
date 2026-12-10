@@ -1,32 +1,14 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,act,head,empty with context %}
+{% from 'announcement_form.html' import editor with context %}
 {% block title %}公告栏{% endblock %}
 {% block content %}
   {{ head('车队公告', '车队通知与活动安排。') }}
   {% if is_admin %}
     <details class="panel">
       <summary>发布公告</summary>
-      <form method="post" enctype="multipart/form-data" class="stack" id="announcement-form" data-preview-url="{{ url_for('preview_announcement') }}">
-        {{ token() }}
-        <label>
-          标题<input name="title" maxlength="80" required>
-        </label>
-        <label>
-          正文（Markdown）
-          <textarea name="body" maxlength="4000" rows="6" aria-describedby="markdown-help"></textarea>
-        </label>
-        <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
-        <label>
-          配图（可选）<input type="file" name="photo" accept="image/png,image/jpeg,image/webp">
-        </label>
-        <div class="inline">
-          <button type="button" class="light" id="preview-announcement" aria-controls="announcement-preview" hidden>预览正文</button>
-          <button>发布公告</button>
-        </div>
-        <div id="announcement-preview" class="markdown-body markdown-preview" aria-live="polite" hidden></div>
-      </form>
+      {{ editor() }}
     </details>
-    <script defer src="{{ url_for('static', filename='announcement-preview.js') }}"></script>
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">
@@ -39,12 +21,15 @@
              alt="{{ a.title }}配图">
       {% endif %}
       {% if is_admin %}
-        <form method="post" data-confirm="确定删除此公告？">
-          {{ token() }}
-          {{ act("delete") }}
-          <input type="hidden" name="id" value="{{ a.id }}">
-          <button class="textbtn">删除公告</button>
-        </form>
+        <div class="inline announcement-actions">
+          <a class="button light small" href="{{ url_for('edit_announcement', key=a.id) }}">编辑公告</a>
+          <form method="post" data-confirm="确定删除此公告？">
+            {{ token() }}
+            {{ act("delete") }}
+            <input type="hidden" name="id" value="{{ a.id }}">
+            <button class="textbtn">删除公告</button>
+          </form>
+        </div>
       {% endif %}
     </article>
   {% else %}
