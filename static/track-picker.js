@@ -42,13 +42,11 @@ function trackFilter(prefix, query) {
   const value = (suffix) =>
     document.getElementById(prefix + "-" + suffix).value;
   const stars = value("stars");
-  const mode = document.getElementById(prefix + "-tag-mode")?.value || "any";
+  const mode = value("tag-mode");
   const selected = Array.from(
     document.querySelectorAll(`input[name="${prefix}-tags"]:checked`),
     (input) => input.value,
   );
-  const singleTag = document.getElementById(prefix + "-tag")?.value;
-  if (singleTag) selected.push(singleTag);
   return ({ name, stars: rating, tag: category }) => {
     if (
       !name.normalize("NFKC").toLowerCase().includes(query) ||
@@ -66,14 +64,8 @@ function trackFilter(prefix, query) {
 }
 
 function setupTrackPicker(dialog) {
-  const modal = document.getElementById("match-map-picker");
-  function dismiss() {
-    if (modal?.open) modal.close();
-    closePanel(dialog);
-  }
-  modal?.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    dismiss();
+  dialog.addEventListener("close", () => {
+    dialog.trigger?.setAttribute("aria-expanded", "false");
   });
   const cards = Array.from(dialog.querySelectorAll(".map-card"));
   const byTrack = new Map(cards.map((card) => [card.dataset.id, card]));
@@ -177,20 +169,9 @@ function setupTrackPicker(dialog) {
     }
     refresh();
     const trigger = field?.querySelector(".track-trigger") || document.querySelector("[data-track-browse]");
-    if (modal && field) {
-      dialog.trigger?.setAttribute("aria-expanded", "false");
-      dialog.trigger = trigger;
-      dialog.returnY = window.scrollY;
-      trigger.setAttribute("aria-expanded", "true");
-      modal.append(dialog);
-      dialog.hidden = false;
-      modal.showModal();
-    } else {
-      const anchor = field ? select.form : trigger.closest(".panel");
-      anchor.after(dialog);
-      openPanel(dialog, trigger);
-      if (dialog.hidden) return;
-    }
+    dialog.trigger = trigger;
+    trigger.setAttribute("aria-expanded", "true");
+    dialog.showModal();
     dialog.querySelector(".track-results").scrollTop = 0;
     search.focus();
   }
@@ -198,10 +179,6 @@ function setupTrackPicker(dialog) {
   for (const container of fields) {
     const select = selectOf(container);
     const button = container.querySelector(".track-trigger");
-    if (modal) {
-      button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-controls", modal.id);
-    }
     const dateInput = select.form.querySelector("[data-track-date]");
     if (dateInput) {
       select.addEventListener("change", () => {
@@ -226,7 +203,7 @@ function setupTrackPicker(dialog) {
     select.addEventListener("change", () => renderTrigger(container));
     select.addEventListener("invalid", (event) => {
       event.preventDefault();
-      if (dialog.hidden && select.form.querySelector(":invalid") === select)
+      if (!dialog.open && select.form.querySelector(":invalid") === select)
         open(container);
     });
   }
@@ -275,18 +252,9 @@ function setupTrackPicker(dialog) {
       text.dispatchEvent(new Event("input", { bubbles: true }));
     }
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    dismiss();
+    dialog.close();
   });
-  dialog.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.isComposing) {
-      event.preventDefault();
-      event.stopPropagation();
-      dismiss();
-    }
-  });
-  dialog
-    .querySelector("[data-close]")
-    .addEventListener("click", () => dismiss());
+  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
 }
 
 const trackDialog = document.getElementById("track-dialog");

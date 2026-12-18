@@ -81,6 +81,15 @@ class Workflows(unittest.TestCase):
         self.profile(client)
         return key, client
 
+    def test_shared_track_dialog(self):
+        for path in ("/account", "/weeks/new", "/matches", "/maps"):
+            with self.subTest(path=path):
+                page = self.admin.get(path).get_data(as_text=True)
+                self.assertEqual(page.count('<dialog id="track-dialog"'), 1)
+                self.assertIn('aria-controls="track-dialog"', page)
+                for control in ("search", "stars", "tag-mode", "apply"):
+                    self.assertIn(f'id="picker-{control}"', page)
+
     def test_track_pickers_reflect_the_current_weekly_pool(self):
         account = self.admin.get("/account").get_data(as_text=True)
         for field in ("city", "t1", "t2"):

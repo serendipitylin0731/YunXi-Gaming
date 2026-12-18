@@ -9,7 +9,7 @@
   <section class="panel">
     <div class="panel-head"><h2>个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
     {% if tracks %}
-      {{ filters('record',tags,multi=true) }}
+      {{ filters('record',tags) }}
       <div class="map-grid record-grid">
         {% for track in tracks %}
           {% set records=history[track.id] %}

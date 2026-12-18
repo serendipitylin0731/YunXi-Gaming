@@ -151,7 +151,7 @@ if (byId("kind")) {
     const custom = byId("pool-mode").value === "custom";
     toggleFields(byId("choose-pool"), custom);
     const picker = byId("track-dialog");
-    if (!custom && picker && !picker.hidden) closePanel(picker, false);
+    if (!custom && picker?.open) picker.close();
   };
   byId("kind").addEventListener("change", syncKind);
   byId("pool-mode").addEventListener("change", syncPool);
@@ -502,7 +502,7 @@ for (const editor of document.querySelectorAll(".round-editor")) {
         - strip.getBoundingClientRect().right + 8;
     } else {
       const picker = byId("track-dialog");
-      if (picker && !picker.hidden && editor.contains(picker.trigger)) closePanel(picker, false);
+      if (picker?.open && editor.contains(picker.trigger)) picker.close();
     }
   });
 }

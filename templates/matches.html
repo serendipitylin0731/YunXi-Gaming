@@ -94,5 +94,5 @@
       {{ empty('暂无比赛', '比赛申请通过后，全队均可查看赛程与战报。', 'trophy') }}
     </section>
   {% endfor %}
-  {% if g.user and g.user.city %}{{ dialog(maps,tags,multi_tags=true,modal=true) }}{% endif %}
+  {% if g.user and g.user.city %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}

@@ -139,7 +139,7 @@
     {% elif can and g.user.id != m.owner %}
       <p class="muted">你已获本场记分权限。</p>
     {% endif %}
-    <button type="button" class="light" data-track-browse aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
+    <button type="button" class="light" data-track-browse aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
     <noscript>{{ pool|map(attribute='name')|join('、') }}</noscript>
   </div>
   {% set editing = can and m.state in ('live','finished') %}
@@ -357,5 +357,5 @@
       {% endif %}
     </section>
   {% endif %}
-  {{ dialog(pool,tags,modal=true) }}
+  {{ dialog(pool,tags) }}
 {% endblock %}

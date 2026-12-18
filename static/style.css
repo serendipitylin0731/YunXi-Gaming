@@ -640,8 +640,7 @@ footer span:last-child,
 .stack > .button {
   justify-self: start;
 }
-.form-dialog,
-#track-dialog {
+.form-dialog {
   width: 100%;
   min-width: 0;
   grid-column: 1 / -1;
@@ -1240,7 +1239,7 @@ tr:last-child td {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  max-height: min(780px, calc(100dvh - 28px));
+  height: min(780px, calc(100dvh - 28px));
 }
 .track-dialog-body .panel-head,
 .track-dialog-body .filters {
@@ -1261,9 +1260,10 @@ tr:last-child td {
   align-items: center;
 }
 .track-results {
+  flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  min-height: 0;
+  min-height: 130px;
   padding: 3px;
 }
 .track-footer {
@@ -1299,9 +1299,6 @@ tr:last-child td {
 @media (max-height: 500px) {
   .track-dialog-body {
     overflow: auto;
-  }
-  .track-results {
-    min-height: 130px;
   }
 }
 
@@ -1555,7 +1552,8 @@ article.round-column {
 .round-map .track-selection { min-width: 0; overflow-wrap: anywhere; }
 .round-editor .confirm-action { flex-wrap: wrap; }
 
-#match-map-picker {
+#track-dialog {
+  margin: auto;
   width: min(900px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
@@ -1575,9 +1573,8 @@ dialog.member-dialog {
   text-align: left;
   overflow-wrap: anywhere;
 }
-.member-dialog::backdrop, #match-map-picker::backdrop { background: rgb(9 19 34 / 62%); }
-#match-map-picker #track-dialog { margin: 0; }
-html:has(#match-map-picker[open], .member-dialog[open]) { overflow: hidden; }
+.member-dialog::backdrop, #track-dialog::backdrop { background: rgb(9 19 34 / 62%); }
+html:has(#track-dialog[open], .member-dialog[open]) { overflow: hidden; }
 
 .track-rank-link { position: absolute; inset: 0; z-index: 1; }
 .track-rank-link:focus-visible { outline-offset: -3px; }
