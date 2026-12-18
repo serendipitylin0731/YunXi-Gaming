@@ -19,7 +19,9 @@ class TrackReel {
     this.tracks = tracks;
     if (keepPreview) return;
     this.winner = "";
-    this.show(tracks[0]);
+    this.preview = [];
+    this.strip.replaceChildren();
+    this.empty.hidden = tracks.length > 0;
   }
 
   neighbors(track) {

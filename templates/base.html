@@ -16,8 +16,8 @@
     <script defer src="{{ url_for('static',filename='background-motion.js') }}"></script>
     <script defer src="{{ url_for('static',filename='track-picker.js',v=6) }}"></script>
     {% if request.endpoint in ('maps_page', 'week_page', 'new_week') %}
-      <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css') }}">
-      <script defer src="{{ url_for('static', filename='track-reel.js',v=3) }}"></script>
+      <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=2) }}">
+      <script defer src="{{ url_for('static', filename='track-reel.js',v=4) }}"></script>
     {% endif %}
     <script defer src="{{url_for('static',filename='site.js',v=15)}}"></script>
   </head>
