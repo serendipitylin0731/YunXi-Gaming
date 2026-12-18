@@ -461,6 +461,10 @@ class Workflows(unittest.TestCase):
         page = self.admin.get("/weeks/new").get_data(as_text=True)
         self.assertIn('href="/weeks" data-page-back', page)
         self.assertIn('name="deadline"', page)
+        self.assertIn('id="weekly-reel"', page)
+        self.assertIn('name="title"', page)
+        self.assertNotIn('id="choose-week-map"', page)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
         _, racer = self.person("1002", "车手")
         self.assertEqual(racer.get("/weeks/new").status_code, 403)
         result = self.post(
@@ -468,6 +472,30 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(result.location, "/weeks/1")
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "draft")
+
+    def test_inline_week_draw_and_publish(self):
+        with self.admin.session_transaction() as session:
+            form = dict(
+                _csrf=session["csrf"],
+                title="测试",
+                deadline="2099-12-01T20:00",
+                action="draw",
+            )
+        headers = {"Accept": "application/json"}
+        first = self.admin.post("/weeks/new", data=form, headers=headers).get_json()
+        path = first["week_url"]
+        self.assertEqual(path, "/weeks/1")
+        form.update(title="冬季训练", deadline="2099-12-02T20:00")
+        second = self.admin.post(path, data=form, headers=headers).get_json()
+        self.assertEqual(len(second["draws"]), 2)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 1)
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "冬季训练")
+        self.assertEqual(
+            self.scalar("SELECT deadline FROM weeks"), "2099-12-02T20:00:00"
+        )
+        form.update(action="select", map=second["map"])
+        self.admin.post(path, data=form)
+        self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
 
     def test_announcement_markdown_preview_and_publication(self):
         draft = (

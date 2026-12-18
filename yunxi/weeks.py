@@ -104,27 +104,59 @@ def delete_week(key):
     )
 
 
+def draft_settings():
+    title = field("title", "作业名称")
+    deadline = date_input("deadline")
+    if deadline <= now():
+        raise Invalid("截止时间需晚于当前时间。")
+    return title, deadline
+
+
+def render_draft(week=None):
+    pool = eligible()
+    draws = week_draws(week["id"]) if week else []
+    drawn = {d["map"] for d in draws}
+    return render_template(
+        "week.html",
+        state="draft",
+        w=week,
+        draws=draws,
+        pool=pool,
+        reel_tracks=reel_tracks(pool),
+        direct_maps=ordered_maps(weekly=True),
+        choices=[m for m in pool if m["id"] in drawn],
+    )
+
+
 def routes(app):
     @app.post("/weeks")
     @app.route("/weeks/new", methods=["GET", "POST"])
     def new_week():
         require_admin()
         if request.method == "GET":
-            return render_template("new_week.html", maps=ordered_maps(weekly=True))
-        deadline = date_input("deadline")
-        if deadline <= now():
-            raise Invalid("截止时间需晚于当前时间。")
+            return render_draft()
+        action = request.form.get("action")
+        if action not in (None, "save", "select", "draw"):
+            abort(400)
+        try:
+            title, deadline = draft_settings()
+        except Invalid as error:
+            if action == "draw" and request.accept_mimetypes.best == "application/json":
+                return {"error": str(error)}, 400
+            raise
         selected = request.form.get("map")
-        map_id = weekly_map(selected)["id"] if selected else None
+        publish_now = action == "select" or (action is None and selected)
+        map_id = (
+            weekly_map(selected)["id"]
+            if publish_now or (action == "save" and selected)
+            else None
+        )
         key = run(
             "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
-            (
-                field("title", "作业名称"),
-                deadline,
-                "open" if map_id else "draft",
-                map_id,
-            ),
+            (title, deadline, "open" if publish_now else "draft", map_id),
         ).lastrowid
+        if action == "draw":
+            return week_page(key)
         return redirect(url_for("week_page", key=key))
 
     @app.get("/weeks")
@@ -172,6 +204,33 @@ def routes(app):
                 and week["vote_deadline"] <= now()
             ):
                 raise Invalid("本期投票已经截止。")
+            if (
+                state == "draft"
+                and action in ("save", "draw", "select", "poll")
+                and (
+                    action == "save"
+                    or "title" in request.form
+                    or "deadline" in request.form
+                )
+            ):
+                try:
+                    title, deadline = draft_settings()
+                except Invalid as error:
+                    if draw_json:
+                        return {"error": str(error)}, 400
+                    raise
+                if (title, deadline) != (week["title"], week["deadline"]):
+                    run(
+                        "UPDATE weeks SET title=?,deadline=? WHERE id=?",
+                        (title, deadline, key),
+                    )
+                    week = get("weeks", key)
+                if action == "save":
+                    selected = request.form.get("map")
+                    map_id = weekly_map(selected)["id"] if selected else None
+                    run("UPDATE weeks SET map=? WHERE id=?", (map_id, key))
+                    flash("草稿已保存。")
+                    return redirect(url_for("week_page", key=key))
             if action == "deadline" and state in ("draft", "vote"):
                 deadline = date_input("deadline")
                 if deadline <= now():
@@ -193,6 +252,7 @@ def routes(app):
                         return {"error": "当前没有符合条件的赛道。"}, 409
                     raise Invalid("当前没有符合条件的赛道。")
                 chosen = secrets.choice(pool)
+                run("UPDATE weeks SET map=? WHERE id=?", (chosen["id"], key))
                 draw_id = run(
                     "INSERT INTO draws(week,map) VALUES(?,?)", (key, chosen["id"])
                 ).lastrowid
@@ -200,6 +260,7 @@ def routes(app):
                     draws = week_draws(key)
                     eligible_ids = {track["id"] for track in pool}
                     return {
+                        "week_url": url_for("week_page", key=key),
                         "winner": chosen["name"],
                         "map": chosen["id"],
                         "pool": [track["name"] for track in pool],
@@ -235,7 +296,7 @@ def routes(app):
                 run("DELETE FROM options WHERE week=?", (key,))
                 run("DELETE FROM voters WHERE week=?", (key,))
                 run(
-                    "UPDATE weeks SET state='vote',vote_deadline=? WHERE id=?",
+                    "UPDATE weeks SET state='vote',map=NULL,vote_deadline=? WHERE id=?",
                     (deadline, key),
                 )
                 g.db.executemany(
@@ -304,17 +365,15 @@ def routes(app):
             else:
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
+        if state == "draft":
+            return render_draft(week)
         draws = week_draws(key) if admin() else []
-        options = []
-        if state != "draft":
-            allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
-            options = rows(
-                f"""SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map
-                    WHERE week=?{allowed} ORDER BY {MAP_ORDER}""",
-                (key,),
-            )
-        pool = eligible() if state == "draft" else []
-        drawn_ids = {d["map"] for d in draws}
+        allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
+        options = rows(
+            f"""SELECT m.*,o.votes FROM options o JOIN maps m ON m.id=o.map
+                WHERE week=?{allowed} ORDER BY {MAP_ORDER}""",
+            (key,),
+        )
         vote_deadline = week["vote_deadline"]
         vote_reload_ms = None
         if state == "vote" and vote_deadline:
@@ -329,12 +388,9 @@ def routes(app):
             map=get("maps", week["map"]) if week["map"] else None,
             board=leaderboard(key),
             draws=draws,
-            pool=pool,
-            reel_tracks=reel_tracks(pool),
             direct_maps=ordered_maps(weekly=True)
-            if admin() and state in ("draft", "vote")
+            if admin() and state == "vote"
             else [],
-            choices=[m for m in pool if m["id"] in drawn_ids],
             options=options,
             vote_reload_ms=vote_reload_ms,
             voted=g.user

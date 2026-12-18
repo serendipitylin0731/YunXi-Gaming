@@ -251,15 +251,10 @@ if (weeklyForm) {
   const poolButton = byId("weekly-reel-pool");
   const reel = new TrackReel(stage, poolButton);
   const result = byId("weekly-result");
-  const direct = byId("weekly-map-form")?.elements.map;
-  const candidateSelect = byId("create-week-ballot").querySelector("select");
-  const spinButton = weeklyForm.querySelector("button");
+  const direct = weeklyForm.elements.map;
+  const candidateSelect = weeklyForm.elements.choice;
+  const spinButton = weeklyForm.querySelector('[value="draw"]');
   let busy = false;
-  let latestMap = stage.dataset.winner
-    ? Array.from(direct?.options || []).find(
-        (option) => option.dataset.name === stage.dataset.winner,
-      )?.value
-    : "";
   reel.update(JSON.parse(byId("weekly-tracks").textContent));
   if (stage.dataset.winner)
     reel.settle({
@@ -296,26 +291,43 @@ if (weeklyForm) {
     byId("weekly-history-items").replaceChildren(...history);
     byId("weekly-history").hidden = false;
 
-    if (direct && (!direct.value || direct.value === latestMap)) {
+    if (direct) {
       direct.value = String(draw.map);
       direct.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    latestMap = String(draw.map);
   }
 
   weeklyForm.addEventListener("submit", async (event) => {
+    if (busy) return event.preventDefault();
+    const action = event.submitter?.value;
+    if (action === "select" && !direct.value) {
+      event.preventDefault();
+      drawStatus(result, "请先抽图或直接指定赛道。", true);
+      return;
+    }
+    if (action === "poll") {
+      const end = weeklyForm.elements.vote_deadline.value;
+      if (candidateSelect.selectedOptions.length < 2 || !end || end >= weeklyForm.elements.deadline.value) {
+        event.preventDefault();
+        drawStatus(result, "请至少选择两张候选赛道，并将投票截止时间设在提交截止之前。", true);
+      }
+      return;
+    }
+    if (action !== "draw") return;
     event.preventDefault();
-    if (busy) return;
     busy = true;
     const focused = document.activeElement;
-    spinButton.disabled = poolButton.disabled = true;
+    const data = new FormData(weeklyForm);
+    data.set("action", "draw");
+    const controls = weeklyForm.querySelectorAll("button:enabled, input:enabled");
+    for (const control of controls) control.disabled = true;
     drawStatus(result, "正在抽图…");
     try {
       const response = await fetch(
         weeklyForm.getAttribute("action") || location.href,
         {
           method: "POST",
-          body: new FormData(weeklyForm),
+          body: data,
           headers: { Accept: "application/json" },
           redirect: "error",
         },
@@ -324,6 +336,10 @@ if (weeklyForm) {
       if (!response.ok) {
         drawStatus(result, draw.error || "暂时无法抽图，请刷新后再试。", true);
         return;
+      }
+      if (draw.week_url && location.pathname !== draw.week_url) {
+        history.replaceState(history.state, "", draw.week_url);
+        byId("delete-draft").hidden = false;
       }
       reel.update(draw.tracks, true);
       await reel.spin(draw.winner, !reducedMotion);
@@ -334,7 +350,7 @@ if (weeklyForm) {
       drawStatus(result, "未能读取抽图结果，请刷新查看抽取记录。", true);
     } finally {
       busy = false;
-      spinButton.disabled = poolButton.disabled = false;
+      for (const control of controls) control.disabled = false;
       if (focused === spinButton && document.activeElement === document.body)
         focused.focus({ preventScroll: true });
     }

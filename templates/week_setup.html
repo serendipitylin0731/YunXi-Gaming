@@ -1,0 +1,48 @@
+<section class="panel" id="weekly-roulette">
+  <form method="post" id="weekly-draw" class="week-draw">
+    {{ token() }}
+    <div class="week-machine">
+      <div class="panel-head">
+        <h2>周作业抽图</h2>
+        {{ badge(pool|length~' 张可抽') }}
+      </div>
+      {{ reel('weekly-reel', winner=draws[-1] if draws else none) }}
+      <script type="application/json" id="weekly-tracks">{{ reel_tracks|tojson }}</script>
+      <div class="inline">
+        <button name="action" value="draw" {% if not pool %}disabled{% endif %}>开始抽图</button>
+        <button id="weekly-reel-pool" type="button" class="light" aria-haspopup="dialog" hidden>查看图池</button>
+      </div>
+      <output class="reel-status" id="weekly-result" aria-live="polite"></output>
+      <small>三星及以上，排除水图、怀旧和道具赛道。抽图时自动保存草稿。</small>
+      <div id="weekly-history" {% if not draws %}hidden{% endif %}>
+        <h3>抽取记录</h3>
+        <div class="chips" id="weekly-history-items">
+          {% for d in draws %}<span>#{{ loop.index }}　{{ d.name }}</span>{% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="week-draw-controls">
+      <label>作业名称
+        <input name="title" required maxlength="80" value="{{ w.title if w else '' }}" placeholder="例如：十二月第二周">
+      </label>
+      <label>提交截止时间
+        <input type="datetime-local" name="deadline" value="{{ w.deadline[:16] if w else '' }}" required>
+      </label>
+      {% set last_map = w.map if w and w.map else (draws[-1].map if draws else none) %}
+      {{ mapselect(direct_maps, 'map', '本期赛道（抽图或直接指定）', last_map if last_map in direct_maps|map(attribute='id') else none, minimum=0) }}
+      <div class="inline">
+        <button name="action" value="select">确定并开放提交</button>
+        <button name="action" value="save" class="light">保存草稿</button>
+      </div>
+      <div id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>
+        <div class="week-draw-controls">
+          {{ mapselect(choices, 'choice', '匿名投票候选赛道（至少两张）', multiple=true, minimum=0) }}
+          <label>投票截止时间<input type="datetime-local" name="vote_deadline"></label>
+          <small>截止后采用最高票赛道，同票时选最先抽到的赛道。</small>
+          <div><button name="action" value="poll">开启匿名投票</button></div>
+        </div>
+      </div>
+    </div>
+  </form>
+  {{ pool_dialog() }}
+</section>

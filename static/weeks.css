@@ -146,3 +146,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.week-machine,
+.week-draw-controls {
+  min-width: 0;
+}
+.week-machine > .inline {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  margin-block: 12px 8px;
+}
+.week-machine > small {
+  display: block;
+  text-align: center;
+}
+#weekly-history {
+  margin-top: 12px;
+  max-height: 128px;
+  overflow: auto;
+}
+#weekly-ballot {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#weekly-draw {
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .week-machine { grid-row: 2; }
+}
