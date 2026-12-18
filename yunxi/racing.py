@@ -105,6 +105,8 @@ def stage_data(mid):
 
 def snapshot(mid):
     m = dict(get("matches", mid))
+    if m["state"] == "deleted":
+        abort(404)
     for k in ("players", "sides", "pool", "ranking"):
         if m[k]:
             m[k] = json.loads(m[k])
@@ -211,7 +213,7 @@ def routes(app):
             return redirect(url_for("match_page", key=mid))
         uid = g.user["id"] if g.user else 0
         races = rows(
-            """SELECT m.*,u.nick FROM matches m JOIN users u ON u.id=m.owner WHERE state IN ('live','finished') OR owner=? OR ? ORDER BY m.start DESC,m.id DESC""",
+            """SELECT m.*,u.nick FROM matches m JOIN users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
             (uid, admin()),
         )
         return render_template(
@@ -235,6 +237,23 @@ def routes(app):
             if not can:
                 abort(403)
             action = request.form.get("action")
+            if action == "delete":
+                require_admin()
+                if request.form.get("version") != version:
+                    raise Invalid("赛况已更新，请核对后再删除。")
+                run(
+                    "DELETE FROM games WHERE stage IN (SELECT id FROM sets WHERE match=?)",
+                    (key,),
+                )
+                run("DELETE FROM sets WHERE match=?", (key,))
+                # Keep the ID reserved so old links cannot point at a new match.
+                run(
+                    """UPDATE matches SET state='deleted',name='',start='',mode='',
+                       sides='[]',players='[]',pool='[]',ranking=NULL WHERE id=?""",
+                    (key,),
+                )
+                flash("比赛已删除。")
+                return redirect(url_for("matches_page"), code=303)
             if action in ("approve", "reject"):
                 review_match(m, action)
             elif m["state"] not in ("live", "finished"):

@@ -63,7 +63,16 @@
 {% endmacro %}
 {% block content %}
   {% call head(m.name,('双方对战' if m.kind=='duel' else '多人混战')~' · '~m.start[:16]|replace('T',' ')) %}
-    {{ badge(states[m.state]) }}
+    <div class="inline">
+      {{ badge(states[m.state]) }}
+      {% if is_admin %}
+        <form method="post" data-confirm="确定删除「{{ m.name }}」？所有大局、小局、成绩及战报将一并删除，无法撤销。">
+          {{ token() }}{{ act('delete') }}
+          <input type="hidden" name="version" value="{{ version }}">
+          <button class="light small">删除比赛</button>
+        </form>
+      {% endif %}
+    </div>
   {% endcall %}
   {% if is_admin and m.state=="pending" %}
     <div class="panel"><a class="button" href="{{ url_for('reviews',section='matches') }}#match-{{ m.id }}">审核比赛申请</a></div>

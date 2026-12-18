@@ -858,6 +858,54 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_admin_delete_match(self):
+        _, host = self.person("1002", "发起人")
+        _, moderator = self.person("1003", "赛事管理")
+        self.db.execute("UPDATE users SET admin_role='admin' WHERE uid='1003'")
+        data = dict(
+            kind="ffa",
+            name="测试删除",
+            start="2099-01-01T12:00",
+            players="甲、乙",
+            mode="竞速",
+            pool_mode="all",
+        )
+        path = "/matches/1"
+        self.post(host, "/matches", **data)
+        self.post(self.admin, path, action="approve")
+        self.post(
+            host,
+            path,
+            action="add_game",
+            stage=1,
+            map=1,
+            time0="2.11.52",
+            time1="2.12.52",
+            score0=1,
+        )
+        self.post(host, path, action="finish", pos0=1, pos1=2)
+        self.assertNotIn("删除比赛", host.get(path).get_data(as_text=True))
+        self.assertEqual(self.post(host, path, action="delete").status_code, 403)
+        self.assertIn("删除比赛", moderator.get(path).get_data(as_text=True))
+        self.post(moderator, path, action="delete", version="expired")
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 1)
+        self.assertEqual(
+            self.post(moderator, path, action="delete").location, "/matches"
+        )
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 0)
+        self.assertEqual(self.admin.get(path + "/posters/summary.png").status_code, 404)
+        for client in (host, self.admin):
+            self.assertNotIn("测试删除", client.get("/matches").get_data(as_text=True))
+        self.post(host, "/matches", **data)
+        self.assertEqual(self.admin.get(path).status_code, 404)
+        self.assertEqual(
+            self.post(self.admin, "/matches/2", action="delete").status_code, 303
+        )
+        self.assertNotIn(
+            "测试删除", self.admin.get("/reviews/matches").get_data(as_text=True)
+        )
+
     def test_duel_disallows_shared_drivers(self):
         for rosters in (
             dict(roster0_ids=[1], roster1_ids=[1]),
