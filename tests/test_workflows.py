@@ -943,6 +943,84 @@ class Workflows(unittest.TestCase):
             "测试删除", self.admin.get("/reviews/matches").get_data(as_text=True)
         )
 
+    def test_driver_history_and_categories(self):
+        self.post(
+            self.admin,
+            "/matches",
+            kind="ffa",
+            name="训练",
+            start="2099-01-01T12:00",
+            mode="测试",
+            category="组队竞速",
+            players_ids=[1],
+            players="外援",
+            pool_mode="all",
+        )
+        path = "/matches/1"
+        self.post(self.admin, path, action="approve")
+        for value in ("1.10.00", "1.11.00", "1.09.00", "1.12.00"):
+            self.post(
+                self.admin,
+                path,
+                action="add_game",
+                stage=1,
+                map=3,
+                time0=value,
+                time1="1.05.00",
+            )
+        page = self.admin.get("/members/1").get_data(as_text=True)
+        self.assertIn("全部历史 · 4 条", page)
+        board = self.admin.get("/maps/3").get_data(as_text=True)
+        top = board.split("<details>")[0]
+        self.assertLess(top.index("1.05.00"), top.index("1.09.00"))
+        self.assertIn("1.11.00", top)
+        self.assertNotIn("1.12.00", top)
+        self.assertIn("1.12.00", board)
+        self.assertIn(
+            "组队竞速",
+            self.admin.get("/drivers/external?nick=外援").get_data(as_text=True),
+        )
+        for category in ("其他", "个人竞速"):
+            self.post(
+                self.admin,
+                path,
+                action="rename_set",
+                stage=1,
+                mode="训练",
+                category=category,
+            )
+            page = self.admin.get("/members/1").get_data(as_text=True)
+            self.assertEqual("1.09.00" in page, category != "其他")
+        self.post(self.admin, path, action="delete")
+        self.assertNotIn("1.09.00", self.admin.get("/maps/3").get_data(as_text=True))
+
+    def test_manual_week_driver_best(self):
+        self.post(
+            self.admin,
+            "/weeks/new",
+            action="select",
+            title="手选",
+            deadline="2099-12-15T20:00",
+            map=3,
+        )
+        self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 0)
+        self.post(
+            self.admin, "/weeks/1", action="submit", time="1.01.02", photo=photo()
+        )
+        page = self.admin.get("/members/1").get_data(as_text=True)
+        self.assertIn("周作业 · 手选", page)
+        self.assertIn("计时", page)
+        fields = dict(ace1=3, ace2=4, t1="0.01.01")
+        self.post(self.admin, "/account", **fields)
+        self.assertEqual(self.scalar("SELECT ace1 FROM users"), 1)
+        self.post(self.admin, "/account", **fields, t2="2.11.52")
+        self.assertEqual(self.scalar("SELECT t1 FROM users"), "1.01.02")
+        self.post(
+            self.admin, "/weeks/1", action="submit", time="1.00.02", photo=photo()
+        )
+        self.assertIn("1.00.02", self.admin.get("/team").get_data(as_text=True))
+        self.assertNotIn("1.01.02", self.admin.get("/maps/3").get_data(as_text=True))
+
     def test_duel_disallows_shared_drivers(self):
         for rosters in (
             dict(roster0_ids=[1], roster1_ids=[1]),

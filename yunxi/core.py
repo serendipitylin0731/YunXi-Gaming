@@ -91,6 +91,8 @@ def connect(path):
 
 
 def setup(path):
+    from .records import migrate
+
     with closing(connect(path)) as db, db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript((ROOT / "yunxi/schema.sql").read_text())
@@ -140,6 +142,8 @@ def setup(path):
                     for position, track in enumerate(reversed(catalog), 1)
                 ),
             )
+
+        migrate(db)
 
 
 def secret(path):

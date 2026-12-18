@@ -3,7 +3,9 @@
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}个人资料{% endblock %}
 {% block content %}
-  {{ head(g.user.nick) }}
+  {% call head(g.user.nick) %}
+    {% if g.user.status=='approved' %}<a class="button light" href="{{ profile_url(g.user.id,g.user.nick) }}">我的赛道成绩</a>{% endif %}
+  {% endcall %}
   <section class="panel narrow">
     <h2>个人资料</h2>
     <div class="facts">
@@ -16,15 +18,16 @@
       <span>{{ states[g.user.status] }}</span>
     </div>
     {% if g.user.status=="approved" %}
-      <h3>{{'个人赛道纪录' if g.user.city else '首次登录 · 登记赛道纪录'}}</h3>
-      <p class="notice">请如实填写。虚报成绩将会受到制裁。</p>
-      <form method="post" class="stack">
+      <h3>{{'修改王图' if g.user.city else '首次登录 · 登记赛道纪录'}}</h3>
+      <p class="notice">已有纪录自动采用个人最佳成绩。没有纪录的赛道请如实补录。</p>
+      <script id="personal-bests" type="application/json">{{ best|tojson }}</script>
+      <form id="ace-form" method="post" class="stack">
         {{ token() }}
-        <label>11城成绩{{ timeinput('city',g.user.city) }}</label>
+        <label>11城成绩{{ timeinput('city',best.get(city_map)) }}</label>
         {% for n in (1,2) %}
           <div class="fields">
             {{ mapselect(maps, 'ace'~n, '第 '~n~' 张王图', g.user['ace'~n]) }}
-            <label>个人成绩{{ timeinput('t'~n,g.user['t'~n]) }}</label>
+            <label>个人成绩{{ timeinput('t'~n,best.get(g.user['ace'~n])) }}</label>
           </div>
         {% endfor %}
         <button>保存成绩</button>

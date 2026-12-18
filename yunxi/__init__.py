@@ -18,7 +18,7 @@ from flask import (
 from werkzeug.security import generate_password_hash
 
 from . import core as c
-from . import racing, teams, tracks, weeks
+from . import racing, records, teams, tracks, weeks
 
 
 def create_app(data_dir=None):
@@ -186,6 +186,6 @@ def create_app(data_dir=None):
             )
         click.echo("系统管理员已创建。首次登录后请登记成绩。")
 
-    for module in (teams, weeks, racing, tracks):
+    for module in (teams, weeks, racing, tracks, records):
         module.routes(app)
     return app

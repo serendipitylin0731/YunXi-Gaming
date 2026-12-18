@@ -1545,3 +1545,31 @@ article.round-column {
 #match-map-picker::backdrop { background: rgb(9 19 34 / 62%); }
 #match-map-picker #track-dialog { margin: 0; }
 html:has(#match-map-picker[open]) { overflow: hidden; }
+
+.track-rank-link { position: absolute; inset: 0; z-index: 1; }
+.track-rank-link:focus-visible { outline-offset: -3px; }
+.catalog .map-check { z-index: 2; }
+.catalog .map-card:has(.track-rank-link:hover) { border-color: var(--focus); }
+.catalog .map-card:has(.track-rank-link:hover) .map-name { text-decoration: underline; }
+.records-grid {
+  display: grid;
+  grid-template-columns: minmax(180px,2fr) repeat(3,minmax(90px,1fr));
+  align-items: center;
+  gap: 12px;
+}
+.record-name { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.record-cover, .record-name img { width: 106px; aspect-ratio: 2; object-fit: cover; border-radius: 8px; }
+.record-cover { width: min(180px,32vw); }
+.record-track { border-top: 1px solid var(--line); padding-block: 15px; }
+.record-track details { margin: 10px 0 0; }
+.record-track summary, .records-head { font-size: .84rem; color: var(--muted); }
+.records-head { padding-block: 10px; }
+.records-grid small, .record-board small { display: block; margin-top: 4px; color: var(--muted); }
+#ace-form input[readonly] { background: var(--paper); color: var(--muted); }
+.scoreboard a { color: inherit; }
+@media (max-width: 720px) {
+  .records-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .record-name { grid-column: 1 / -1; }
+  .records-head span:first-child { display: none; }
+  .records-grid .digits { font-size: .83rem; }
+}

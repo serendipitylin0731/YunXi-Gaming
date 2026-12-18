@@ -93,7 +93,7 @@
               <td>
                 <span class="rank r{{ loop.index }}">{{ '%02d'|format(loop.index) }}</span>
               </td>
-              <td>{{ e.nick }}</td>
+              <td>{% if proof %}<a href="{{ profile_url(e.user,e.nick) }}">{{ e.nick }}</a>{% else %}{{ e.nick }}{% endif %}</td>
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>
@@ -110,4 +110,16 @@
   {% else %}
     {{ empty('暂无成绩', '车手提交的最新成绩将按用时排列。', 'podium') }}
   {% endif %}
+{% endmacro %}
+
+{% macro result_category(selected=none) %}
+  <label>成绩类型
+    <select name="category" required>
+      <option value="">请选择成绩类型</option>
+      {% for category in categories %}
+        <option value="{{ category }}" {% if selected==category %}selected{% endif %}>{{ category }}</option>
+      {% endfor %}
+    </select>
+    <small>「其他」只保留比赛记录。</small>
+  </label>
 {% endmacro %}

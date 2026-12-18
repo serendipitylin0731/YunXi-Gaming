@@ -4,7 +4,7 @@
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
-  {% call head('赛道图鉴','浏览赛道、筛选图池，或为下一局随机抽图。') %}
+  {% call head('赛道图鉴','点击赛道查看成绩排行，勾选右上角复选框加入抽图池。') %}
     <div class="inline">
       {{ badge(maps|length~' 张赛道') }}
       {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '') }}{% endif %}
@@ -102,7 +102,7 @@
         {{ dialog_button('bulk-track-tags', '批量设置标签') }}
       {% endif %}
     </div>
-    {{ cards(maps, edit_tags=is_admin) }}
+    {{ cards(maps, edit_tags=is_admin, catalog=true) }}
     <p class="muted" id="map-empty" hidden>没有符合条件的赛道。</p>
   </section>
   {% if is_admin %}<output id="track-tag-feedback" class="save-feedback" role="status" hidden></output>{% endif %}

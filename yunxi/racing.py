@@ -21,9 +21,17 @@ from .core import (
     timing,
 )
 from .posters import poster
+from .records import CATEGORIES, sync_times
 
 
-def names(key):
+def category(mode):
+    value = request.form.get("category", mode if mode in CATEGORIES else "其他")
+    if value not in CATEGORIES:
+        raise Invalid("请选择成绩类型。")
+    return value
+
+
+def names(key, registered_ids):
     registered = {
         u["id"]: u["nick"]
         for u in rows("SELECT id,nick FROM users WHERE status='approved'")
@@ -31,6 +39,7 @@ def names(key):
     selected = [num(value, "注册车手") for value in request.form.getlist(key + "_ids")]
     if not all(uid in registered for uid in selected):
         raise Invalid("请选择已通过审核的注册车手。")
+    registered_ids.update({registered[uid]: uid for uid in selected})
     external = field(key, "外部车手", 4000, optional=True)
     return [registered[uid] for uid in selected] + [
         part.strip() for part in re.split(r"[,，、\n]+", external) if part.strip()
@@ -190,17 +199,21 @@ def routes(app):
                 abort(400)
             title, start = field("name", "比赛名称"), date_input("start")
             mode = field("mode", "模式名称")
+            registered_ids = {}
             sides = []
             if kind == "duel":
                 sides = [
                     field("side0", "队名", 30, True) or "A 队",
                     field("side1", "队名", 30, True) or "B 队",
                 ]
-                players = [names("roster0"), names("roster1")]
+                players = [
+                    names("roster0", registered_ids),
+                    names("roster1", registered_ids),
+                ]
                 all_names = players[0] + players[1]
                 target = num(request.form.get("target"), "大分目标", 1, 99)
             else:
-                players = names("players")
+                players = names("players", registered_ids)
                 all_names = players
                 target = 1
             if (
@@ -237,7 +250,14 @@ def routes(app):
                     mode,
                 ),
             ).lastrowid
-            run("INSERT INTO sets(match,mode) VALUES(?,?)", (mid, mode))
+            g.db.executemany(
+                "INSERT INTO match_drivers VALUES(?,?,?)",
+                [(mid, name, registered_ids.get(name)) for name in all_names],
+            )
+            run(
+                "INSERT INTO sets(match,mode,category) VALUES(?,?,?)",
+                (mid, mode, category(mode)),
+            )
             flash("比赛申请已提交。")
             return redirect(url_for("match_page", key=mid))
         uid = g.user["id"] if g.user else 0
@@ -281,6 +301,7 @@ def routes(app):
                     (key,),
                 )
                 run("DELETE FROM sets WHERE match=?", (key,))
+                run("DELETE FROM match_drivers WHERE match_id=?", (key,))
                 run("DELETE FROM match_recorders WHERE match_id=?", (key,))
                 # Keep the ID reserved so old links cannot point at a new match.
                 run(
@@ -340,9 +361,10 @@ def routes(app):
                         or max(overall) >= m["target"]
                     ):
                         raise Invalid("请先判定已记录大局的胜方，并检查目标大分。")
+                    mode = field("mode", "模式名称")
                     run(
-                        "INSERT INTO sets(match,mode,lineup) VALUES(?,?,?)",
-                        (key, field("mode", "模式名称"), read_lineup(m)),
+                        "INSERT INTO sets(match,mode,lineup,category) VALUES(?,?,?,?)",
+                        (key, mode, read_lineup(m), category(mode)),
                     )
                 else:
                     sid = num(request.form.get("stage"), "大局")
@@ -393,6 +415,7 @@ def routes(app):
                                     "UPDATE games SET map=?,scores=?,times=? WHERE id=?",
                                     (map_id, scores, times, gid),
                                 )
+                            sync_times(g.db, gid, stage["drivers"], results)
                         if action == "remove_game" and len(stage["games"]) == 1:
                             run(
                                 "UPDATE sets SET winner=NULL,lineup=coalesce(lineup,?) WHERE id=?",
@@ -411,8 +434,12 @@ def routes(app):
                         flash(f"已记录大局胜方：{m['sides'][winner]}。")
                     elif action == "rename_set":
                         run(
-                            "UPDATE sets SET mode=? WHERE id=?",
-                            (field("mode", "模式名称"), sid),
+                            "UPDATE sets SET mode=?,category=? WHERE id=?",
+                            (
+                                field("mode", "模式名称"),
+                                category(stage["category"]),
+                                sid,
+                            ),
                         )
                     elif (
                         action == "remove_set"
@@ -455,6 +482,10 @@ def routes(app):
             stages=stages,
             overall=overall,
             can=can,
+            driver_ids={
+                r["nick"]: r["user_id"]
+                for r in rows("SELECT * FROM match_drivers WHERE match_id=?", (key,))
+            },
             recorders=recorders,
             candidates=candidates,
             version=version,

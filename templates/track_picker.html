@@ -52,11 +52,12 @@
   </div>
 {% endmacro %}
 
-{% macro cards(maps, edit_tags=false) %}
+{% macro cards(maps, edit_tags=false, catalog=false) %}
   <div class="map-grid">
     {% for m in maps %}
       {% if edit_tags %}<div class="map-card-entry" id="map-{{ m.id }}">{% endif %}
-      <label class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
+      <{{ "div" if catalog else "label" }} class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
+        {% if catalog %}<a class="track-rank-link" href="{{ url_for('map_records',key=m.id) }}" aria-label="查看{{ m.name }}成绩排行"></a>{% endif %}
         <img src="{{ m.image }}" alt="" loading="lazy">
         <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
         <span class="map-caption">
@@ -71,7 +72,7 @@
           </small>
           {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
         </span>
-      </label>
+      </{{ "div" if catalog else "label" }}>
       {% if edit_tags %}
         <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-label="编辑{{ m.name }}的标签">编辑标签</button>
         </div>

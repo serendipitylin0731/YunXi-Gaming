@@ -32,7 +32,7 @@
                 <tr>
                   <td>
                     <b>
-                      {{ p.nick }}
+                      <a href="{{ profile_url(p.id,p.nick) }}">{{ p.nick }}</a>
                     </b>
                   </td>
                   <td>
@@ -44,10 +44,10 @@
                   </td>
                   <td class="digits">{{ p.city or '待登记' }}</td>
                   <td>
-                    {% if p.city %}
-                      {{ p.a1 }} · {{ p.t1 }}
+                    {% if p.ace1 %}
+                      {{ p.a1 }} · {{ p.t1 or "待补录" }}
                       <br>
-                      {{ p.a2 }} · {{ p.t2 }}
+                      {{ p.a2 }} · {{ p.t2 or "待补录" }}
               {% else %}待登记{% endif %}
                 </td>
                 {% if manage %}

@@ -16,3 +16,21 @@ CREATE TABLE IF NOT EXISTS match_recorders(
     user_id INTEGER NOT NULL REFERENCES users(id),
     PRIMARY KEY(match_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS match_drivers(
+    match_id INTEGER NOT NULL REFERENCES matches(id),
+    nick TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id),
+    PRIMARY KEY(match_id,nick)
+);
+CREATE TABLE IF NOT EXISTS race_times(
+    game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    nick TEXT NOT NULL,
+    time TEXT NOT NULL,
+    PRIMARY KEY(game_id,nick)
+);
+CREATE TABLE IF NOT EXISTS personal_times(
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    map INTEGER NOT NULL REFERENCES maps(id),
+    time TEXT NOT NULL,
+    PRIMARY KEY(user_id,map)
+);

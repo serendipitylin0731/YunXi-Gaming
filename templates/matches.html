@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,badge,empty,dialog_button,form_dialog with context %}
+{% from 'ui.html' import head,token,badge,result_category,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}赛事中心{% endblock %}
 {% macro roster(key) %}
@@ -47,6 +47,7 @@
             模式名称（首局）<input name="mode" placeholder="例如：个人竞速" required>
           </label>
         </div>
+        {{ result_category() }}
         <div data-kind="duel">
           <div class="fields">
             {% for n in (0,1) %}

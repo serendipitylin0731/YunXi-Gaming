@@ -29,9 +29,9 @@
         <input type="datetime-local" name="deadline" value="{{ w.deadline[:16] if w else '' }}" required>
       </label>
       {% set last_map = w.map if w and w.map else (draws[-1].map if draws else none) %}
-      {{ mapselect(direct_maps, 'map', '本期赛道（抽图或直接指定）', last_map if last_map in direct_maps|map(attribute='id') else none, minimum=0) }}
+      {{ mapselect(direct_maps, 'map', '手动选图（无需抽图）', last_map if last_map in direct_maps|map(attribute='id') else none, minimum=0) }}
       <div class="inline">
-        <button name="action" value="select">确定并开放提交</button>
+        <button name="action" value="select">使用所选赛道并开放提交</button>
         <button name="action" value="save" class="light">保存草稿</button>
       </div>
       <div id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>
