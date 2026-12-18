@@ -624,8 +624,10 @@ class Workflows(unittest.TestCase):
             tuple(self.db.execute(info, (uid,)).fetchone()), (1, "captain", "admin")
         )
         page = self.admin.get("/team").get_data(as_text=True)
-        self.assertIn("队长 · 普通管理员", page)
-        self.assertIn("普通管理员 · 一队队长", page)
+        self.assertIn("队长 · 管理员", page)
+        self.assertIn("管理员 · 一队队长", page)
+        self.assertIn("管理员队伍 · 管理员", officer.get("/account").get_data(as_text=True))
+        self.assertIn("系统管理员", page)
         self.assertNotIn("申请加入", page)
         self.assertEqual(officer.get("/reviews/registration").status_code, 200)
         self.assertEqual(

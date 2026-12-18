@@ -17,7 +17,7 @@ TAGS = ("怀旧", "水图", "联赛", "巅峰赛", "道具")
 ADMIN_ROLES = {
     "": "无",
     "system": "系统管理员",
-    "admin": "普通管理员",
+    "admin": "管理员",
 }
 ROLES = {
     "captain": "队长",
