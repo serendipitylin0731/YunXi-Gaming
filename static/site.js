@@ -357,6 +357,17 @@ if (byId("map-reel")) {
 
 const weeklyForm = byId("weekly-draw");
 if (weeklyForm) {
+  const team = weeklyForm.elements.team;
+  const tabs = document.querySelectorAll(".week-tabs [data-team]");
+  for (const tab of tabs) {
+    tab.addEventListener("click", (event) => {
+      if (!team?.isConnected || team.disabled || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      team.value = tab.dataset.team;
+      for (const item of tabs) item.setAttribute("aria-current", item === tab ? "page" : "false");
+      history.replaceState(history.state, "", tab.href);
+    });
+  }
   const stage = byId("weekly-reel");
   const poolButton = byId("weekly-reel-pool");
   const reel = new TrackReel(stage, poolButton);
@@ -449,6 +460,8 @@ if (weeklyForm) {
       }
       if (draw.week_url && location.pathname !== draw.week_url) {
         history.replaceState(history.state, "", draw.week_url);
+        if (team) team.remove();
+        for (const tab of tabs) tab.href = tab.dataset.listUrl;
         byId("delete-draft").hidden = false;
       }
       reel.update(draw.tracks, true);

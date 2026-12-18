@@ -179,11 +179,13 @@ class Workflows(unittest.TestCase):
         self.post(guest, "/register", uid=uid, nick=nick, password="club-test-" + uid)
         return self.scalar("SELECT id FROM users WHERE uid=?", uid)
 
-    def person(self, uid, nick):
+    def person(self, uid, nick, team=None):
         key = self.register(uid, nick)
         self.post(self.admin, "/team", action="approve_user", user=key)
         client = self.login(uid)
         self.profile(client)
+        if team:
+            self.post(self.admin, "/team", action="add", user=key, team=team)
         return key, client
 
     def test_shared_track_dialog(self):
@@ -516,7 +518,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='1003'"), 0)
 
     def test_delete_account_history_and_sessions(self):
-        uid, racer = self.person("1002", "老车手")
+        uid, racer = self.person("1002", "老车手", team=1)
         self.post(racer, "/account", action="avatar", avatar=photo())
         self.post(
             self.admin, "/weeks", title="练习", deadline="2099-12-12T20:00", map=3
@@ -614,9 +616,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get("/team").location, "/login")
 
     def test_system_only_account_visibility(self):
-        key, hidden = self.person("1002", "内部车手")
-        officer_id, officer = self.person("1003", "管理车手")
-        _, viewer = self.person("1004", "公开车手")
+        key, hidden = self.person("1002", "内部车手", team=1)
+        officer_id, officer = self.person("1003", "管理车手", team=1)
+        _, viewer = self.person("1004", "公开车手", team=1)
         self.post(
             self.admin, "/team", action="set_admin", user=officer_id, admin_role="admin"
         )
@@ -762,9 +764,41 @@ class Workflows(unittest.TestCase):
                     0,
                 )
 
+    def test_week_team_access(self):
+        _, one = self.person("1002", "一队成员", team=1)
+        _, two = self.person("1003", "二队成员", team=2)
+        _, waiting = self.person("1004", "待分队")
+        fields = dict(deadline="2099-12-01T20:00", map=3)
+        for team in (1, 2):
+            self.post(self.admin, "/weeks/new", team=team, title=f"练习第{team}组", **fields)
+        self.assertEqual(self.admin.get("/weeks?team=3").status_code, 400)
+        for team, client in [(1, one), (2, two)]:
+            other = 3 - team
+            for path in ("/", f"/weeks?team={other}"):
+                page = client.get(path).get_data(as_text=True)
+                self.assertIn(f"练习第{team}组", page)
+                self.assertNotIn(f"练习第{other}组", page)
+                self.assertNotIn('aria-label="作业队伍"', page)
+            self.assertEqual(client.get(f"/weeks/{team}").status_code, 200)
+            path = f"/weeks/{other}"
+            self.assertEqual(client.get(path).status_code, 403)
+            for action in ("vote", "submit"):
+                self.assertEqual(self.post(client, path, action=action, team=other).status_code, 403)
+            page = self.admin.get(f"/weeks?team={team}").get_data(as_text=True)
+            self.assertIn(f'href="/weeks/new?team={team}"', page)
+            self.assertNotIn(f"练习第{other}组", page)
+            self.assertIn(f"练习第{team}组", self.admin.get("/").get_data(as_text=True))
+        self.assertIn("暂未分队", waiting.get("/weeks").get_data(as_text=True))
+        self.assertEqual(waiting.get("/weeks/1").status_code, 403)
+        self.post(two, "/weeks/2", action="submit", time="1.12.34", photo=photo())
+        proof = f"/media/{self.scalar('SELECT photo FROM entries')}"
+        self.assertEqual(one.get(proof).status_code, 404)
+        self.assertEqual(two.get(proof).status_code, 200)
+        self.assertEqual(self.admin.get(proof).status_code, 200)
+
     def test_new_week_settings_page(self):
         listing = self.admin.get("/weeks").get_data(as_text=True)
-        self.assertIn('href="/weeks/new"', listing)
+        self.assertIn('href="/weeks/new?team=1"', listing)
         self.assertNotIn('id="create-week"', listing)
         page = self.admin.get("/weeks/new").get_data(as_text=True)
         self.assertIn('href="/weeks" data-page-back', page)
@@ -786,6 +820,7 @@ class Workflows(unittest.TestCase):
             form = dict(
                 _csrf=session["csrf"],
                 title="测试",
+                team=2,
                 deadline="2099-12-01T20:00",
                 action="draw",
             )
@@ -793,9 +828,11 @@ class Workflows(unittest.TestCase):
         first = self.admin.post("/weeks/new", data=form, headers=headers).get_json()
         path = first["week_url"]
         self.assertEqual(path, "/weeks/1")
-        form.update(title="冬季训练", deadline="2099-12-02T20:00")
+        self.assertEqual(self.scalar("SELECT team FROM weeks"), 2)
+        form.update(team=1, title="冬季训练", deadline="2099-12-02T20:00")
         second = self.admin.post(path, data=form, headers=headers).get_json()
         self.assertEqual(len(second["draws"]), 2)
+        self.assertEqual(self.scalar("SELECT team FROM weeks"), 2)
         self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 1)
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "冬季训练")
         self.assertEqual(
@@ -1002,7 +1039,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM draws WHERE week=1"), 2)
 
     def test_week_vote_replacement_ranking_and_raffle(self):
-        _, member = self.person("1002", "云曦")
+        _, member = self.person("1002", "云曦", team=1)
         self.post(self.admin, "/weeks", title="周末计时", deadline="2099-12-15T20:00")
         path = "/weeks/1"
         for idx in (0, 1, 1):
@@ -1066,7 +1103,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT max(round) FROM prizes"), 2)
 
     def test_delete_week_cleans_records_and_reserves_old_url(self):
-        user, member = self.person("1002", "参赛成员")
+        user, member = self.person("1002", "参赛成员", team=1)
         self.post(self.admin, "/weeks", title="待删除作业", deadline="2099-12-15T20:00")
         self.db.execute("UPDATE weeks SET state='open',map=1 WHERE id=1")
         self.db.execute("INSERT INTO draws(week,map) VALUES(1,1)")

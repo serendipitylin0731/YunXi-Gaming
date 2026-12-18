@@ -152,10 +152,13 @@ def setup(path):
             db.execute("ALTER TABLE maps ADD COLUMN catalog_order INTEGER")
         if "release_date" not in columns:
             db.execute("ALTER TABLE maps ADD COLUMN release_date TEXT")
-        if "vote_deadline" not in {
-            row["name"] for row in db.execute("PRAGMA table_info(weeks)")
-        }:
+        week_columns = {row["name"] for row in db.execute("PRAGMA table_info(weeks)")}
+        if "vote_deadline" not in week_columns:
             db.execute("ALTER TABLE weeks ADD COLUMN vote_deadline TEXT")
+        if "team" not in week_columns:
+            db.execute(
+                "ALTER TABLE weeks ADD COLUMN team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2))"
+            )
         empty = db.execute("SELECT 1 FROM maps LIMIT 1").fetchone() is None
         if empty or not {"catalog_order", "release_date"} <= columns:
             catalog = json.loads((ROOT / "data/maps.json").read_text())

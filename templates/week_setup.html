@@ -1,6 +1,7 @@
 <section class="panel" id="weekly-roulette">
   <form method="post" id="weekly-draw" class="week-draw">
     {{ token() }}
+    {% if not w %}<input type="hidden" name="team" value="{{ g.week_team }}">{% endif %}
     <div class="week-machine">
       <div class="panel-head">
         <h2>周作业抽图</h2>

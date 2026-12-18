@@ -1,7 +1,7 @@
 import secrets
 from datetime import datetime
 
-from flask import abort, flash, g, redirect, render_template, request, url_for
+from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
 from .core import (
     MAP_ORDER,
@@ -25,6 +25,19 @@ from .core import (
     timing,
     upload,
 )
+
+
+def selected_team():
+    if not admin():
+        if g.user and g.user["status"] == "approved" and g.user["team"] in (1, 2):
+            return g.user["team"]
+        return 0
+    default = session.get("week_team", 2 if g.user["team"] == 2 else 1)
+    team = request.form.get("team", request.args.get("team", default))
+    if str(team) not in ("1", "2"):
+        abort(400)
+    session["week_team"] = int(team)
+    return int(team)
 
 
 def weekly_map(value):
@@ -133,6 +146,7 @@ def routes(app):
     @app.route("/weeks/new", methods=["GET", "POST"])
     def new_week():
         require_admin()
+        g.week_team = selected_team()
         if request.method == "GET":
             return render_draft()
         action = request.form.get("action")
@@ -152,8 +166,8 @@ def routes(app):
             else None
         )
         key = run(
-            "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
-            (title, deadline, "open" if publish_now else "draft", map_id),
+            "INSERT INTO weeks(title,deadline,state,map,team) VALUES(?,?,?,?,?)",
+            (title, deadline, "open" if publish_now else "draft", map_id, g.week_team),
         ).lastrowid
         if action == "draw":
             return week_page(key)
@@ -161,11 +175,12 @@ def routes(app):
 
     @app.get("/weeks")
     def weeks_page():
+        g.week_team = selected_team()
         weeks = rows(
             """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id AND user IN (SELECT id FROM visible_users)) total
                       FROM weeks w LEFT JOIN maps m ON m.id=w.map
-                      WHERE w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
-            (admin(),),
+                      WHERE w.team=? AND w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
+            (g.week_team, admin()),
         )
         return render_template("weeks.html", weeks=weeks)
 
@@ -174,6 +189,11 @@ def routes(app):
         week = get("weeks", key)
         if week["state"] == "deleted":
             abort(404)
+        g.week_team = week["team"]
+        if admin():
+            session["week_team"] = g.week_team
+        elif g.week_team != selected_team():
+            abort(403)
         state = effective(week)
         if state == "draft" and not admin():
             abort(403)

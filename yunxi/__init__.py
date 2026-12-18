@@ -141,13 +141,14 @@ def create_app(data_dir=None):
     @app.get("/")
     def home():
         now = c.now()
+        g.week_team = weeks.selected_team()
         week = (
             c.one(
                 """SELECT w.*, m.name, m.image, m.stars
                FROM weeks w LEFT JOIN maps m ON m.id=w.map
-               WHERE w.state IN ('open','vote') AND w.deadline>?
+               WHERE w.team=? AND w.state IN ('open','vote') AND w.deadline>?
                ORDER BY (w.state='open') DESC,w.id DESC LIMIT 1""",
-                (now,),
+                (g.week_team, now),
             )
             if g.user
             else None
@@ -183,6 +184,16 @@ def create_app(data_dir=None):
                WHERE u.system_only AND u.id!=? AND (u.avatar=? OR e.photo=?)
                AND u.id NOT IN (SELECT id FROM visible_users)""",
             (g.user["id"], key, key),
+        ):
+            abort(404)
+        if (
+            g.user
+            and not c.admin()
+            and c.one(
+                """SELECT 1 FROM entries e JOIN weeks w ON w.id=e.week
+               WHERE e.photo=? AND w.team!=?""",
+                (key, weeks.selected_team()),
+            )
         ):
             abort(404)
         img = c.get("media", key)
