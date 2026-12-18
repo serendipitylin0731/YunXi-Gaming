@@ -162,7 +162,7 @@ def routes(app):
     @app.get("/weeks")
     def weeks_page():
         weeks = rows(
-            """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id) total
+            """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id AND user IN (SELECT id FROM visible_users)) total
                       FROM weeks w LEFT JOIN maps m ON m.id=w.map
                       WHERE w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
             (admin(),),
@@ -407,7 +407,7 @@ def routes(app):
                 "SELECT 1 FROM voters WHERE week=? AND user=?", (key, g.user["id"])
             ),
             prizes=rows(
-                "SELECT p.*,u.nick FROM prizes p JOIN users u ON u.id=p.user WHERE week=? ORDER BY round,id",
+                "SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user WHERE week=? ORDER BY round,id",
                 (key,),
             ),
         )

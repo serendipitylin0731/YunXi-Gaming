@@ -41,7 +41,9 @@ document.addEventListener("click", (event) => {
       opener.setAttribute("aria-expanded", "true");
       panel.addEventListener("close", () => {
         opener.setAttribute("aria-expanded", "false");
-        panel.querySelector("form").reset();
+        for (const form of panel.querySelectorAll("form")) form.reset();
+        for (const details of panel.querySelectorAll("details[open]")) details.open = false;
+        panel.scrollTop = 0;
       }, { once: true });
       panel.showModal();
       return;

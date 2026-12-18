@@ -1,5 +1,85 @@
 {% extends "base.html" %}
-{% from 'ui.html' import avatar,token,act,head,empty,dialog_button,member_dialog,delete_button,delete_dialog with context %}
+{% from 'ui.html' import avatar,token,act,head,empty,dialog_button,member_dialog,delete_form with context %}
+{% macro member_settings(p, number) %}
+  {% set system = is_admin and g.user.admin_role=='system' %}
+  {% set assign = is_admin and (system or not p.admin_role) %}
+  {% set examiner = not is_admin and not p.admin_role and g.user.role=='captain' and g.user.team==number and p.role in ('member','examiner') %}
+  {% set remove = number in (1,2) and can_remove(p) %}
+  {% if assign or examiner or remove %}
+    {% set key = 'settings-'~number~'-'~p.id %}
+    <button type="button" class="light small" data-open-dialog="{{ key }}" aria-haspopup="dialog"
+            aria-controls="{{ key }}" aria-expanded="false" aria-label="设置 · {{ p.nick }}">设置</button>
+    {% call member_dialog(key, '成员设置 · '~p.nick) %}
+      <div class="member-settings">
+        <small>UID {{ p.uid }} · {{ teams[number] }}</small>
+        {% if assign %}
+          <form method="post" class="stack">
+            {{ token() }}{{ act('save_settings') }}
+            <input type="hidden" name="user" value="{{ p.id }}">
+            <div class="fields">
+              <label>归属队伍
+                <select name="team">
+                  {% for t in teams[:3] %}<option value="{{ loop.index0 }}" {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>职务
+                <select name="role">
+                  {% for k,v in roles.items() %}<option value="{{ k }}" {% if p.role==k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+            {% if system %}
+              <label>管理员身份
+                <select name="admin_role">
+                  {% for k,v in admin_roles.items() %}<option value="{{ k }}" {% if p.admin_role==k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                </select>
+              </label>
+              <small>获得管理员身份后自动列入管理员队伍，队内职务独立保留。</small>
+            {% endif %}
+            <button>保存设置</button>
+          </form>
+        {% elif examiner %}
+          <form method="post" class="stack">
+            {{ token() }}{{ act('set_examiner') }}
+            <input type="hidden" name="user" value="{{ p.id }}">
+            <input type="hidden" name="role" value="{{ 'member' if p.role=='examiner' else 'examiner' }}">
+            <button>{{ '卸任考官' if p.role=='examiner' else '任命考官' }}</button>
+          </form>
+        {% endif %}
+        {% if system %}
+          <details name="{{ key }}">
+            <summary>重置密码</summary>
+            <form method="post" class="stack">
+              {{ token() }}{{ act('reset_password') }}
+              <input type="hidden" name="user" value="{{ p.id }}">
+              <label>新密码<input type="password" name="new_password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="8 至 128 个字符"></label>
+              <label>确认新密码<input type="password" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
+              <small>重置后，该账号的所有设备都需重新登录。</small>
+              <button>确认重置密码</button>
+            </form>
+          </details>
+        {% endif %}
+        {% if remove %}
+          <details name="{{ key }}">
+            <summary>清理退队</summary>
+            <form method="post" class="stack">
+              {{ token() }}{{ act('remove') }}
+              <input type="hidden" name="user" value="{{ p.id }}">
+              <p>确定将 {{ p.nick }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
+              <button>确认退队</button>
+            </form>
+          </details>
+        {% endif %}
+        {% if system %}
+          <details name="{{ key }}">
+            <summary>删除账号</summary>
+            {{ delete_form(p) }}
+          </details>
+        {% endif %}
+      </div>
+    {% endcall %}
+  {% endif %}
+{% endmacro %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
@@ -45,89 +125,13 @@
                     {% endif %}
                   </td>
                   <td class="digits">{{ p.city or '待登记' }}</td>
-                {% if manage %}
-                  <td><div class="member-buttons">
-                    {% set key = number ~ '-' ~ p.id %}
-                    {% if is_admin and g.user.admin_role == 'system' %}
-                      {{ dialog_button('admin-'~key, '管理员身份') }}
-                      {% call member_dialog('admin-'~key, '管理员身份 · '~p.nick) %}
-                        <form class="stack" method="post">
-                          {{ token() }}{{ act("set_admin") }}
-                          <input type="hidden" name="user" value="{{ p.id }}">
-                          <label>管理员身份
-                            <select name="admin_role">
-                              {% for k,v in admin_roles.items() %}
-                                <option value="{{ k }}" {% if p.admin_role==k %}selected{% endif %}>{{ v }}</option>
-                              {% endfor %}
-                            </select>
-                          </label>
-                          <small>管理员自动列入管理员队伍，原队伍和职务保持不变。</small>
-                          <button>保存</button>
-                        </form>
-                      {% endcall %}
-                    {% endif %}
-                    {% if is_admin and (g.user.admin_role=='system' or not p.admin_role) %}
-                      {{ dialog_button('assign-role-'~key, '调整职务') }}
-                      {% call member_dialog('assign-role-'~key, '调整职务 · '~p.nick) %}
-                        <form class="stack" method="post">
-                          {{ token() }}
-                          {{ act("assign") }}
-                          <input type="hidden" name="user" value="{{ p.id }}">
-                          <label>
-                            职务<select name="role">
-                            {% for k,v in roles.items() %}
-                              <option value="{{ k }}" {% if p.role==k %}selected{% endif %}>{{ v }}</option>
-                            {% endfor %}
-                            </select>
-                          </label>
-                          <label>
-                            归属队伍<select name="team">
-                            {% for t in teams[:3] %}
-                              <option value="{{ loop.index0 }}"
-                                      {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>
-                            {% endfor %}
-                            </select>
-                          </label>
-                          <small>队长和考官须归属一队或二队。</small>
-                          <button>保存</button>
-                        </form>
-                      {% endcall %}
-                    {% endif %}
-                    {% if not is_admin and not p.admin_role and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
-                      {% set change = '卸任考官' if p.role=='examiner' else '任命考官' %}
-                      {{ dialog_button('examiner-'~key, change) }}
-                      {% call member_dialog('examiner-'~key, change~' · '~p.nick) %}
-                      <form method="post" class="stack">
-                        {{ token() }}{{ act("set_examiner") }}
-                        <input type="hidden" name="user" value="{{ p.id }}">
-                        <input type="hidden" name="role" value="{{ 'member' if p.role=='examiner' else 'examiner' }}">
-                        <p>确认将 {{ p.nick }} 的职务改为{{ '成员' if p.role=='examiner' else '考官' }}？</p>
-                        <button>确认{{ change }}</button>
-                      </form>
-                      {% endcall %}
-                    {% endif %}
-                    {% if number in (1,2) and can_remove(p) %}
-                      {{ dialog_button('remove-'~key, '清理退队') }}
-                      {% call member_dialog('remove-'~key, '清理退队 · '~p.nick) %}
-                      <form method="post" class="stack">
-                        <p>确定将 {{ p.nick }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
-                        {{ token() }}
-                        {{ act("remove") }}
-                        <input type="hidden" name="user" value="{{ p.id }}">
-                        <button>确认退队</button>
-                      </form>
-                      {% endcall %}
-                    {% endif %}
-                    {% if is_admin and g.user.admin_role == 'system' %}
-                      <button type="button" class="light small" data-open-dialog="reset-password"
-                              aria-haspopup="dialog" aria-controls="reset-password" aria-expanded="false"
-                              data-user="{{ p.id }}" data-member="{{ p.nick }} · UID {{ p.uid }}">重置密码</button>
-                      {{ delete_button(p) }}
-                    {% endif %}
-                  </div></td>
-                {% elif show_actions %}
-                  <td></td>
-                {% endif %}
+                  {% if show_actions %}
+                    <td>
+                      {% if manage %}
+                        {{ member_settings(p, number) }}
+                      {% endif %}
+                    </td>
+                  {% endif %}
                 </tr>
               {% endfor %}
             </tbody>
@@ -156,23 +160,4 @@
       {% endif %}
     </section>
   {% endfor %}
-  {% if is_admin and g.user.admin_role == 'system' %}
-    {{ delete_dialog() }}
-    {% call member_dialog('reset-password', '重置密码') %}
-      <form method="post" class="stack">
-        {{ token() }}{{ act("reset_password") }}
-        <input type="hidden" name="user">
-        <b data-account-name></b>
-        <label>新密码
-          <input type="password" name="new_password" minlength="8" maxlength="128" required
-                 autocomplete="new-password" placeholder="8 至 128 个字符" autofocus>
-        </label>
-        <label>确认新密码
-          <input type="password" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password">
-        </label>
-        <small>重置后，该账号的所有设备都需重新登录。</small>
-        <button>确认重置密码</button>
-      </form>
-    {% endcall %}
-  {% endif %}
 {% endblock %}

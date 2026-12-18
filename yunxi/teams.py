@@ -163,7 +163,7 @@ def delete_account(*, registration=False):
 
 
 def manage_member(action, me):
-    target = get("users", num(request.form.get("user"), "成员"))
+    target = get("visible_users", num(request.form.get("user"), "成员"))
     if target["status"] != "approved":
         abort(403)
     uid = target["id"]
@@ -215,7 +215,7 @@ def manage_member(action, me):
 
 def review_account(action):
     require_admin()
-    target = get("users", num(request.form.get("user"), "用户"))
+    target = get("visible_users", num(request.form.get("user"), "用户"))
     if target["status"] != "pending":
         raise Invalid("该账号已审核。")
     run(
@@ -357,15 +357,15 @@ def routes(app):
 
         if section == "registration":
             items = rows(
-                """SELECT id,uid,nick,status FROM users
+                """SELECT id,uid,nick,status FROM visible_users
                    WHERE status='pending' OR (status='rejected' AND ?)
                    ORDER BY status,id""",
                 (g.user["admin_role"] == "system",),
             )
         elif section == "matches":
             items = rows(
-                """SELECT m.id,m.name,m.start,m.kind,u.nick
-                   FROM matches m JOIN users u ON u.id=m.owner
+                """SELECT m.id,m.name,m.start,m.kind,coalesce(u.nick,'匿名车手') nick
+                   FROM matches m LEFT JOIN visible_users u ON u.id=m.owner
                    WHERE m.state='pending' ORDER BY m.start,m.id"""
             )
         return render_template("reviews.html", section=section, items=items)
@@ -379,6 +379,10 @@ def routes(app):
                 return delete_account()
             if action in ("approve_user", "reject_user"):
                 review_account(action)
+            elif action == "save_settings":
+                manage_member("assign", me)
+                if "admin_role" in request.form:
+                    manage_member("set_admin", me)
             else:
                 manage_member(action, me)
             if action == "reset_password":
@@ -391,7 +395,7 @@ def routes(app):
             return redirect(url_for("team"))
         people = rows(
             f"""SELECT u.id,u.uid,u.nick,u.avatar,u.team,u.role,u.admin_role,u.status,b.time AS city
-                FROM users u LEFT JOIN (
+                FROM visible_users u LEFT JOIN (
                     SELECT uid,min(time) AS time FROM ({RESULTS})
                     WHERE map=(SELECT id FROM maps WHERE name='11城') GROUP BY uid
                 ) b ON b.uid=u.id

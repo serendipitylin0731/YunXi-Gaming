@@ -34,7 +34,7 @@ def category(mode):
 def names(key, registered_ids):
     registered = {
         u["id"]: u["nick"]
-        for u in rows("SELECT id,nick FROM users WHERE status='approved'")
+        for u in rows("SELECT id,nick FROM visible_users WHERE status='approved'")
     }
     selected = [num(value, "注册车手") for value in request.form.getlist(key + "_ids")]
     if not all(uid in registered for uid in selected):
@@ -142,6 +142,31 @@ def snapshot(mid):
     return m, stages, overall
 
 
+def mask_hidden_drivers(m, stages):
+    # Keep the real lineup for score updates and version checks.
+    hidden = rows(
+        """SELECT nick FROM match_drivers WHERE match_id=?
+                     AND user_id IS NOT NULL AND user_id NOT IN (SELECT id FROM visible_users)
+                     ORDER BY nick""",
+        (m["id"],),
+    )
+    if not hidden:
+        return
+    aliases = {r["nick"]: f"匿名车手 {i}" for i, r in enumerate(hidden, 1)}
+
+    def masked(names):
+        return [aliases.get(name, name) for name in names]
+
+    if m["kind"] == "duel":
+        m["players"] = [masked(side) for side in m["players"]]
+        for stage in stages:
+            stage["lineup"] = [masked(side) for side in stage["lineup"]]
+    else:
+        m["players"] = masked(m["players"])
+    for stage in stages:
+        stage["drivers"] = masked(stage["drivers"])
+
+
 def editable(m):
     if not g.user or g.user["status"] != "approved" or not g.user["city"]:
         return False
@@ -164,7 +189,7 @@ def update_recorder(match, action):
     uid = num(request.form.get("user"), "记分员")
     params = (match["id"], uid)
     if action == "grant_recorder":
-        target = get("users", uid)
+        target = get("visible_users", uid)
         if uid == match["owner"] or target["admin_role"]:
             raise Invalid("管理员和发起人已有记分权限。")
         if target["status"] != "approved" or not target["city"]:
@@ -262,7 +287,7 @@ def routes(app):
             return redirect(url_for("match_page", key=mid))
         uid = g.user["id"] if g.user else 0
         races = rows(
-            """SELECT m.*,u.nick FROM matches m JOIN users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
+            """SELECT m.*,coalesce(u.nick,'匿名车手') nick FROM matches m LEFT JOIN visible_users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
             (uid, admin()),
         )
         return render_template(
@@ -270,7 +295,7 @@ def routes(app):
             races=races,
             maps=ordered_maps(),
             nicks=rows(
-                "SELECT id,nick FROM users WHERE status='approved' ORDER BY nick,id"
+                "SELECT id,nick FROM visible_users WHERE status='approved' ORDER BY nick,id"
             ),
         )
 
@@ -458,6 +483,7 @@ def routes(app):
                     flash("更正已保存，请重新确认完赛以更新海报。")
             anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
             return redirect(url_for("match_page", key=key, _anchor=anchor))
+        mask_hidden_drivers(m, stages)
         pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])
@@ -466,11 +492,11 @@ def routes(app):
         if admin() and m["state"] in ("live", "finished"):
             recorders = rows(
                 """SELECT u.id,u.nick FROM match_recorders r
-                JOIN users u ON u.id=r.user_id WHERE r.match_id=? ORDER BY u.nick,u.id""",
+                JOIN visible_users u ON u.id=r.user_id WHERE r.match_id=? ORDER BY u.nick,u.id""",
                 (key,),
             )
             candidates = rows(
-                """SELECT id,nick FROM users WHERE status='approved'
+                """SELECT id,nick FROM visible_users WHERE status='approved'
                 AND city IS NOT NULL AND city!='' AND admin_role='' AND id!=?
                 AND id NOT IN (SELECT user_id FROM match_recorders WHERE match_id=?)
                 ORDER BY nick,id""",
@@ -506,6 +532,7 @@ def routes(app):
             stage = next((s for s in stages if str(s["id"]) == part), None)
             if not stage or m["kind"] != "duel":
                 abort(404)
+        mask_hidden_drivers(m, stages)
         response = Response(poster(m, stages, overall, stage), mimetype="image/png")
         response.headers["Cache-Control"] = "no-cache"
         return response

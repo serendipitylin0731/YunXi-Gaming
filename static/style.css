@@ -817,11 +817,11 @@ th {
   min-width: 560px;
   overflow-wrap: anywhere;
 }
-.team-list-managed { min-width: 720px; }
+.team-list-managed { min-width: 560px; }
 .team-list th:first-child { width: 34%; }
-.team-list-managed th:first-child { width: 24%; }
+.team-list-managed th:first-child { width: 32%; }
 .team-list th:nth-child(3) { width: 20%; }
-.team-list .team-actions { width: 34%; }
+.team-list .team-actions { width: 16%; }
 .team-list .digits { white-space: nowrap; }
 tr:last-child td {
   border-bottom: none;
@@ -1033,13 +1033,13 @@ tr:last-child td {
 }
 @media (max-width: 820px) {
   .team-list { min-width: 272px; }
-  .team-list-managed { min-width: 388px; }
+  .team-list-managed { min-width: 300px; }
   .team-list :is(th, td) { padding-inline: 5px; }
   .team-list th:first-child { width: 38%; }
   .team-list-managed th:first-child { width: 30%; }
   .team-list th:nth-child(2) { width: auto; }
   .team-list th:nth-child(3) { width: 82px; }
-  .team-list .team-actions { width: 106px; }
+  .team-list .team-actions { width: 74px; }
   :root {
     --icon-rail: 56px;
     --rail: var(--icon-rail);
@@ -1560,8 +1560,11 @@ article.round-column {
   background: var(--white);
   color: var(--ink);
 }
-.member-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-.member-buttons > button { padding: 6px 9px; }
+.member-settings { display: grid; gap: 14px; }
+.member-settings details:not(.panel) { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.member-settings summary { font-weight: 600; }
+.member-settings details:has(.confirm-delete) summary { color: #a03c42; }
+:root[data-theme="dark"] .member-settings details:has(.confirm-delete) summary { color: #ffc2c7; }
 dialog.member-dialog {
   width: min(440px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);

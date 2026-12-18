@@ -87,7 +87,7 @@ def routes(app):
 
     @app.get("/members/<int:key>")
     def driver_page(key):
-        person = get("users", key)
+        person = get("visible_users", key)
         if person["status"] != "approved":
             abort(404)
         history = {}
@@ -110,7 +110,7 @@ def routes(app):
     def map_records(key):
         track = get("maps", key)
         results = rows(
-            f"""SELECT * FROM ({RESULTS}) WHERE map=?
+            f"""SELECT * FROM ({RESULTS}) WHERE map=? AND uid IN (SELECT id FROM visible_users)
             ORDER BY time, stamp DESC, nick, game_id DESC, event_id DESC""",
             (key,),
         )

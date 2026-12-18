@@ -119,6 +119,10 @@ def setup(path):
                           SELECT week,user,time,ticks,photo,updated FROM old_entries""")
             db.execute("DROP TABLE old_entries")
         user_columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+        if "system_only" not in user_columns:
+            db.execute(
+                "ALTER TABLE users ADD COLUMN system_only INTEGER NOT NULL DEFAULT 0"
+            )
         if "avatar" not in user_columns:
             db.execute("ALTER TABLE users ADD COLUMN avatar INTEGER REFERENCES media")
         if "session_version" not in user_columns:
@@ -304,6 +308,6 @@ def effective(week):
 
 def leaderboard(week):
     return rows(
-        "SELECT e.*,u.nick,u.status FROM entries e JOIN users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
+        "SELECT e.*,u.nick,u.status FROM entries e JOIN visible_users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
         (week,),
     )

@@ -209,6 +209,6 @@ def routes(app):
         return render_template(
             "news.html",
             news=rows(
-                "SELECT n.*,u.nick FROM news n JOIN users u ON n.author=u.id ORDER BY n.id DESC"
+                "SELECT n.*,coalesce(u.nick,'匿名发布') nick FROM news n LEFT JOIN visible_users u ON n.author=u.id ORDER BY n.id DESC"
             ),
         )

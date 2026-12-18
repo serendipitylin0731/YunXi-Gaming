@@ -3,7 +3,7 @@
 {% block title %}个人中心{% endblock %}
 {% block content %}
   {% call head('个人中心') %}
-    {% if g.user.status=='approved' %}<a class="button light" href="{{ url_for('driver_page',key=g.user.id) }}">我的赛道成绩</a>{% endif %}
+    {% if g.user.status=='approved' and (not g.user.system_only or g.user.admin_role=='system') %}<a class="button light" href="{{ url_for('driver_page',key=g.user.id) }}">我的赛道成绩</a>{% endif %}
   {% endcall %}
   <section class="panel profile-summary">
     {{ avatar(g.user, 84) }}

@@ -613,6 +613,82 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(self.admin.get("/team").location, "/login")
 
+    def test_system_only_account_visibility(self):
+        key, hidden = self.person("1002", "内部车手")
+        officer_id, officer = self.person("1003", "管理车手")
+        _, viewer = self.person("1004", "公开车手")
+        self.post(
+            self.admin, "/team", action="set_admin", user=officer_id, admin_role="admin"
+        )
+        self.post(
+            self.admin, "/weeks", title="本周练习", deadline="2099-12-15T12:00", map=3
+        )
+        self.post(
+            hidden, "/weeks/1", action="submit", time="1.11.11", passcode="内部凭证"
+        )
+        self.post(
+            hidden,
+            "/matches",
+            kind="ffa",
+            name="练习",
+            start="2099-01-01T12:00",
+            mode="竞速",
+            category="个人竞速",
+            players_ids=[key, 1],
+            pool_mode="all",
+        )
+        self.post(self.admin, "/matches/1", action="approve")
+        self.db.execute("UPDATE users SET system_only=1 WHERE id=?", (key,))
+        for path in ("/team", "/weeks/1", "/maps/3", "/matches", "/matches/1", "/"):
+            with self.subTest(path=path):
+                self.assertIn("内部车手", self.admin.get(path).get_data(as_text=True))
+                for client in (officer, viewer):
+                    page = client.get(path).get_data(as_text=True)
+                    self.assertNotIn("内部车手", page)
+                    self.assertNotIn("内部凭证", page)
+        self.assertEqual(officer.get(f"/members/{key}").status_code, 404)
+        self.assertEqual(self.admin.get(f"/members/{key}").status_code, 200)
+        self.assertEqual(
+            self.post(
+                officer, "/team", action="assign", user=key, role="member", team=1
+            ).status_code,
+            404,
+        )
+        self.assertIn(
+            "<b>3</b><span>已审核成员",
+            self.app.test_client().get("/").get_data(as_text=True),
+        )
+        self.assertIn(
+            "<b>4</b><span>已审核成员", self.admin.get("/").get_data(as_text=True)
+        )
+        self.assertEqual(self.login("1002").get("/account").status_code, 200)
+
+    def test_combined_member_settings(self):
+        key, officer = self.person("1002", "管理车手")
+        second, _ = self.person("1003", "成员乙")
+        data = {
+            "action": "save_settings",
+            "user": key,
+            "team": 2,
+            "role": "captain",
+            "admin_role": "admin",
+        }
+        self.post(self.admin, "/team", **data)
+        sql = "SELECT team,role,admin_role FROM users WHERE id=?"
+        self.assertEqual(
+            tuple(self.db.execute(sql, (key,)).fetchone()), (2, "captain", "admin")
+        )
+        data.update(user=second, admin_role="system")
+        self.assertEqual(self.post(officer, "/team", **data).status_code, 403)
+        self.assertEqual(
+            tuple(self.db.execute(sql, (second,)).fetchone()), (0, "member", "")
+        )
+        data.update(user=1, admin_role="")
+        self.post(self.admin, "/team", **data)
+        self.assertEqual(
+            tuple(self.db.execute(sql, (1,)).fetchone()), (0, "member", "system")
+        )
+
     def test_independent_admin_membership(self):
         uid, officer = self.person("1002", "兼任车手")
         self.post(

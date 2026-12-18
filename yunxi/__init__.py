@@ -72,6 +72,12 @@ def create_app(data_dir=None):
         if requires_login and not g.user:
             return redirect(url_for("login"), code=login_status)
 
+        # One connection per request. Authentication always uses the full table.
+        directory = "CREATE TEMP VIEW visible_users AS SELECT * FROM users"
+        if not (c.admin() and g.user["admin_role"] == "system"):
+            directory += " WHERE system_only=0"
+        g.db.execute(directory)
+
     @app.after_request
     def finish(response):
         if hasattr(g, "db") and g.db.in_transaction:
@@ -153,7 +159,9 @@ def create_app(data_dir=None):
             if week and week["state"] == "open"
             else [],
             news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 1"),
-            nmember=c.one("SELECT count(*) n FROM users WHERE status='approved'")["n"],
+            nmember=c.one(
+                "SELECT count(*) n FROM visible_users WHERE status='approved'"
+            )["n"],
             nmap=c.one("SELECT count(*) n FROM maps")["n"],
             races=c.rows(
                 """SELECT * FROM matches WHERE state IN ('live','finished')
@@ -170,6 +178,13 @@ def create_app(data_dir=None):
             latest = c.one("SELECT photo FROM news ORDER BY id DESC LIMIT 1")
             if latest is None or latest["photo"] != key:
                 return redirect(url_for("login"))
+        if g.user and c.one(
+            """SELECT 1 FROM users u LEFT JOIN entries e ON e.user=u.id
+               WHERE u.system_only AND u.id!=? AND (u.avatar=? OR e.photo=?)
+               AND u.id NOT IN (SELECT id FROM visible_users)""",
+            (g.user["id"], key, key),
+        ):
+            abort(404)
         img = c.get("media", key)
         return Response(img["content"], mimetype="image/webp")
 
