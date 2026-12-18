@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head,empty with context %}
-{% from 'record_ui.html' import history_table,best_cell,source %}
+{% from 'record_ui.html' import history_table,best_cell %}
 {% block title %}赛道成绩排行{% endblock %}
 {% block content %}
   {% call head(track.name, track.stars~' 星 · '~ranked|length~' 名车手 · '~results|length~' 条成绩') %}
@@ -11,7 +11,7 @@
     {% if results %}
       <div class="table-wrap">
         <table class="record-board">
-          <thead><tr><th>排名</th><th>车手</th><th>最佳</th><th>第二</th><th>第三</th><th>最佳来源</th></tr></thead>
+          <thead><tr><th>排名</th><th>车手</th><th>最佳</th><th>第二</th><th>第三</th></tr></thead>
           <tbody>
             {% for scores in ranked %}
               {% set r=scores[0] %}
@@ -19,13 +19,12 @@
                 <td><span class="rank r{{ loop.index }}">{{ loop.index }}</span></td>
                 <td><a href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
                 {% for i in range(3) %}<td>{{ best_cell(scores[i]) }}</td>{% endfor %}
-                <td>{{ source(r) }}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-      <details><summary>全部成绩 · {{ results|length }} 条</summary>{{ history_table(results,true) }}</details>
+      <details><summary>全部成绩 · {{ results|length }} 条</summary>{{ history_table(results) }}</details>
     {% else %}{{ empty('暂无成绩','本赛道还没有有效成绩。','podium') }}{% endif %}
   </section>
 {% endblock %}

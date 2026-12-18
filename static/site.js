@@ -562,3 +562,23 @@ if (proofType) {
 for (const code of document.querySelectorAll("[data-share-code]")) {
   code.addEventListener("click", () => code.select());
 }
+
+const recordFilters = byId("record-filters");
+if (recordFilters) {
+  const cards = document.querySelectorAll(".record-track");
+  const query = bindTrackSearch(byId("record-search"), refreshRecords);
+  function refreshRecords() {
+    const matches = trackFilter("record", query.value);
+    let count = 0;
+    for (const card of cards) {
+      card.hidden = !matches(card.dataset);
+      if (!card.hidden) count++;
+    }
+    byId("record-count").textContent = count + " / " + cards.length + " 张赛道";
+    byId("record-empty").hidden = count > 0;
+  }
+  for (const control of recordFilters.querySelectorAll("select, input[type=checkbox]")) {
+    control.addEventListener("change", refreshRecords);
+  }
+  refreshRecords();
+}

@@ -1,31 +1,47 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head,empty with context %}
-{% from 'record_ui.html' import best_cell,history_table %}
-{% block title %}车手成绩{% endblock %}
+{% from 'track_picker.html' import filters %}
+{% block title %}{{ nick }}的赛道成绩{% endblock %}
 {% block content %}
   {% call head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') %}
     {% if person.id==g.user.id %}<a class="button" href="{{ url_for('account') }}">修改王图</a>{% endif %}
   {% endcall %}
   <section class="panel">
-    <div class="panel-head"><h2>个人最佳纪录</h2><small>每张赛道保留最快三次</small></div>
+    <div class="panel-head"><h2>个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
     {% if tracks %}
-      <div class="records-grid records-head"><span>赛道</span><span>最佳</span><span>第二</span><span>第三</span></div>
-      {% for track in tracks %}
-        {% set records=history[track.id] %}
-        <article class="record-track">
-          <div class="records-grid">
-            <a class="record-name" href="{{ url_for('map_records',key=track.id) }}">
+      {{ filters('record',tags,multi=true) }}
+      <div class="map-grid record-grid">
+        {% for track in tracks %}
+          {% set records=history[track.id] %}
+          <article class="map-card record-track" data-name="{{ track.name }}" data-stars="{{ track.stars }}" data-tag="{{ track.tag }}">
+            <a href="{{ url_for('map_records',key=track.id) }}" title="查看{{ track.name }}成绩排行">
               <img loading="lazy" alt="" src="{{ track.image }}">
-              <b>{{ track.name }}{% if track.id in (person.ace1, person.ace2) %} · 王图{% endif %}</b>
+              <span class="map-caption">
+                <b class="map-name">{{ track.name }}</b>
+                <small class="map-meta">
+                  <span class="map-stars">{{ track.stars }} 星</span>
+                  {% if track.id in (person.ace1,person.ace2) %}<strong class="map-tag">王图</strong>{% endif %}
+                  {% for tag in track.tag.split(',') if tag %}<span class="map-tag">{{ tag }}</span>{% endfor %}
+                </small>
+              </span>
             </a>
-            {% for i in range(3) %}<div>{{ best_cell(records[i]) }}</div>{% endfor %}
-          </div>
-          <details>
-            <summary>全部历史 · {{ records|length }} 条</summary>
-            {{ history_table(records) }}
-          </details>
-        </article>
-      {% endfor %}
+            <ol class="personal-times">
+              {% for r in records[:3] %}
+                <li><small>{{ loop.index }}</small><b class="digits">{{ r.time }}</b>{% if r.category != '自报' %}<small>{{ r.category }}</small>{% endif %}</li>
+              {% endfor %}
+            </ol>
+            <details>
+              <summary>全部历史 · {{ records|length }} 条</summary>
+              <ul class="personal-times">
+                {% for r in records %}
+                  <li><b class="digits">{{ r.time }}</b>{% if r.category != '自报' %}<small>{{ r.category }}</small>{% endif %}<small>{{ r.stamp[:10] or '—' }}</small></li>
+                {% endfor %}
+              </ul>
+            </details>
+          </article>
+        {% endfor %}
+      </div>
+      <p id="record-empty" hidden>没有符合条件的赛道成绩，请调整筛选条件。</p>
     {% else %}{{ empty('暂无赛道成绩','有有效成绩后将显示在这里。','podium') }}{% endif %}
   </section>
 {% endblock %}

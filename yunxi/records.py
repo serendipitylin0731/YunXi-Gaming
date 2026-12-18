@@ -64,17 +64,16 @@ def migrate(db):
 
 # Keep the underlying history so a corrected or deleted result promotes the next best time.
 RESULTS = """
-    SELECT d.user_id AS uid,d.nick,g.map,t.time,s.category,'比赛' AS source,
-           m.name AS title,m.start AS stamp,m.id AS event_id,g.id AS game_id
+    SELECT d.user_id AS uid,d.nick,g.map,t.time,s.category,m.start AS stamp,m.id AS event_id,g.id AS game_id
     FROM race_times t JOIN games g ON g.id=t.game_id JOIN sets s ON s.id=g.stage
     JOIN matches m ON m.id=s.match JOIN match_drivers d ON d.match_id=m.id AND d.nick=t.nick
     WHERE m.state IN ('live','finished') AND s.category!='其他' AND d.user_id IS NOT NULL
     UNION ALL
-    SELECT e.user,u.nick,w.map,e.time,'计时','周作业',w.title,e.updated,w.id,0
+    SELECT e.user,u.nick,w.map,e.time,'计时',e.updated,w.id,0
     FROM entries e JOIN weeks w ON w.id=e.week JOIN users u ON u.id=e.user
     WHERE w.state='open' AND w.map IS NOT NULL
     UNION ALL
-    SELECT p.user_id,u.nick,p.map,p.time,'自报','个人登记','个人登记','',0,0
+    SELECT p.user_id,u.nick,p.map,p.time,'自报','',0,0
     FROM personal_times p JOIN users u ON u.id=p.user_id
 """
 

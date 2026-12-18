@@ -1,21 +1,13 @@
-{% macro source(r) %}
-  {% if r.source=='比赛' %}
-    <a href="{{ url_for('match_page',key=r.event_id,_anchor='game-'~r.game_id) }}">{{ r.title }}</a>
-  {% elif r.source=='周作业' %}
-    <a href="{{ url_for('week_page',key=r.event_id) }}">周作业 · {{ r.title }}</a>
-  {% else %}个人登记{% endif %}
-{% endmacro %}
-{% macro history_table(results, show_name=false) %}
+{% macro history_table(results) %}
   <div class="table-wrap">
     <table>
-      <thead><tr>{% if show_name %}<th>车手</th>{% endif %}<th>成绩</th><th>类型</th><th>来源</th><th>日期</th></tr></thead>
+      <thead><tr><th>车手</th><th>成绩</th><th>类型</th><th>日期</th></tr></thead>
       <tbody>
         {% for r in results %}
           <tr>
-            {% if show_name %}<td><a href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>{% endif %}
+            <td><a href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
             <td class="digits">{{ r.time }}</td>
             <td>{{ r.category }}</td>
-            <td>{{ source(r) }}</td>
             <td>{{ r.stamp[:10] or '—' }}</td>
           </tr>
         {% endfor %}
