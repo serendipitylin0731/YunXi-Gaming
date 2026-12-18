@@ -58,7 +58,7 @@ def create_app(data_dir=None):
             ):
                 abort(400, "表单已过期，请刷新页面。")
         g.db = c.connect(database)
-        if endpoint in ("home", "weeks_page", "week_page"):
+        if endpoint in ("home", "weeks_page", "week_page", "edit_week"):
             weeks.settle_votes()
         g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
         g.user = c.one(

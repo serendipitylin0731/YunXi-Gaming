@@ -1,3 +1,4 @@
+import hashlib
 import secrets
 from datetime import datetime
 
@@ -79,9 +80,9 @@ def settle_votes():
         )
 
 
-def validate_vote_deadline(week):
+def validate_vote_deadline(submit_deadline):
     deadline = date_input("vote_deadline")
-    if not now() < deadline < week["deadline"]:
+    if not now() < deadline < submit_deadline:
         raise Invalid("投票截止时间须晚于当前时间，并早于作业提交截止时间。")
     return deadline
 
@@ -184,6 +185,60 @@ def routes(app):
         )
         return render_template("weeks.html", weeks=weeks)
 
+    @app.route("/weeks/<int:key>/edit", methods=["GET", "POST"])
+    def edit_week(key):
+        require_admin()
+        week = get("weeks", key)
+        if week["state"] not in ("open", "vote"):
+            abort(404)
+        g.week_team = session["week_team"] = week["team"]
+        version = hashlib.sha256(repr(tuple(week)).encode()).hexdigest()
+        awarded = bool(one("SELECT 1 FROM prizes WHERE week=?", (key,)))
+        submitted = bool(one("SELECT 1 FROM entries WHERE week=?", (key,)))
+        voting = week["state"] == "vote"
+        if request.method == "POST":
+            if request.form.get("version") != version:
+                raise Invalid("作业已更新，请核对最新设置后再保存。")
+            title = field("title", "作业名称")
+            deadline = week["deadline"]
+            if "deadline" in request.form and request.form["deadline"] != deadline[:16]:
+                if awarded:
+                    raise Invalid("本期已抽奖，不能修改提交截止时间。")
+                deadline = date_input("deadline")
+                if deadline <= now():
+                    raise Invalid("新的截止时间需晚于当前时间。")
+            vote_end = week["vote_deadline"]
+            if voting:
+                if vote_end and vote_end <= now():
+                    raise Invalid("本期投票已截止，请刷新页面。")
+                vote_end = validate_vote_deadline(deadline)
+            track = week["map"]
+            if "map" in request.form and request.form["map"] != str(track):
+                if voting or submitted or awarded:
+                    raise Invalid("当前无法更换赛道，请刷新页面查看作业状态。")
+                track = weekly_map(request.form["map"])["id"]
+            run(
+                """UPDATE weeks SET title=?,deadline=?,vote_deadline=?,map=?
+                   WHERE id=?""",
+                (title, deadline, vote_end, track, key),
+            )
+            flash("周作业已更新。")
+            return redirect(url_for("week_page", key=key), code=303)
+
+        maps = [] if voting or submitted or awarded else ordered_maps(weekly=True)
+        track = get("maps", week["map"]) if week["map"] else None
+        if maps and track and all(m["id"] != track["id"] for m in maps):
+            maps.append(track)
+        return render_template(
+            "edit_week.html",
+            w=week,
+            version=version,
+            awarded=awarded,
+            submitted=submitted,
+            direct_maps=maps,
+            track=track,
+        )
+
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):
         week = get("weeks", key)
@@ -261,7 +316,7 @@ def routes(app):
             elif action == "vote_deadline" and state == "vote":
                 run(
                     "UPDATE weeks SET vote_deadline=? WHERE id=?",
-                    (validate_vote_deadline(week), key),
+                    (validate_vote_deadline(week["deadline"]), key),
                 )
             elif action == "draw":
                 if state != "draft":
@@ -312,7 +367,7 @@ def routes(app):
                     or not choices <= {r["id"] for r in eligible()}
                 ):
                     raise Invalid("请从符合条件的历史抽取结果中选择至少两张不同赛道。")
-                deadline = validate_vote_deadline(week)
+                deadline = validate_vote_deadline(week["deadline"])
                 run("DELETE FROM options WHERE week=?", (key,))
                 run("DELETE FROM voters WHERE week=?", (key,))
                 run(
@@ -340,6 +395,10 @@ def routes(app):
                 flash("匿名投票已计入。")
             elif action == "submit" and state == "open":
                 uid = member()["id"]
+                if "submitted_map" in request.form and request.form[
+                    "submitted_map"
+                ] != str(week["map"]):
+                    raise Invalid("作业赛道已变更，请核对新赛道后重新提交。")
                 value, ticks = timing("time")
                 previous = one(
                     "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)

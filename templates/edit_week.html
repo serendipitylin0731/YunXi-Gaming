@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from 'ui.html' import token,head with context %}
+{% from 'track_picker.html' import mapselect,dialog %}
+{% block title %}编辑周作业{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=3) }}">{% endblock %}
+{% block content %}
+  <div class="weekly-page">
+    {% include 'week_tabs.html' %}
+    {{ head('编辑周作业', teams[w.team] ~ ' · ' ~ states[effective(w)]) }}
+    <section class="panel">
+      <form method="post" class="week-draw-controls">
+        {{ token() }}
+        <input type="hidden" name="version" value="{{ version }}">
+        <label>作业名称
+          <input name="title" required maxlength="80" value="{{ w.title }}">
+        </label>
+        {% if w.state=='vote' %}
+          <label>投票截止时间
+            <input type="datetime-local" name="vote_deadline" value="{{ w.vote_deadline[:16] if w.vote_deadline else '' }}" required>
+          </label>
+          <small>修改时间会保留已投票数。要提前结束投票，请返回作业详情直接指定赛道。</small>
+        {% endif %}
+        <label>提交截止时间
+          <input type="datetime-local" name="deadline" value="{{ w.deadline[:16] }}" required {% if awarded %}disabled{% endif %}>
+        </label>
+        {% if awarded %}
+          <small>本期已抽奖，提交截止时间和赛道已锁定。</small>
+        {% elif effective(w)=='closed' %}
+          <small>将截止时间延后至未来，可重新开放成绩提交。</small>
+        {% endif %}
+        {% if direct_maps %}
+          {{ mapselect(direct_maps, 'map', '本期赛道', w.map) }}
+        {% elif track %}
+          <div class="week-track">
+            <img class="week-track-thumb" src="{{ track.image }}" alt="">
+            <div><b>{{ track.name }}</b>{% if submitted %}<p class="muted">已有成绩，不能更换赛道。</p>{% endif %}</div>
+          </div>
+        {% endif %}
+        <div class="inline">
+          <button>保存修改</button>
+          <a class="button light" href="{{ url_for('week_page',key=w.id) }}">取消</a>
+        </div>
+      </form>
+    </section>
+    {% if direct_maps %}{{ dialog(direct_maps,tags|reject('equalto','道具')|list) }}{% endif %}
+  </div>
+{% endblock %}

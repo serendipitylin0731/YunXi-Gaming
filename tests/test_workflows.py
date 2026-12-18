@@ -796,6 +796,78 @@ class Workflows(unittest.TestCase):
         self.assertEqual(two.get(proof).status_code, 200)
         self.assertEqual(self.admin.get(proof).status_code, 200)
 
+    def test_edit_published_week_permissions_and_results(self):
+        uid, client = self.person("1002", "成员", team=2)
+        self.post(
+            self.admin,
+            "/weeks/new",
+            team=2,
+            title="初版",
+            map=3,
+            deadline="2099-12-01T20:00",
+        )
+        path = "/weeks/1/edit"
+
+        def version():
+            page = self.admin.get(path).get_data(as_text=True)
+            return re.search(r'name="version" value="(.*?)"', page)[1]
+
+        fields = dict(
+            version=version(), title="修改", deadline="2099-12-02T20:00", map=1
+        )
+        for role in ("member", "captain", "examiner"):
+            self.db.execute("UPDATE users SET role=? WHERE id=?", (role, uid))
+            self.assertNotIn(path, client.get("/weeks/1").get_data(as_text=True))
+            self.assertEqual(client.get(path).status_code, 403)
+            self.assertEqual(self.post(client, path, **fields).status_code, 403)
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "初版")
+        self.db.execute("UPDATE users SET admin_role='admin',team=1 WHERE id=?", (uid,))
+        self.assertIn(path, client.get("/weeks/1").get_data(as_text=True))
+        self.assertEqual(self.post(client, path, team=1, **fields).location, "/weeks/1")
+        row = self.db.execute("SELECT team,title,map,deadline FROM weeks").fetchone()
+        self.assertEqual(tuple(row), (2, "修改", 1, "2099-12-02T20:00:00"))
+        self.post(self.admin, path, title="过期", version=fields["version"])
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "修改")
+        proof = dict(action="submit", time="1.11.11", passcode="凭证")
+        self.post(client, "/weeks/1", submitted_map=3, **proof)
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
+        self.post(client, "/weeks/1", submitted_map=1, **proof)
+        self.assertNotIn('name="map"', self.admin.get(path).get_data(as_text=True))
+        self.post(self.admin, path, version=version(), title="换图", map=3)
+        self.assertEqual(self.scalar("SELECT map FROM weeks"), 1)
+        self.post(self.admin, path, version=version(), title="保留记录")
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "保留记录")
+        self.assertEqual(self.scalar("SELECT passcode FROM entries"), "凭证")
+        self.db.execute("UPDATE weeks SET deadline='2020-12-01T20:00:00'")
+        self.post(self.admin, path, **dict(fields, version=version()))
+        self.assertEqual(
+            self.scalar("SELECT deadline FROM weeks"), "2099-12-02T20:00:00"
+        )
+        self.db.execute("UPDATE weeks SET deadline='2020-12-01T20:00:00'")
+        self.post(self.admin, "/weeks/1", action="raffle", lo=1, hi=1, count=1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 1)
+        self.post(self.admin, path, **dict(fields, version=version()))
+        self.assertEqual(
+            self.scalar("SELECT deadline FROM weeks"), "2020-12-01T20:00:00"
+        )
+
+    def test_edit_week_vote_preserves_ballots(self):
+        self.db.execute("""INSERT INTO weeks(title,deadline,state,vote_deadline)
+            VALUES('原名','2099-01-02T00:00:00','vote','2099-01-01T00:00:00')""")
+        self.db.execute("INSERT INTO options VALUES(1,1,5)")
+        path = "/weeks/1/edit"
+        page = self.admin.get(path).get_data(as_text=True)
+        version = re.search(r'name="version" value="(.*?)"', page)[1]
+        fields = dict(title="新名", deadline="2099-02-02T00:00", version=version)
+        self.post(self.admin, path, vote_deadline="2099-02-03T00:00", **fields)
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "原名")
+        self.post(self.admin, path, vote_deadline="2099-02-01T00:00", **fields)
+        self.assertEqual(self.scalar("SELECT title FROM weeks"), "新名")
+        self.assertEqual(self.scalar("SELECT votes FROM options"), 5)
+        self.assertEqual(
+            self.scalar("SELECT vote_deadline FROM weeks"), "2099-02-01T00:00:00"
+        )
+
     def test_new_week_settings_page(self):
         listing = self.admin.get("/weeks").get_data(as_text=True)
         self.assertIn('href="/weeks/new?team=1"', listing)
