@@ -21,7 +21,7 @@
                 <th>昵称</th>
                 <th>职务</th>
                 <th>11城</th>
-                <th>王图纪录</th>
+                <th class="team-aces">王图纪录</th>
                 {% if manage %}
                   <th>成员管理</th>
                 {% endif %}
@@ -43,7 +43,7 @@
                     {% endif %}
                   </td>
                   <td class="digits">{{ p.city or '待登记' }}</td>
-                  <td>
+                  <td class="team-aces">
                     {% if p.ace1 %}
                       {{ p.a1 }} · {{ p.t1 or "待补录" }}
                       <br>

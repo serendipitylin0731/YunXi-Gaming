@@ -1021,6 +1021,9 @@ tr:last-child td {
   }
 }
 @media (max-width: 820px) {
+  .team-aces {
+    display: none;
+  }
   :root {
     --icon-rail: 56px;
     --rail: var(--icon-rail);
