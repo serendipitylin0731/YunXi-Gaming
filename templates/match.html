@@ -27,35 +27,37 @@
     {% if game %}
       <input type="hidden" name="game" value="{{ game.id }}">
     {% endif %}
-    <div class="round-map">
-      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none) }}
-      <button type="button" class="small light random-map">从图池抽图</button>
-    </div>
-    <h3>选手成绩</h3>
-    <small>填用时或「未完成」</small>
-    <div class="round-inputs">
-      {% for driver in s.drivers %}
-        <label>
-          <span>{{ driver }}</span>
-          <input name="time{{ loop.index0 }}" placeholder="2.11.52" maxlength="7" required
-                 pattern="([0-9]\.[0-5][0-9]\.[0-9]{2}|未完成)"
-                 value="{{ game.times[loop.index0] if game and game.times else '' }}">
-        </label>
-      {% endfor %}
-    </div>
-    <h3>{{ '本小局双方得分' if m.kind=='duel' else '本小局个人积分' }}</h3>
+    <h3>本局加减分</h3>
     <div class="round-inputs">
       {% for name in labels %}
         <label>
           <span>{{ name }}</span><input name="score{{ loop.index0 }}"
                               type="number"
-                              min="0"
+                              min="-9999"
                               max="9999"
-                              required
-                              value="{{ game.scores[loop.index0] if game else '' }}">
+                              placeholder="0"
+                              value="{{ game.scores[loop.index0] if game and game.scores[loop.index0] else '' }}">
         </label>
       {% endfor %}
     </div>
+    <div class="round-map">
+      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none) }}
+      <button type="button" class="small light random-map">从图池抽图</button>
+    </div>
+    <h3>选手成绩</h3>
+    <small>留空表示未上场，未完赛填「未完成」。</small>
+    <div class="round-inputs round-times">
+      {% set ranked = game.places if game else [] %}
+      {% for i in ranked + (range(s.drivers|length)|reject('in', ranked)|list) %}
+        <label>
+          <span><b class="live-place"></b>{{ s.drivers[i] }}<small class="live-gap"></small></span>
+          <input name="time{{ i }}" placeholder="2.11.52" maxlength="7"
+                 pattern="([0-9]\.[0-5][0-9]\.[0-9]{2}|未完成)"
+                 value="{{ game.times[i] if game and game.times else '' }}">
+        </label>
+      {% endfor %}
+    </div>
+    <small class="notice error" data-race-error hidden></small>
     <button>{{'保存更正' if game else '记录小局'}}</button>
   </form>
 {% endmacro %}
@@ -81,6 +83,11 @@
           <h2>{{ m.sides[1] }}</h2>
           <p>{{ m.players[1]|join("、") }}</p>
         </div>
+      </div>
+      <div class="score-minor">
+        <strong>{{ stages[-1].totals[0] }}</strong>
+        <span>第 {{ stages|length }} 大局 · 累计小分</span>
+        <strong>{{ stages[-1].totals[1] }}</strong>
       </div>
     {% else %}
       <div class="eyebrow">多人混战 · {{ stages[0].mode }}</div>
@@ -109,10 +116,11 @@
         {% endif %}
       </div>
       {% if m.kind=='duel' %}
+        {% set previous_stage = not loop.last %}
         {% if s.lineup %}
           <div class="fields race-lineup">
             {% for side in s.lineup %}
-              <div><strong>{{ m.sides[loop.index0] }}</strong>　{{ side|join('、') }}</div>
+              <div><strong>{{ m.sides[loop.index0] }}</strong>　{{ side|join('、') }}{% if previous_stage %}<b class="lineup-score">小分 {{ s.totals[loop.index0] }}</b>{% endif %}</div>
             {% endfor %}
           </div>
         {% endif %}
@@ -129,32 +137,34 @@
       {% if s.drivers %}
         <div class="round-heading">
           <h3>小局战绩 · {{ s.games|length }} 局</h3>
-          {% if m.kind=='duel' %}
-            <strong>累计小分　{{ labels[0] }}　{{ s.totals[0] }} : {{ s.totals[1] }}　{{ labels[1] }}</strong>
-          {% endif %}
         </div>
         <div class="round-strip" tabindex="0" aria-label="小局战绩">
           {% for r in s.games %}
             <article class="round-column" id="game-{{ r.id }}">
+              {% if r.scores|select|list %}
+                <div class="round-deltas">
+                  {% for delta in r.scores %}
+                    {% if delta %}<div><span>{{ labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
+                  {% endfor %}
+                </div>
+              {% endif %}
               <div class="round-cover">
                 <img src="{{ r.image }}" alt="" loading="lazy">
                 <span>小局 {{ '%02d'|format(loop.index) }}</span>
               </div>
               <div class="round-title"><b>{{ r.name }}</b><small>{{ r.stars }} ★</small></div>
               <div class="round-summary">
-                {% set offset = namespace(i=0) %}
-                {% for name in labels %}
-                  {% set side = loop.index0 %}
-                  <div class="round-side">
-                    <div class="round-points"><b>{{ name }}</b><strong>{{ r.scores[side] }} 分</strong></div>
-                    {% for driver in (s.lineup[side] if m.kind=='duel' else [name]) %}
-                      <div class="race-time">
-                        {% if m.kind=='duel' %}<span>{{ driver }}</span>{% else %}<span>用时</span>{% endif %}
-                        <b class="digits">{{ r.times[offset.i] if r.times else '未录入' }}</b>
-                      </div>
-                      {% set offset.i = offset.i + 1 %}
-                    {% endfor %}
+                {% for i in r.places %}
+                  <div class="race-time">
+                    <span class="place">{{ loop.index }}</span>
+                    <span>{{ s.drivers[i] }}</span>
+                    <span class="rank-result">
+                      <b class="digits">{{ r.times[i] }}</b>
+                      {% if i in r.gaps %}<small>{{ r.gaps[i] }}</small>{% endif %}
+                    </span>
                   </div>
+                {% else %}
+                  <small>历史记录未录入用时</small>
                 {% endfor %}
               </div>
               {% if editing %}

@@ -1381,7 +1381,7 @@ tr:last-child td {
   cursor: not-allowed;
   text-decoration: line-through;
 }
-.round-heading, .round-title, .round-points {
+.round-heading, .round-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1438,15 +1438,58 @@ article.round-column {
   padding: 10px 12px;
   font-size: .95rem;
 }
-.round-title small, .round-points strong, .race-time b { white-space: nowrap; }
-.round-side {
-  padding: 9px 12px;
-  border-top: 1px solid var(--line);
-  background: var(--white);
+.round-title small, .race-time b { white-space: nowrap; }
+.score-minor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border-top: 1px solid #ffffff30;
+  margin-top: 16px;
+  padding-top: 12px;
+  color: #d5e1ee;
+  font-size: .88rem;
 }
-.round-points { margin-bottom: 4px; }
-.round-points strong { font-size: .95rem; }
-.round-side .race-time { font-size: .8rem; gap: 6px; color: var(--muted); }
+.score-minor strong { font: 700 1.4rem Arial; color: white; }
+.lineup-score { float: right; }
+.round-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 9px 10px;
+  gap: 6px 12px;
+  color: #eaf2fe;
+  background: var(--deep);
+}
+.round-deltas div { display: flex; align-items: center; gap: 5px; }
+.round-deltas b { font-size: .95rem; white-space: nowrap; }
+.round-summary { background: var(--white); padding-inline: 10px; }
+.round-summary .race-time {
+  display: grid;
+  grid-template-columns: 20px minmax(0,1fr) auto;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  font-size: .82rem;
+}
+.race-time + .race-time { border-top: 1px solid var(--line); }
+.place, .live-place:not(:empty) {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-weight: 700;
+  background: var(--paper);
+}
+.race-time:first-child .place { background: var(--deep); color: white; }
+.rank-result { display: grid; text-align: right; }
+.rank-result small, .live-gap:not(:empty) {
+  display: block;
+  font-size: .74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.live-place:not(:empty) { background: var(--white); margin-right: 5px; }
 .round-strip details.round-editor, .round-editor[open] > summary { margin: 0; }
 .round-editor summary {
   padding: 11px;

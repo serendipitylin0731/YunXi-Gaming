@@ -489,3 +489,40 @@ for (const editor of document.querySelectorAll(".round-editor")) {
     }
   });
 }
+
+for (const form of document.querySelectorAll(".game-form")) {
+  const inputs = Array.from(form.querySelectorAll(".round-times input"));
+  const error = form.querySelector("[data-race-error]");
+  function updatePlaces() {
+    const results = [];
+    for (const input of inputs) {
+      const label = input.closest("label");
+      label.querySelector(".live-place").textContent = "";
+      label.querySelector(".live-gap").textContent = "";
+      if (!input.value || !input.validity.valid) continue;
+      const [m, s, c] = input.value.split(".").map(Number);
+      const ticks = input.value === "未完成" ? Infinity : (60 * m + s) * 100 + c;
+      results.push({ label, ticks, index: Number(input.name.slice(4)) });
+    }
+    results.sort((a, b) => a.ticks - b.ticks || a.index - b.index);
+    results.forEach(({ label, ticks }, index) => {
+      label.querySelector(".live-place").textContent = index + 1;
+      if (index && Number.isFinite(ticks)) {
+        const gap = (ticks - results[0].ticks) / 100;
+        label.querySelector(".live-gap").textContent = "+" + gap.toFixed(2) + " 秒";
+      }
+    });
+    error.hidden = results.length <= 6;
+    error.textContent = "每小局请录入 1 至 6 名上场选手的成绩。";
+    return results.length;
+  }
+  updatePlaces();
+  form.addEventListener("input", updatePlaces);
+  form.addEventListener("submit", (event) => {
+    const count = updatePlaces();
+    if (count === 0 || count > 6) {
+      event.preventDefault();
+      error.hidden = false;
+    }
+  });
+}

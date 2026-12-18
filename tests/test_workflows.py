@@ -877,6 +877,52 @@ class Workflows(unittest.TestCase):
             )
             self.assertEqual(self.scalar("SELECT count(*) FROM matches"), 0)
 
+    def test_duel_ranks_active_drivers_and_shows_signed_changes(self):
+        self.post(self.admin, "/matches", kind="duel", name="排位", mode="竞速",
+                  start="2099-01-01T20:00", target=1, pool_mode="all",
+                  roster0="甲、乙、丙、丁", roster1="戊、己、庚")
+        path = "/matches/1"
+        self.post(self.admin, path, action="approve")
+        self.post(
+            self.admin,
+            path,
+            action="lineup",
+            stage=1,
+            lineup0=[0, 1, 2, 3],
+            lineup1=[0, 1, 2],
+        )
+        data = dict(
+            stage=1,
+            map=1,
+            score0=-3,
+            score1=0,
+            time0="2.00.05",
+            time1="",
+            time2="未完成",
+            time3="2.01.01",
+            time4="1.59.95",
+            time5="2.00.05",
+            time6="2.03.05",
+        )
+        self.post(self.admin, path, action="add_game", **data)
+        page = self.admin.get(path).get_data(as_text=True)
+        card = page.split('<article class="round-column"', 1)[1].split("<details", 1)[0]
+        self.assertNotIn("乙", card)
+        self.assertLess(card.index("戊"), card.index("甲"))
+        self.assertLess(card.index("庚"), card.index("丙"))
+        self.assertEqual(card.count('class="place"'), 6)
+        self.assertEqual(card.count("+0.10 秒"), 2)
+        self.assertIn("+3.10 秒", card)
+        self.assertNotIn("B 队", card)
+        self.assertIn("<b>-3</b>", card)
+        data.update(score0="", score1=4, time4="", time0="1.59.85")
+        self.post(self.admin, path, action="edit_game", game=1, **data)
+        page = self.admin.get(path).get_data(as_text=True)
+        self.assertIn("+0.20 秒", page)
+        self.assertIn("<b>+4</b>", page)
+        self.assertIn("<strong>4</strong>", page)
+        self.assertNotIn("<b>-3</b>", page)
+
     def test_duel_corrections_and_posters(self):
         _, host = self.person("1002", "发起人")
         self.post(
@@ -931,7 +977,7 @@ class Workflows(unittest.TestCase):
             map=1,
             score0=3,
             score1=2,
-            time0="2.11.52",
+            time0="",
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         for stage in (1, 2):

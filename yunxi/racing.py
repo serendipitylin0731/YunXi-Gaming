@@ -54,9 +54,34 @@ def read_times(drivers):
         raise Invalid("请先确定本大局的上场选手。")
     results = []
     for i, driver in enumerate(drivers):
-        value = field(f"time{i}", driver + "的成绩", 7)
-        results.append(value if value == "未完成" else timing(f"time{i}")[0])
-    return json.dumps(results)
+        value = field(f"time{i}", driver + "的成绩", 7, optional=True)
+        results.append(value if value in ("", "未完成") else timing(f"time{i}")[0])
+    if not 1 <= sum(bool(value) for value in results) <= 6:
+        raise Invalid("每小局请录入 1 至 6 名上场选手的成绩。")
+    return results
+
+
+def ranked_drivers(times):
+    # The stored M.SS.CC times have fixed width. Keep the roster order for ties.
+    return sorted(
+        (i for i, value in enumerate(times) if value),
+        key=lambda i: (times[i] == "未完成", times[i]),
+    )
+
+
+def gaps(times, places):
+    result = {}
+    best = None
+    for i in places:
+        if times[i] == "未完成":
+            continue
+        minutes, seconds, cents = map(int, times[i].split("."))
+        ticks = (60 * minutes + seconds) * 100 + cents
+        if best is None:
+            best = ticks
+        else:
+            result[i] = f"+{(ticks - best) / 100:.2f} 秒"
+    return result
 
 
 def stage_data(mid):
@@ -71,6 +96,8 @@ def stage_data(mid):
             record = dict(game)
             record["scores"] = json.loads(record["scores"])
             record["times"] = json.loads(record["times"]) if record["times"] else []
+            record["places"] = ranked_drivers(record["times"])
+            record["gaps"] = gaps(record["times"], record["places"])
             stage["games"].append(record)
         stages.append(stage)
     return stages
@@ -286,10 +313,18 @@ def routes(app):
                             map_id = num(request.form.get("map"), "赛道")
                             if map_id not in m["pool"]:
                                 raise Invalid("该赛道不在本场图池内。")
-                            times = read_times(stage["drivers"])
+                            results = read_times(stage["drivers"])
+                            times = json.dumps(results)
                             scores = json.dumps(
                                 [
-                                    num(request.form.get(f"score{i}"), "得分", 0, 9999)
+                                    num(
+                                        request.form.get(f"score{i}") or 0,
+                                        "积分变化",
+                                        -9999,
+                                        9999,
+                                    )
+                                    if m["kind"] == "duel" or results[i]
+                                    else 0
                                     for i in range(len(overall))
                                 ]
                             )
