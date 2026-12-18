@@ -59,6 +59,13 @@ a {
   color: inherit;
   text-underline-offset: 4px;
 }
+a.driver-name {
+  text-decoration: none;
+}
+a.driver-name:hover,
+a.driver-name:focus-visible {
+  text-decoration: underline;
+}
 button,
 .button {
   background: var(--deep);

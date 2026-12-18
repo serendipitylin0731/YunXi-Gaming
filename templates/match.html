@@ -3,7 +3,7 @@
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
 {% macro driver_name(nick) -%}
-  {% if driver_ids.get(nick) %}<a href="{{ url_for('driver_page',key=driver_ids[nick]) }}">{{ nick }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
+  {% if driver_ids.get(nick) %}<a class="driver-name" href="{{ url_for('driver_page',key=driver_ids[nick]) }}">{{ nick }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
 {%- endmacro %}
 {% macro lineup(selected=[]) %}
   <div class="fields">

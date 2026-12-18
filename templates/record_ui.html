@@ -5,7 +5,7 @@
       <tbody>
         {% for r in results %}
           <tr>
-            <td><a href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
+            <td><a class="driver-name" href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
             <td class="digits">{{ r.time }}</td>
             <td>{{ r.category }}</td>
             <td>{{ r.stamp[:10] or '—' }}</td>

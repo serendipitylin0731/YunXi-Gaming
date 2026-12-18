@@ -113,7 +113,7 @@
                   <td>
                     <div class="member-name">
                       {{ avatar(p, 32) }}
-                      <div><b><a href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
+                      <div><b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
                       <br><small class="muted">UID {{ p.uid }}</small></div>
                     </div>
                   </td>
