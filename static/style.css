@@ -1394,7 +1394,7 @@ tr:last-child td {
 }
 .round-strip {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   overflow-x: auto;
   gap: 12px;
   padding: 2px 2px 14px;
@@ -1462,7 +1462,7 @@ article.round-column {
 }
 .round-deltas div { display: flex; align-items: center; gap: 5px; }
 .round-deltas b { font-size: .95rem; white-space: nowrap; }
-.round-summary { background: var(--white); padding-inline: 10px; }
+.round-summary { flex: 1 0 auto; background: var(--white); padding-inline: 10px; }
 .round-summary .race-time {
   display: grid;
   grid-template-columns: 20px minmax(0,1fr) auto;
@@ -1507,7 +1507,6 @@ article.round-column {
 }
 .round-column:has(.round-editor[open]), .round-next[open] {
   flex-basis: min(248px, 100%);
-  align-self: flex-start;
   border: 1px solid var(--focus);
 }
 .round-column:has(.round-editor[open]) .round-summary { display: none; }
