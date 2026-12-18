@@ -5,6 +5,7 @@
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
     {% if is_admin %}<a class="button" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
   {% endcall %}
+  {% set show_actions = is_admin or controls(1) or controls(2) %}
   {% for number, members in groups.items() %}
     {% set manage = is_admin or controls(number) %}
     {% set adding = controls(number, adding=true) %}
@@ -15,15 +16,15 @@
       </div>
       {% if members %}
         <div class="table-wrap">
-          <table>
+          <table class="team-list{% if show_actions %} team-list-managed{% endif %}">
             <thead>
               <tr>
                 <th>昵称</th>
                 <th>职务</th>
                 <th>11城</th>
                 <th class="team-aces">王图纪录</th>
-                {% if manage %}
-                  <th>成员管理</th>
+                {% if show_actions %}
+                  <th class="team-actions">{{ "成员管理" if manage else "" }}</th>
                 {% endif %}
               </tr>
             </thead>
@@ -116,6 +117,8 @@
                       </form>
                     {% endif %}
                   </td>
+                {% elif show_actions %}
+                  <td></td>
                 {% endif %}
                 </tr>
               {% endfor %}
