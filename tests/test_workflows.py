@@ -858,6 +858,43 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_match_recorder_permissions(self):
+        _, host = self.person("1002", "发起人")
+        uid, recorder = self.person("1003", "记分员")
+        for n in (1, 2):
+            self.post(
+                host,
+                "/matches",
+                kind="ffa",
+                name="比赛",
+                start="2099-01-01T12:00",
+                players="甲、乙",
+                mode="竞速",
+                pool_mode="all",
+            )
+            self.post(self.admin, f"/matches/{n}", action="approve")
+        path = "/matches/1"
+        grant = dict(action="grant_recorder", user=uid)
+        game = dict(action="add_game", stage=1, map=1, time0="2.11.52", score0=1)
+        self.assertEqual(self.post(host, path, **grant).status_code, 403)
+        self.assertEqual(self.post(recorder, path, **game).status_code, 403)
+        self.assertEqual(self.post(self.admin, path, **grant).status_code, 303)
+        self.assertIn("本场记分权限", recorder.get(path).get_data(as_text=True))
+        self.assertEqual(self.post(recorder, path, **game).status_code, 302)
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 1)
+        self.assertEqual(
+            self.post(recorder, "/matches/2", **dict(game, stage=2)).status_code, 403
+        )
+        for action in ("delete", "approve", "grant_recorder", "revoke_recorder"):
+            self.assertEqual(
+                self.post(recorder, path, action=action, user=uid).status_code, 403
+            )
+        self.post(self.admin, path, action="revoke_recorder", user=uid)
+        self.assertEqual(self.post(recorder, path, **game).status_code, 403)
+        self.post(self.admin, path, **grant)
+        self.post(self.admin, path, action="delete")
+        self.assertEqual(self.scalar("SELECT count(*) FROM match_recorders"), 0)
+
     def test_admin_delete_match(self):
         _, host = self.person("1002", "发起人")
         _, moderator = self.person("1003", "赛事管理")

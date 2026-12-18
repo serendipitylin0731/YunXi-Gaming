@@ -109,6 +109,33 @@
     {% endif %}
   </section>
   <div class="panel">
+    {% if is_admin and m.state in ('live','finished') %}
+      <details id="recorders" {% if request.args.get('recorders') %}open{% endif %}>
+        <summary>记分权限 · 已授权 {{ recorders|length }} 人</summary>
+        <p class="muted">管理员和发起人默认可记分。授权仅对本场有效，允许设置上场名单、记录及更正赛况、确认完赛。</p>
+        {% for person in recorders %}
+          <form method="post" class="bar">
+            {{ token() }}{{ act('revoke_recorder') }}
+            <input type="hidden" name="user" value="{{ person.id }}">
+            <b>{{ person.nick }}</b><button class="small light">撤销授权</button>
+          </form>
+        {% endfor %}
+        {% if candidates %}
+          <form method="post" class="inline">
+            {{ token() }}{{ act('grant_recorder') }}
+            <select name="user" aria-label="选择记分员" required>
+              <option value="">选择记分员</option>
+              {% for person in candidates %}<option value="{{ person.id }}">{{ person.nick }}</option>{% endfor %}
+            </select>
+            <button class="small">授予记分权限</button>
+          </form>
+        {% else %}
+          <small>暂无其他可授权成员</small>
+        {% endif %}
+      </details>
+    {% elif can and g.user.id != m.owner %}
+      <p class="muted">你已获本场记分权限。</p>
+    {% endif %}
     <button type="button" class="light" data-track-browse aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
     <noscript>{{ pool|map(attribute='name')|join('、') }}</noscript>
   </div>

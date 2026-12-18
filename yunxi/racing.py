@@ -13,6 +13,7 @@ from .core import (
     get,
     member,
     num,
+    one,
     ordered_maps,
     require_admin,
     rows,
@@ -133,12 +134,40 @@ def snapshot(mid):
 
 
 def editable(m):
-    return admin() or (
-        g.user
-        and g.user["id"] == m["owner"]
-        and g.user["status"] == "approved"
-        and g.user["city"]
+    if not g.user or g.user["status"] != "approved" or not g.user["city"]:
+        return False
+    if admin() or g.user["id"] == m["owner"]:
+        return True
+    return (
+        m["state"] in ("live", "finished")
+        and one(
+            "SELECT 1 FROM match_recorders WHERE match_id=? AND user_id=?",
+            (m["id"], g.user["id"]),
+        )
+        is not None
     )
+
+
+def update_recorder(match, action):
+    require_admin()
+    if match["state"] not in ("live", "finished"):
+        raise Invalid("请在比赛审核通过后管理记分权限。")
+    uid = num(request.form.get("user"), "记分员")
+    params = (match["id"], uid)
+    if action == "grant_recorder":
+        target = get("users", uid)
+        if uid == match["owner"] or target["admin_role"]:
+            raise Invalid("管理员和发起人已有记分权限。")
+        if target["status"] != "approved" or not target["city"]:
+            raise Invalid("请选择已审核且完成成绩登记的成员。")
+        run(
+            "INSERT OR IGNORE INTO match_recorders(match_id,user_id) VALUES(?,?)",
+            params,
+        )
+        flash("已授予本场记分权限。")
+    else:
+        run("DELETE FROM match_recorders WHERE match_id=? AND user_id=?", params)
+        flash("已撤销本场记分授权。")
 
 
 def review_match(match, action):
@@ -237,6 +266,12 @@ def routes(app):
             if not can:
                 abort(403)
             action = request.form.get("action")
+            if action in ("grant_recorder", "revoke_recorder"):
+                update_recorder(m, action)
+                return redirect(
+                    url_for("match_page", key=key, recorders=1, _anchor="recorders"),
+                    code=303,
+                )
             if action == "delete":
                 require_admin()
                 if request.form.get("version") != version:
@@ -246,6 +281,7 @@ def routes(app):
                     (key,),
                 )
                 run("DELETE FROM sets WHERE match=?", (key,))
+                run("DELETE FROM match_recorders WHERE match_id=?", (key,))
                 # Keep the ID reserved so old links cannot point at a new match.
                 run(
                     """UPDATE matches SET state='deleted',name='',start='',mode='',
@@ -398,12 +434,29 @@ def routes(app):
         pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])
+        recorders = []
+        candidates = []
+        if admin() and m["state"] in ("live", "finished"):
+            recorders = rows(
+                """SELECT u.id,u.nick FROM match_recorders r
+                JOIN users u ON u.id=r.user_id WHERE r.match_id=? ORDER BY u.nick,u.id""",
+                (key,),
+            )
+            candidates = rows(
+                """SELECT id,nick FROM users WHERE status='approved'
+                AND city IS NOT NULL AND city!='' AND admin_role='' AND id!=?
+                AND id NOT IN (SELECT user_id FROM match_recorders WHERE match_id=?)
+                ORDER BY nick,id""",
+                (m["owner"], key),
+            )
         return render_template(
             "match.html",
             m=m,
             stages=stages,
             overall=overall,
             can=can,
+            recorders=recorders,
+            candidates=candidates,
             version=version,
             pool=pool,
             labels=labels,
