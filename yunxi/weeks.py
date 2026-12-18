@@ -48,19 +48,20 @@ def settle_votes():
         run(
             f"""WITH winners AS (
                     SELECT w.id, (SELECT m.id FROM options o JOIN maps m ON m.id=o.map
+                                  LEFT JOIN draws d ON d.week=o.week AND d.map=o.map
                                   WHERE o.week=w.id AND {WEEKLY_MAP_FILTER}
-                                  ORDER BY o.votes DESC,
-                                           (SELECT min(d.id) FROM draws d
-                                            WHERE d.week=o.week AND d.map=o.map) NULLS LAST,
-                                           o.map
+                                  ORDER BY o.votes DESC, d.id IS NULL, d.id, o.map
                                   LIMIT 1) AS map_id
                     FROM weeks w WHERE {due}
                 )
                 UPDATE weeks
-                SET map=winners.map_id,
-                    state=CASE WHEN winners.map_id IS NULL THEN 'draft' ELSE 'open' END,
-                    vote_deadline=CASE WHEN winners.map_id IS NULL THEN NULL ELSE vote_deadline END
-                FROM winners WHERE weeks.id=winners.id""",
+                SET (map, state, vote_deadline) = (
+                    SELECT map_id,
+                           CASE WHEN map_id IS NULL THEN 'draft' ELSE 'open' END,
+                           CASE WHEN map_id IS NOT NULL THEN weeks.vote_deadline END
+                    FROM winners WHERE winners.id=weeks.id
+                )
+                WHERE id IN (SELECT id FROM winners)""",
             (cutoff,),
         )
 
