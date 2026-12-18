@@ -640,29 +640,32 @@ footer span:last-child,
 .stack > .button {
   justify-self: start;
 }
-.form-dialog {
-  width: min(540px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0;
+.form-dialog,
+#track-dialog {
+  width: 100%;
+  min-width: 0;
+  grid-column: 1 / -1;
+  margin-block: 14px;
+  scroll-margin-block: 88px 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--white);
   color: var(--ink);
-  box-shadow: 0 16px 48px rgb(12 26 44 / 32%);
-  overscroll-behavior: contain;
 }
-.form-dialog-wide {
-  width: min(720px, calc(100vw - 32px));
+.form-dialog-body > form {
+  max-width: 680px;
 }
-.form-dialog::backdrop {
-  background: rgb(14 29 49 / 58%);
+.form-dialog-wide .form-dialog-body > form {
+  max-width: 960px;
+}
+.confirm-action {
+  flex-basis: 100%;
+  margin-block: 8px;
+  padding: 12px;
+  background: var(--paper);
+  border-radius: 8px;
 }
 .form-dialog-head {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -787,16 +790,8 @@ details:not(.panel) {
   color: #783820;
 }
 .save-feedback {
-  position: fixed;
-  z-index: 3;
-  inset: auto 16px 16px auto;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--white);
-  color: var(--ink);
-  font-size: 0.9rem;
-  box-shadow: 0 4px 16px rgb(14 29 49 / 15%);
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .table-wrap {
   overflow: auto;
@@ -1218,18 +1213,6 @@ tr:last-child td {
   object-fit: cover;
   border-radius: 5px;
 }
-#track-dialog {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 0;
-  width: min(840px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  background: var(--paper);
-  color: var(--ink);
-}
-#track-dialog::backdrop {
-  background: rgb(17 32 52 / 65%);
-}
 .track-dialog-body {
   padding: 20px;
   display: flex;
@@ -1341,4 +1324,54 @@ tr:last-child td {
 }
 .map-selection-tools {
   margin-bottom: 14px;
+}
+
+.race-roster {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.race-roster legend {
+  padding-inline: 5px;
+  font-weight: 700;
+}
+.roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+.roster-list label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 7px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.roster-list label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--white);
+}
+.race-time {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+}
+.lineup-form, .race-lineup {
+  margin-block: 14px;
+}
+.race-lineup > div {
+  background: var(--paper);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
 }

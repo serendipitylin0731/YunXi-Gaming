@@ -110,6 +110,11 @@ def setup(path):
                 db.execute(
                     "UPDATE requests SET state='cancelled' WHERE state='pending'"
                 )
+        for table, column in (("sets", "lineup"), ("games", "times")):
+            if column not in {
+                r["name"] for r in db.execute(f"PRAGMA table_info({table})")
+            }:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
         columns = {row["name"] for row in db.execute("PRAGMA table_info(maps)")}
         if "catalog_order" not in columns:
             db.execute("ALTER TABLE maps ADD COLUMN catalog_order INTEGER")

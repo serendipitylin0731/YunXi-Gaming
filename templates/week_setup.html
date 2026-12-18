@@ -10,7 +10,7 @@
       <script type="application/json" id="weekly-tracks">{{ reel_tracks|tojson }}</script>
       <div class="inline">
         <button name="action" value="draw" {% if not pool %}disabled{% endif %}>开始抽图</button>
-        <button id="weekly-reel-pool" type="button" class="light" aria-haspopup="dialog" hidden>查看图池</button>
+        <button id="weekly-reel-pool" type="button" class="light" aria-expanded="false" hidden>查看图池</button>
       </div>
       <output class="reel-status" id="weekly-result" aria-live="polite"></output>
       <small>三星及以上，排除水图、怀旧和道具赛道。抽图时自动保存草稿。</small>

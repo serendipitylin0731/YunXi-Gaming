@@ -2,6 +2,20 @@
 {% from 'ui.html' import head,token,badge,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}赛事中心{% endblock %}
+{% macro roster(key) %}
+  <fieldset class="race-roster">
+    <legend>注册车手</legend>
+    <input type="search" class="roster-search" placeholder="搜索昵称" aria-label="搜索注册车手">
+    <div class="roster-list">
+      {% for n in nicks %}
+        <label><input type="checkbox" name="{{ key }}_ids" value="{{ n.id }}">{{ n.nick }}</label>
+      {% else %}<small>暂无已审核的车手</small>{% endfor %}
+    </div>
+  </fieldset>
+  <label>外部车手
+    <textarea name="{{ key }}" rows="2" placeholder="每行一个昵称，也可用逗号分隔"></textarea>
+  </label>
+{% endmacro %}
 {% block content %}
   {% call head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') %}
     {% if g.user and g.user.city %}
@@ -40,10 +54,7 @@
                 <label>
                   {{'A' if n==0 else 'B'}} 队名称（可选）<input name="side{{ n }}" maxlength="30">
                 </label>
-                <label>
-                  参赛成员<textarea name="roster{{n}}" placeholder="每行一个昵称，可含外部车手" required>
-</textarea>
-                </label>
+                {{ roster('roster'~n) }}
               </div>
             {% endfor %}
           </div>
@@ -51,22 +62,7 @@
             大分抢几<input name="target" type="number" min="1" max="99" value="2" required>
           </label>
         </div>
-        <div data-kind="ffa">
-          <label>
-            参赛成员<textarea name="players" placeholder="每行一个昵称，可含外部车手" required>
-</textarea>
-          </label>
-        </div>
-        {% if nicks %}
-          <details>
-            <summary>查看队内昵称</summary>
-            <div class="chips">
-              {% for n in nicks %}
-                <span>{{ n.nick }}</span>
-              {% endfor %}
-            </div>
-          </details>
-        {% endif %}
+        <div data-kind="ffa" class="stack">{{ roster('players') }}</div>
         <label>
           比赛图池<select name="pool_mode" id="pool-mode">
           <option value="all">全部赛道</option>
@@ -76,6 +72,7 @@
         <div id="choose-pool">
           {{ mapselect(maps, 'pool', '按赛道或标签选择比赛图池', multiple=true) }}
         </div>
+        <p class="notice error" id="roster-error" hidden role="alert"></p>
         <button>提交比赛申请</button>
       </form>
     {% endcall %}

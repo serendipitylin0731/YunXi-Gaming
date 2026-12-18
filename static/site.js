@@ -5,11 +5,40 @@ const reducedMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
 
+function closePanel(panel, restore = true) {
+  panel.hidden = true;
+  panel.trigger?.setAttribute("aria-expanded", "false");
+  if (restore && panel.trigger) {
+    panel.trigger.focus({ preventScroll: true });
+    window.scrollTo({ top: panel.returnY, behavior: "instant" });
+  }
+}
+
+function openPanel(panel, trigger) {
+  if (!panel.hidden && panel.trigger === trigger) {
+    closePanel(panel);
+    return;
+  }
+  panel.trigger?.setAttribute("aria-expanded", "false");
+  panel.trigger = trigger;
+  panel.returnY = window.scrollY;
+  trigger.setAttribute("aria-expanded", "true");
+  trigger.setAttribute("aria-controls", panel.id);
+  panel.hidden = false;
+  panel.focus({ preventScroll: true });
+  panel.scrollIntoView({ block: panel.offsetHeight > window.innerHeight - 100 ? "start" : "nearest" });
+}
+
 document.addEventListener("click", (event) => {
   const opener = event.target.closest("[data-open-dialog]");
-  if (opener) byId(opener.dataset.openDialog).showModal();
+  if (opener) {
+    const panel = byId(opener.dataset.openDialog);
+    const anchor = opener.closest(".map-card-entry, .table-wrap, .map-selection-tools, .page-heading");
+    if (anchor) anchor.after(panel);
+    openPanel(panel, opener);
+  }
   const closer = event.target.closest("[data-close-dialog]");
-  if (closer) closer.closest("dialog").close();
+  if (closer) closePanel(closer.closest(".form-dialog"));
 });
 
 function randomIndex(length) {
@@ -29,7 +58,21 @@ function drawStatus(output, message, isError = false) {
 
 for (const form of document.querySelectorAll("[data-confirm]")) {
   form.addEventListener("submit", (event) => {
-    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    if (event.submitter?.hasAttribute("data-confirmed")) return;
+    event.preventDefault();
+    let check = form.querySelector(".confirm-action");
+    if (!check) {
+      check = document.createElement("div");
+      check.className = "inline confirm-action";
+      check.innerHTML = '<strong></strong><button type="submit" data-confirmed>确认</button><button type="button" class="light">取消</button>';
+      check.querySelector("strong").textContent = form.dataset.confirm;
+      check.lastElementChild.onclick = () => {
+        check.remove();
+        event.submitter?.focus();
+      };
+      form.append(check);
+    }
+    check.lastElementChild.focus();
   });
 }
 
@@ -39,13 +82,43 @@ function toggleFields(node, enabled) {
     field.disabled = !enabled;
 }
 if (byId("kind")) {
+  const raceForm = byId("kind").form;
+  const raceError = byId("roster-error");
+  raceForm.addEventListener("submit", (event) => {
+    const seen = new Set();
+    const duel = byId("kind").value === "duel";
+    for (const key of duel ? ["roster0", "roster1"] : ["players"]) {
+      const selected = Array.from(raceForm.querySelectorAll(`[name="${key}_ids"]:checked`),
+        (box) => box.closest("label").textContent.trim());
+      const guests = raceForm.elements[key].value.split(/[,，、\n]+/).map((name) => name.trim()).filter(Boolean);
+      const names = [...selected, ...guests];
+      let message = "";
+      if (names.length < (duel ? 1 : 2)) message = duel ? "双方各需至少一名车手。" : "混战至少需要两名车手。";
+      for (const name of names) {
+        if (seen.has(name)) message = "车手昵称重复，请检查两队及外部车手名单。";
+        seen.add(name);
+      }
+      if (message) {
+        event.preventDefault();
+        raceError.textContent = message;
+        raceError.hidden = false;
+        raceError.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
+  });
   const syncKind = () => {
+    raceError.hidden = true;
     for (const container of document.querySelectorAll("[data-kind]")) {
       toggleFields(container, container.dataset.kind === byId("kind").value);
     }
   };
-  const syncPool = () =>
-    toggleFields(byId("choose-pool"), byId("pool-mode").value === "custom");
+  const syncPool = () => {
+    const custom = byId("pool-mode").value === "custom";
+    toggleFields(byId("choose-pool"), custom);
+    const picker = byId("track-dialog");
+    if (!custom && picker && !picker.hidden) closePanel(picker, false);
+  };
   byId("kind").addEventListener("change", syncKind);
   byId("pool-mode").addEventListener("change", syncPool);
   syncKind();
@@ -117,7 +190,7 @@ if (byId("map-reel")) {
       if (save.disabled) return;
       close.disabled = save.disabled = true;
       message.hidden = true;
-      const position = window.scrollY;
+      const position = tagEditor.returnY;
       try {
         const response = await fetch(form.getAttribute("action") || location.pathname, {
           method: "POST",
@@ -133,8 +206,9 @@ if (byId("map-reel")) {
           refresh(!busy);
         }
         if (response.ok) {
-          tagEditor.close();
+          closePanel(tagEditor);
           window.scrollTo({ top: position, behavior: "instant" });
+          editing.parentElement.append(feedback);
           feedback.hidden = false;
           feedback.textContent = "赛道标签已保存。";
           clearTimeout(feedbackTimer);
@@ -370,4 +444,17 @@ if (voteDeadline) {
       );
   }
   checkVoteDeadline();
+}
+
+for (const input of document.querySelectorAll(".roster-search")) {
+  const entries = input.parentElement.querySelectorAll(".roster-list label");
+  const search = bindTrackSearch(input, () => {
+    for (const label of entries) {
+      const selected = label.querySelector("input").checked;
+      label.hidden = !selected && !label.textContent.normalize("NFKC").toLowerCase().includes(search.value);
+    }
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+  });
 }

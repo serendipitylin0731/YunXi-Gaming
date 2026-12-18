@@ -16,16 +16,46 @@ from .core import (
     require_admin,
     rows,
     run,
+    timing,
 )
 from .posters import poster
 
 
 def names(key):
-    return [
-        part.strip()
-        for part in re.split(r"[,，、\n]+", field(key, "参赛成员", 4000))
-        if part.strip()
+    registered = {
+        u["id"]: u["nick"]
+        for u in rows("SELECT id,nick FROM users WHERE status='approved'")
+    }
+    selected = [num(value, "注册车手") for value in request.form.getlist(key + "_ids")]
+    if not all(uid in registered for uid in selected):
+        raise Invalid("请选择已通过审核的注册车手。")
+    external = field(key, "外部车手", 4000, optional=True)
+    return [registered[uid] for uid in selected] + [
+        part.strip() for part in re.split(r"[,，、\n]+", external) if part.strip()
     ]
+
+
+def read_lineup(match):
+    lineup = []
+    for side, roster in enumerate(match["players"]):
+        indices = [
+            num(value, "上场选手", 0, len(roster) - 1)
+            for value in request.form.getlist(f"lineup{side}")
+        ]
+        if not indices or len(indices) != len(set(indices)):
+            raise Invalid("请为双方各选至少一名上场选手，不能重复。")
+        lineup.append([roster[i] for i in indices])
+    return json.dumps(lineup)
+
+
+def read_times(drivers):
+    if not drivers:
+        raise Invalid("请先确定本大局的上场选手。")
+    results = []
+    for i, driver in enumerate(drivers):
+        value = field(f"time{i}", driver + "的成绩", 7)
+        results.append(value if value == "未完成" else timing(f"time{i}")[0])
+    return json.dumps(results)
 
 
 def stage_data(mid):
@@ -39,6 +69,7 @@ def stage_data(mid):
         ):
             record = dict(game)
             record["scores"] = json.loads(record["scores"])
+            record["times"] = json.loads(record["times"]) if record["times"] else []
             stage["games"].append(record)
         stages.append(stage)
     return stages
@@ -53,6 +84,16 @@ def snapshot(mid):
     width = 2 if m["kind"] == "duel" else len(m["players"])
     overall = [0] * width
     for s in stages:
+        if m["kind"] == "duel":
+            # Historical games were recorded before per-set lineups existed.
+            s["lineup"] = (
+                json.loads(s["lineup"])
+                if s["lineup"]
+                else (m["players"] if s["games"] else [])
+            )
+            s["drivers"] = [name for side in s["lineup"] for name in side]
+        else:
+            s["drivers"] = m["players"]
         s["totals"] = [sum(r["scores"][i] for r in s["games"]) for i in range(width)]
         if m["kind"] == "duel" and s["winner"] is not None:
             overall[s["winner"]] += 1
@@ -146,7 +187,9 @@ def routes(app):
             "matches.html",
             races=races,
             maps=ordered_maps(),
-            nicks=rows("SELECT nick FROM users WHERE status='approved' ORDER BY nick"),
+            nicks=rows(
+                "SELECT id,nick FROM users WHERE status='approved' ORDER BY nick,id"
+            ),
         )
 
     @app.route("/matches/<int:key>", methods=["GET", "POST"])
@@ -212,15 +255,23 @@ def routes(app):
                     ):
                         raise Invalid("请先判定已记录大局的胜方，并检查目标大分。")
                     run(
-                        "INSERT INTO sets(match,mode) VALUES(?,?)",
-                        (key, field("mode", "模式名称")),
+                        "INSERT INTO sets(match,mode,lineup) VALUES(?,?,?)",
+                        (key, field("mode", "模式名称"), read_lineup(m)),
                     )
                 else:
                     sid = num(request.form.get("stage"), "大局")
                     stage = next((s for s in stages if s["id"] == sid), None)
                     if stage is None:
                         abort(404)
-                    if action in ("add_game", "edit_game", "remove_game"):
+                    if action == "lineup" and m["kind"] == "duel":
+                        if stage["games"]:
+                            raise Invalid("已有小局记录，不能更换本大局的上场选手。")
+                        run(
+                            "UPDATE sets SET lineup=? WHERE id=?", (read_lineup(m), sid)
+                        )
+                    elif action in ("add_game", "edit_game", "remove_game"):
+                        if action == "add_game" and stage["winner"] is not None:
+                            raise Invalid("该大局已结束，可更正已有记录。")
                         if action != "add_game":
                             gid = num(request.form.get("game"), "小局")
                             if not any(r["id"] == gid for r in stage["games"]):
@@ -231,6 +282,7 @@ def routes(app):
                             map_id = num(request.form.get("map"), "赛道")
                             if map_id not in m["pool"]:
                                 raise Invalid("该赛道不在本场图池内。")
+                            times = read_times(stage["drivers"])
                             scores = json.dumps(
                                 [
                                     num(request.form.get(f"score{i}"), "得分", 0, 9999)
@@ -239,23 +291,30 @@ def routes(app):
                             )
                             if action == "add_game":
                                 run(
-                                    "INSERT INTO games(stage,map,scores) VALUES(?,?,?)",
-                                    (sid, map_id, scores),
+                                    "INSERT INTO games(stage,map,scores,times) VALUES(?,?,?,?)",
+                                    (sid, map_id, scores, times),
                                 )
                             else:
                                 run(
-                                    "UPDATE games SET map=?,scores=? WHERE id=?",
-                                    (map_id, scores, gid),
+                                    "UPDATE games SET map=?,scores=?,times=? WHERE id=?",
+                                    (map_id, scores, times, gid),
                                 )
                         if action == "remove_game" and len(stage["games"]) == 1:
-                            run("UPDATE sets SET winner=NULL WHERE id=?", (sid,))
+                            run(
+                                "UPDATE sets SET winner=NULL,lineup=coalesce(lineup,?) WHERE id=?",
+                                (
+                                    json.dumps(stage["lineup"])
+                                    if m["kind"] == "duel"
+                                    else None,
+                                    sid,
+                                ),
+                            )
                     elif action == "set_winner" and m["kind"] == "duel":
                         if not stage["games"]:
                             raise Invalid("请先记录本大局的小局成绩。")
-                        run(
-                            "UPDATE sets SET winner=? WHERE id=?",
-                            (num(request.form.get("winner"), "胜方", 0, 1), sid),
-                        )
+                        winner = num(request.form.get("winner"), "胜方", 0, 1)
+                        run("UPDATE sets SET winner=? WHERE id=?", (winner, sid))
+                        flash(f"已记录大局胜方：{m['sides'][winner]}。")
                     elif action == "rename_set":
                         run(
                             "UPDATE sets SET mode=? WHERE id=?",

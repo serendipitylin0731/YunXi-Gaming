@@ -167,7 +167,11 @@ function setupTrackPicker(dialog) {
       card.querySelector(".map-check").hidden = !select;
     }
     refresh();
-    dialog.showModal();
+    const trigger = field?.querySelector(".track-trigger") || document.querySelector("[data-track-browse]");
+    const anchor = field ? select.form : trigger.closest(".panel");
+    anchor.after(dialog);
+    openPanel(dialog, trigger);
+    if (dialog.hidden) return;
     dialog.querySelector(".track-results").scrollTop = 0;
     search.focus();
   }
@@ -199,7 +203,7 @@ function setupTrackPicker(dialog) {
     select.addEventListener("change", () => renderTrigger(container));
     select.addEventListener("invalid", (event) => {
       event.preventDefault();
-      if (!dialog.open && select.form.querySelector(":invalid") === select)
+      if (dialog.hidden && select.form.querySelector(":invalid") === select)
         open(container);
     });
   }
@@ -248,20 +252,20 @@ function setupTrackPicker(dialog) {
       text.dispatchEvent(new Event("input", { bubbles: true }));
     }
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    dialog.close();
+    closePanel(dialog);
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
       event.stopPropagation();
-      dialog.close();
+      closePanel(dialog);
     }
   });
   dialog
     .querySelector("[data-close]")
-    .addEventListener("click", () => dialog.close());
+    .addEventListener("click", () => closePanel(dialog));
 }
 
 const trackDialog = document.getElementById("track-dialog");
-if (trackDialog && typeof trackDialog.showModal === "function")
+if (trackDialog)
   setupTrackPicker(trackDialog);

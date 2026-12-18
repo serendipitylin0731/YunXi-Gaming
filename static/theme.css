@@ -150,9 +150,7 @@
   background: var(--white);
 }
 
-:root[data-theme="dark"] #track-dialog::backdrop {
-  background: rgb(4 10 12 / 78%);
-}
+
 
 @media (max-width: 620px) {
   .theme-control select {

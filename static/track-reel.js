@@ -8,7 +8,8 @@ class TrackReel {
     this.tracks = [];
     this.preview = [];
     this.winner = "";
-    if (typeof this.dialog?.showModal === "function") {
+    if (this.dialog && poolButton) {
+      this.poolButton = poolButton;
       poolButton.hidden = false;
       poolButton.addEventListener("click", () => this.openPool());
     }
@@ -128,6 +129,7 @@ class TrackReel {
     this.dialog.querySelector("ul").replaceChildren(...cards);
     this.dialog.querySelector("[data-empty-pool]").hidden = Boolean(cards.length);
     this.dialog.querySelector("h2").textContent = `当前抽图图池（${cards.length} 张）`;
-    this.dialog.showModal();
+    this.poolButton.closest(".panel").after(this.dialog);
+    openPanel(this.dialog, this.poolButton);
   }
 }

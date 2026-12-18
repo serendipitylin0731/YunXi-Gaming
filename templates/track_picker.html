@@ -10,7 +10,7 @@
         <option value="{{ m.id }}" data-name="{{ m.name }}"{% if m.id==selected %} selected{% endif %}>{{ m.name }} · {{ m.stars }} 星</option>
       {% endfor %}
     </select>
-    <button type="button" class="track-trigger light" aria-haspopup="dialog" hidden>
+    <button type="button" class="track-trigger light" aria-expanded="false" hidden>
       <img class="track-thumb" alt="" hidden>
       <span class="track-selection">选择地图</span>
       {{ icon('search', 17) }}
@@ -73,7 +73,7 @@
         </span>
       </label>
       {% if edit_tags %}
-        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-haspopup="dialog" aria-controls="edit-track-tags" aria-label="编辑{{ m.name }}的标签">编辑标签</button>
+        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-label="编辑{{ m.name }}的标签">编辑标签</button>
         </div>
       {% endif %}
     {% endfor %}
@@ -81,7 +81,7 @@
 {% endmacro %}
 
 {% macro dialog(maps, tags, multi_tags=false) %}
-  <dialog id="track-dialog" aria-labelledby="track-title">
+  <section hidden tabindex="-1" id="track-dialog" aria-labelledby="track-title">
     <div class="track-dialog-body">
       <div class="panel-head">
         <h2 id="track-title">选择地图</h2>
@@ -105,5 +105,5 @@
         </div>
       </div>
     </div>
-  </dialog>
+  </section>
 {% endmacro %}

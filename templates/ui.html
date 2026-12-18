@@ -43,16 +43,16 @@
   </div>
 {% endmacro %}
 {% macro dialog_button(id, label, style='light small') %}
-  <button type="button"{% if style %} class="{{ style }}"{% endif %} data-open-dialog="{{ id }}" aria-haspopup="dialog" aria-controls="{{ id }}">{{ label }}</button>
+  <button type="button"{% if style %} class="{{ style }}"{% endif %} data-open-dialog="{{ id }}" aria-expanded="false" aria-controls="{{ id }}">{{ label }}</button>
 {% endmacro %}
 {% macro form_dialog(id, title, wide=false) %}
-  <dialog id="{{ id }}" class="form-dialog{% if wide %} form-dialog-wide{% endif %}" aria-labelledby="{{ id }}-title">
+  <section hidden tabindex="-1" id="{{ id }}" class="form-dialog{% if wide %} form-dialog-wide{% endif %}" aria-labelledby="{{ id }}-title">
     <div class="form-dialog-head">
       <h2 id="{{ id }}-title">{{ title }}</h2>
       <button type="button" class="light small" data-close-dialog>关闭</button>
     </div>
     <div class="form-dialog-body">{{ caller() }}</div>
-  </dialog>
+  </section>
 {% endmacro %}
 {% macro tagselect(current='',allow_empty=true) %}
   <select name="tag">

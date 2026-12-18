@@ -867,6 +867,7 @@ class Workflows(unittest.TestCase):
             name="秋季挑战",
             start="2026-12-10T20:00",
             mode="竞速",
+            roster0_ids=[1],
             roster0="外援甲",
             roster1="外援乙",
             target=2,
@@ -887,17 +888,66 @@ class Workflows(unittest.TestCase):
             version="expired",
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
+        self.post(
+            host,
+            p,
+            action="add_game",
+            stage=1,
+            map=1,
+            score0=3,
+            score1=2,
+            time0="2.11.52",
+            time1="未完成",
+        )
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
+        self.post(host, p, action="lineup", stage=1, lineup0=[0], lineup1=[0])
+        self.assertEqual(
+            json.loads(self.scalar("SELECT lineup FROM sets")), [["队务"], ["外援乙"]]
+        )
+        self.post(
+            host,
+            p,
+            action="add_game",
+            stage=1,
+            map=1,
+            score0=3,
+            score1=2,
+            time0="2.11.52",
+        )
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         for stage in (1, 2):
             self.post(
                 host, p, action="add_game", stage=stage, map=3, score0=1, score1=0
             )
             self.post(
-                host, p, action="add_game", stage=stage, map=1, score0=3, score1=2
+                host,
+                p,
+                action="add_game",
+                stage=stage,
+                map=1,
+                score0=3,
+                score1=2,
+                time0="2.11.52",
+                time1="未完成",
             )
             self.post(host, p, action="set_winner", stage=stage, winner=0)
             if stage == 1:
-                self.post(host, p, action="add_set", mode="道具")
+                self.post(
+                    host, p, action="add_set", mode="道具", lineup0=[1], lineup1=[0]
+                )
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
+        self.assertEqual(
+            json.loads(self.scalar("SELECT lineup FROM sets WHERE id=2")),
+            [["外援甲"], ["外援乙"]],
+        )
+        self.assertEqual(
+            json.loads(self.scalar("SELECT times FROM games WHERE id=2")),
+            ["2.11.52", "未完成"],
+        )
+        self.post(host, p, action="lineup", stage=2, lineup0=[0], lineup1=[0])
+        self.assertEqual(
+            json.loads(self.scalar("SELECT lineup FROM sets WHERE id=2"))[0], ["外援甲"]
+        )
         self.post(host, p, action="finish")
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
         for part in ("1", "2", "summary"):
@@ -906,7 +956,16 @@ class Workflows(unittest.TestCase):
                 self.assertEqual((image.format, image.width), ("PNG", 1200))
         self.assertIn("下载总战报", host.get(p).get_data(as_text=True))
         self.post(
-            host, p, action="edit_game", stage=2, game=2, map=2, score0=9, score1=1
+            host,
+            p,
+            action="edit_game",
+            stage=2,
+            game=2,
+            map=2,
+            score0=9,
+            score1=1,
+            time0="2.09.22",
+            time1="2.11.52",
         )
         self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
         self.assertEqual(host.get(f"{p}/posters/2.png").status_code, 404)
@@ -935,6 +994,9 @@ class Workflows(unittest.TestCase):
             score0=10,
             score1=9,
             score2=5,
+            time0="2.11.52",
+            time1="2.15.50",
+            time2="未完成",
         )
         self.post(self.admin, p, action="finish", pos0=1, pos1=1, pos2=3)
         self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
