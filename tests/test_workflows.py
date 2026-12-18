@@ -858,6 +858,25 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_duel_disallows_shared_drivers(self):
+        for rosters in (
+            dict(roster0_ids=[1], roster1_ids=[1]),
+            dict(roster0_ids=[1], roster1="队务"),
+            dict(roster0="Racer", roster1="ＲＡＣＥＲ"),
+        ):
+            self.post(
+                self.admin,
+                "/matches",
+                kind="duel",
+                name="名单检查",
+                start="2099-01-01T20:00",
+                mode="竞速",
+                target=2,
+                pool_mode="all",
+                **rosters,
+            )
+            self.assertEqual(self.scalar("SELECT count(*) FROM matches"), 0)
+
     def test_duel_corrections_and_posters(self):
         _, host = self.person("1002", "发起人")
         self.post(
@@ -936,6 +955,9 @@ class Workflows(unittest.TestCase):
                     host, p, action="add_set", mode="道具", lineup0=[1], lineup1=[0]
                 )
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
+        page = host.get(p).get_data(as_text=True)
+        self.assertEqual(page.count('<article class="round-column"'), 2)
+        self.assertIn("未完成", page)
         self.assertEqual(
             json.loads(self.scalar("SELECT lineup FROM sets WHERE id=2")),
             [["外援甲"], ["外援乙"]],

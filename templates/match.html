@@ -27,16 +27,16 @@
     {% if game %}
       <input type="hidden" name="game" value="{{ game.id }}">
     {% endif %}
-    <div class="bar">
+    <div class="round-map">
       {{ mapselect(pool, 'map', '小局赛道', game.map if game else none) }}
-      <button type="button" class="light random-map">从图池抽图</button>
+      <button type="button" class="small light random-map">从图池抽图</button>
     </div>
     <h3>选手成绩</h3>
-    <small>按分.秒.百分秒录入，例如 2.11.52。未完赛请填「未完成」。</small>
-    <div class="fields scores">
+    <small>填用时或「未完成」</small>
+    <div class="round-inputs">
       {% for driver in s.drivers %}
         <label>
-          {% if m.kind=='duel' %}{{ m.sides[0 if loop.index0 < s.lineup[0]|length else 1] }} · {% endif %}{{ driver }}
+          <span>{{ driver }}</span>
           <input name="time{{ loop.index0 }}" placeholder="2.11.52" maxlength="7" required
                  pattern="([0-9]\.[0-5][0-9]\.[0-9]{2}|未完成)"
                  value="{{ game.times[loop.index0] if game and game.times else '' }}">
@@ -44,10 +44,10 @@
       {% endfor %}
     </div>
     <h3>{{ '本小局双方得分' if m.kind=='duel' else '本小局个人积分' }}</h3>
-    <div class="fields scores">
+    <div class="round-inputs">
       {% for name in labels %}
         <label>
-          {{ name }} 得分<input name="score{{ loop.index0 }}"
+          <span>{{ name }}</span><input name="score{{ loop.index0 }}"
                               type="number"
                               min="0"
                               max="9999"
@@ -126,86 +126,67 @@
           </form>
         {% endif %}
       {% endif %}
-      {% if s.games %}
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>小局</th>
-                <th>赛道</th>
-                <th>选手成绩</th>
-                {% for label in labels %}
-                  <th>{{ label }}</th>
-                {% endfor %}
-                {% if editing %}<th>操作</th>{% endif %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for r in s.games %}
-                <tr>
-                  <td>{{ loop.index }}</td>
-                  <td>{{ r.name }}</td>
-                  <td>
-                    {% for result in r.times %}
-                      <div class="race-time">
-                        <span>{% if m.kind=='duel' %}{{ m.sides[0 if loop.index0 < s.lineup[0]|length else 1] }} · {% endif %}{{ s.drivers[loop.index0] }}</span>
-                        <b class="digits">{{ result }}</b>
-                      </div>
-                    {% else %}<small>历史记录未录入用时</small>{% endfor %}
-                  </td>
-                  {% for v in r.scores %}
-                    <td class="digits">{{ v }}</td>
-                  {% endfor %}
-                  {% if editing %}
-                    <td>{{ dialog_button('edit-game-'~r.id, '更正') }}</td>
-                  {% endif %}
-                </tr>
-              {% endfor %}
-              <tr>
-                <td colspan="3">
-                  <b>合计</b>
-                </td>
-                {% for v in s.totals %}
-                  <td>
-                    <b>
-                      {{ v }}
-                    </b>
-                  </td>
-                {% endfor %}
-                {% if editing %}<td></td>{% endif %}
-              </tr>
-            </tbody>
-          </table>
+      {% if s.drivers %}
+        <div class="round-heading">
+          <h3>小局战绩 · {{ s.games|length }} 局</h3>
+          {% if m.kind=='duel' %}
+            <strong>累计小分　{{ labels[0] }}　{{ s.totals[0] }} : {{ s.totals[1] }}　{{ labels[1] }}</strong>
+          {% endif %}
         </div>
-      {% else %}
-        {{ empty('暂无小局记录', '', 'flag') }}
+        <div class="round-strip" tabindex="0" aria-label="小局战绩">
+          {% for r in s.games %}
+            <article class="round-column" id="game-{{ r.id }}">
+              <div class="round-cover">
+                <img src="{{ r.image }}" alt="" loading="lazy">
+                <span>小局 {{ '%02d'|format(loop.index) }}</span>
+              </div>
+              <div class="round-title"><b>{{ r.name }}</b><small>{{ r.stars }} ★</small></div>
+              <div class="round-summary">
+                {% set offset = namespace(i=0) %}
+                {% for name in labels %}
+                  {% set side = loop.index0 %}
+                  <div class="round-side">
+                    <div class="round-points"><b>{{ name }}</b><strong>{{ r.scores[side] }} 分</strong></div>
+                    {% for driver in (s.lineup[side] if m.kind=='duel' else [name]) %}
+                      <div class="race-time">
+                        {% if m.kind=='duel' %}<span>{{ driver }}</span>{% else %}<span>用时</span>{% endif %}
+                        <b class="digits">{{ r.times[offset.i] if r.times else '未录入' }}</b>
+                      </div>
+                      {% set offset.i = offset.i + 1 %}
+                    {% endfor %}
+                  </div>
+                {% endfor %}
+              </div>
+              {% if editing %}
+                <details class="round-editor" id="edit-game-{{ r.id }}">
+                  <summary>更正小局</summary>
+                  {{ gameform(s,r) }}
+                  <form method="post" data-confirm="确定删除本小局？">
+                    {{ token() }}{{ act("remove_game") }}
+                    <input type="hidden" name="version" value="{{ version }}">
+                    <input type="hidden" name="stage" value="{{ s.id }}">
+                    <input type="hidden" name="game" value="{{ r.id }}">
+                    <button class="textbtn">删除小局</button>
+                  </form>
+                </details>
+              {% endif %}
+            </article>
+          {% endfor %}
+          {% if editing and s.winner is none %}
+            <details class="round-editor round-column round-next" id="add-game-{{ s.id }}" {% if not s.games %}open{% endif %}>
+              <summary>＋ 添加第 {{ s.games|length + 1 }} 小局</summary>
+              {{ gameform(s) }}
+            </details>
+          {% endif %}
+        </div>
       {% endif %}
       {% if editing %}
         <div class="inline panel-actions">
-          {% if s.drivers and s.winner is none %}{{ dialog_button('add-game-'~s.id, '记录小局', 'small') }}{% endif %}
           {{ dialog_button('edit-stage-'~s.id, '调整本局设置') }}
           {% if m.kind=="duel" and s.games %}
             {{ dialog_button('set-winner-'~s.id, '更正胜方' if s.winner is not none else '结束大局并记录大分') }}
           {% endif %}
         </div>
-        {% if s.drivers and s.winner is none %}
-        {% call form_dialog('add-game-'~s.id, '记录小局', wide=true) %}
-          {{ gameform(s) }}
-        {% endcall %}
-        {% endif %}
-        {% for r in s.games %}
-          {% call form_dialog('edit-game-'~r.id, '更正第 '~loop.index~' 局 · '~r.name) %}
-            {{ gameform(s,r) }}
-            <form method="post" data-confirm="确定删除本小局？">
-              {{ token() }}
-              <input type="hidden" name="version" value="{{ version }}">
-              {{ act("remove_game") }}
-              <input type="hidden" name="stage" value="{{ s.id }}">
-              <input type="hidden" name="game" value="{{ r.id }}">
-              <button class="textbtn">删除小局</button>
-            </form>
-          {% endcall %}
-        {% endfor %}
         {% if m.kind=="duel" and s.games %}
           {% call form_dialog('set-winner-'~s.id, '设置大局胜方') %}
           <form method="post" class="stack">

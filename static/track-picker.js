@@ -168,7 +168,7 @@ function setupTrackPicker(dialog) {
     }
     refresh();
     const trigger = field?.querySelector(".track-trigger") || document.querySelector("[data-track-browse]");
-    const anchor = field ? select.form : trigger.closest(".panel");
+    const anchor = field ? (select.form.closest(".round-strip") || select.form) : trigger.closest(".panel");
     anchor.after(dialog);
     openPanel(dialog, trigger);
     if (dialog.hidden) return;

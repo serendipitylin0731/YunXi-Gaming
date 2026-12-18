@@ -84,27 +84,43 @@ function toggleFields(node, enabled) {
 if (byId("kind")) {
   const raceForm = byId("kind").form;
   const raceError = byId("roster-error");
-  raceForm.addEventListener("submit", (event) => {
-    const seen = new Set();
+  const normalizeDriver = (name) => name.trim().normalize("NFKC").toLowerCase();
+  function rosterNames(key) {
+    const selected = Array.from(raceForm.querySelectorAll(`[name="${key}_ids"]:checked`),
+      (box) => box.closest("label").textContent);
+    const guests = raceForm.elements[key].value.split(/[,，、\n]+/);
+    return [...selected, ...guests].map(normalizeDriver).filter(Boolean);
+  }
+  function syncRosters(submitting = false) {
     const duel = byId("kind").value === "duel";
-    for (const key of duel ? ["roster0", "roster1"] : ["players"]) {
-      const selected = Array.from(raceForm.querySelectorAll(`[name="${key}_ids"]:checked`),
-        (box) => box.closest("label").textContent.trim());
-      const guests = raceForm.elements[key].value.split(/[,，、\n]+/).map((name) => name.trim()).filter(Boolean);
-      const names = [...selected, ...guests];
-      let message = "";
-      if (names.length < (duel ? 1 : 2)) message = duel ? "双方各需至少一名车手。" : "混战至少需要两名车手。";
-      for (const name of names) {
-        if (seen.has(name)) message = "车手昵称重复，请检查两队及外部车手名单。";
-        seen.add(name);
+    const teams = duel ? [rosterNames("roster0"), rosterNames("roster1")] : [rosterNames("players")];
+    if (duel) {
+      for (const side of [0, 1]) {
+        const other = new Set(teams[1 - side]);
+        for (const box of raceForm.querySelectorAll(`[name="roster${side}_ids"]`)) {
+          const label = box.closest("label");
+          box.disabled = !box.checked && other.has(normalizeDriver(label.textContent));
+          label.title = box.disabled ? "已在对方名单中" : "";
+        }
       }
-      if (message) {
-        event.preventDefault();
-        raceError.textContent = message;
-        raceError.hidden = false;
-        raceError.scrollIntoView({ block: "center" });
-        return;
-      }
+    }
+    let message = "";
+    const all = teams.flat();
+    if (new Set(all).size !== all.length) message = "车手不能重复参赛，请检查注册及外部车手名单。";
+    else if (submitting && teams.some((team) => team.length < (duel ? 1 : 2)))
+      message = duel ? "双方各需至少一名车手。" : "混战至少需要两名车手。";
+    raceError.textContent = message;
+    raceError.hidden = !message;
+    return !message;
+  }
+  raceForm.addEventListener("input", (event) => {
+    if (event.target.matches("textarea, .roster-list input") && !event.isComposing) syncRosters();
+  });
+  raceForm.addEventListener("compositionend", () => syncRosters());
+  raceForm.addEventListener("submit", (event) => {
+    if (!syncRosters(true)) {
+      event.preventDefault();
+      raceError.scrollIntoView({ block: "center" });
     }
   });
   const syncKind = () => {
@@ -112,6 +128,7 @@ if (byId("kind")) {
     for (const container of document.querySelectorAll("[data-kind]")) {
       toggleFields(container, container.dataset.kind === byId("kind").value);
     }
+    syncRosters();
   };
   const syncPool = () => {
     const custom = byId("pool-mode").value === "custom";
@@ -456,5 +473,19 @@ for (const input of document.querySelectorAll(".roster-search")) {
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) event.preventDefault();
+  });
+}
+
+for (const editor of document.querySelectorAll(".round-editor")) {
+  editor.addEventListener("toggle", () => {
+    if (editor.open) {
+      const column = editor.closest(".round-column");
+      const strip = column.closest(".round-strip");
+      strip.scrollLeft = strip.scrollLeft + column.getBoundingClientRect().right
+        - strip.getBoundingClientRect().right + 8;
+    } else {
+      const picker = byId("track-dialog");
+      if (picker && !picker.hidden && editor.contains(picker.trigger)) closePanel(picker, false);
+    }
   });
 }

@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 
 from flask import Response, abort, flash, g, redirect, render_template, request, url_for
 
@@ -64,7 +65,7 @@ def stage_data(mid):
         stage = dict(row)
         stage["games"] = []
         for game in rows(
-            "SELECT g.*,m.image,m.name FROM games g JOIN maps m ON g.map=m.id WHERE g.stage=? ORDER BY g.id",
+            "SELECT g.*,m.image,m.name,m.stars FROM games g JOIN maps m ON g.map=m.id WHERE g.stage=? ORDER BY g.id",
             (row["id"],),
         ):
             record = dict(game)
@@ -147,7 +148,10 @@ def routes(app):
             if (
                 len(all_names) < 2
                 or any(not p or len(p) > 30 for p in all_names)
-                or len(set(all_names)) != len(all_names)
+                or len(
+                    {unicodedata.normalize("NFKC", name).lower() for name in all_names}
+                )
+                != len(all_names)
                 or (kind == "duel" and not all(players))
             ):
                 raise Invalid(
@@ -290,10 +294,10 @@ def routes(app):
                                 ]
                             )
                             if action == "add_game":
-                                run(
+                                gid = run(
                                     "INSERT INTO games(stage,map,scores,times) VALUES(?,?,?,?)",
                                     (sid, map_id, scores, times),
-                                )
+                                ).lastrowid
                             else:
                                 run(
                                     "UPDATE games SET map=?,scores=?,times=? WHERE id=?",
@@ -335,7 +339,8 @@ def routes(app):
                         (key,),
                     )
                     flash("更正已保存，请重新确认完赛以更新海报。")
-            return redirect(url_for("match_page", key=key))
+            anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
+            return redirect(url_for("match_page", key=key, _anchor=anchor))
         pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])
