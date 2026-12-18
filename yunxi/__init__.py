@@ -62,6 +62,9 @@ def create_app(data_dir=None):
             weeks.settle_votes()
         g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
         g.user = c.one("SELECT * FROM users WHERE id=?", (user_id,))
+        if g.user and session.get("session_version", 0) != g.user["session_version"]:
+            session.clear()
+            g.user = None
         if requires_login and not g.user:
             return redirect(url_for("login"), code=login_status)
 

@@ -383,6 +383,46 @@ class Workflows(unittest.TestCase):
             captain.post("/team", data={"action": "approve_user"}).status_code, 400
         )
 
+    def test_system_password_reset(self):
+        uid, racer = self.person("1002", "车手")
+        second = self.login("1002")
+        new = "replacement-test-1002"
+        data = {
+            "action": "reset_password",
+            "user": uid,
+            "new_password": new,
+            "confirm_password": new,
+        }
+        self.assertNotIn("重置密码", racer.get("/team").get_data(as_text=True))
+        self.assertEqual(self.post(racer, "/team", **data).status_code, 403)
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        self.assertEqual(self.post(racer, "/team", **data).status_code, 403)
+        self.assertNotIn("重置密码", racer.get("/team").get_data(as_text=True))
+        for invalid in ("short", "club-test-1002", "         "):
+            self.post(
+                self.admin,
+                "/team",
+                **dict(data, new_password=invalid, confirm_password=invalid),
+            )
+        self.post(self.admin, "/team", **dict(data, confirm_password="different"))
+        self.assertEqual(
+            self.scalar("SELECT session_version FROM users WHERE id=?", uid), 0
+        )
+        self.post(self.admin, "/team", **data)
+        self.assertEqual(self.admin.get("/team").status_code, 200)
+        self.assertEqual(racer.get("/team").location, "/login")
+        self.assertEqual(
+            self.post(second, "/team", action="assign", user=1).location, "/login"
+        )
+        old = self.login("1002")
+        self.assertEqual(old.get("/team").location, "/login")
+        self.post(old, "/login", uid="1002", password=new)
+        self.assertEqual(old.get("/team").status_code, 200)
+        self.assertEqual(
+            self.post(self.admin, "/team", **dict(data, user=1)).location, "/login"
+        )
+        self.assertEqual(self.admin.get("/team").location, "/login")
+
     def test_independent_admin_membership(self):
         uid, officer = self.person("1002", "兼任车手")
         self.post(

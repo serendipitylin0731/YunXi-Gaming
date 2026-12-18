@@ -108,9 +108,12 @@ def setup(path):
             db.execute("""INSERT INTO entries(week,user,time,ticks,photo,updated)
                           SELECT week,user,time,ticks,photo,updated FROM old_entries""")
             db.execute("DROP TABLE old_entries")
-        if "admin_role" not in {
-            r["name"] for r in db.execute("PRAGMA table_info(users)")
-        }:
+        user_columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+        if "session_version" not in user_columns:
+            db.execute(
+                "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"
+            )
+        if "admin_role" not in user_columns:
             db.execute(
                 "ALTER TABLE users ADD COLUMN admin_role TEXT NOT NULL DEFAULT ''"
             )

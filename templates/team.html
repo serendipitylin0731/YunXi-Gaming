@@ -1,5 +1,14 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,empty,dialog_button,form_dialog with context %}
+{% from 'ui.html' import token,act,head,empty,dialog_button with context %}
+{% macro member_dialog(id, title) %}
+  <dialog class="form-dialog member-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title">
+    <div class="form-dialog-head">
+      <h2 id="{{ id }}-title">{{ title }}</h2>
+      <button type="button" class="light small" data-close-dialog>关闭</button>
+    </div>
+    <div class="form-dialog-body">{{ caller() }}</div>
+  </dialog>
+{% endmacro %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
@@ -53,11 +62,11 @@
               {% else %}待登记{% endif %}
                 </td>
                 {% if manage %}
-                  <td>
+                  <td><div class="member-buttons">
                     {% set key = number ~ '-' ~ p.id %}
                     {% if is_admin and g.user.admin_role == 'system' %}
                       {{ dialog_button('admin-'~key, '管理员身份') }}
-                      {% call form_dialog('admin-'~key, '管理员身份 · '~p.nick) %}
+                      {% call member_dialog('admin-'~key, '管理员身份 · '~p.nick) %}
                         <form class="stack" method="post">
                           {{ token() }}{{ act("set_admin") }}
                           <input type="hidden" name="user" value="{{ p.id }}">
@@ -75,7 +84,7 @@
                     {% endif %}
                     {% if is_admin and (g.user.admin_role=='system' or not p.admin_role) %}
                       {{ dialog_button('assign-role-'~key, '调整职务') }}
-                      {% call form_dialog('assign-role-'~key, '调整职务 · '~p.nick) %}
+                      {% call member_dialog('assign-role-'~key, '调整职务 · '~p.nick) %}
                         <form class="stack" method="post">
                           {{ token() }}
                           {{ act("assign") }}
@@ -101,22 +110,36 @@
                       {% endcall %}
                     {% endif %}
                     {% if not is_admin and not p.admin_role and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
-                      <form method="post">
+                      {% set change = '卸任考官' if p.role=='examiner' else '任命考官' %}
+                      {{ dialog_button('examiner-'~key, change) }}
+                      {% call member_dialog('examiner-'~key, change~' · '~p.nick) %}
+                      <form method="post" class="stack">
                         {{ token() }}{{ act("set_examiner") }}
                         <input type="hidden" name="user" value="{{ p.id }}">
                         <input type="hidden" name="role" value="{{ 'member' if p.role=='examiner' else 'examiner' }}">
-                        <button class="textbtn">{{ '卸任考官' if p.role=='examiner' else '任命考官' }}</button>
+                        <p>确认将 {{ p.nick }} 的职务改为{{ '成员' if p.role=='examiner' else '考官' }}？</p>
+                        <button>确认{{ change }}</button>
                       </form>
+                      {% endcall %}
                     {% endif %}
                     {% if number in (1,2) and can_remove(p) %}
-                      <form method="post" data-confirm="确定将该成员移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。">
+                      {{ dialog_button('remove-'~key, '清理退队') }}
+                      {% call member_dialog('remove-'~key, '清理退队 · '~p.nick) %}
+                      <form method="post" class="stack">
+                        <p>确定将 {{ p.nick }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
                         {{ token() }}
                         {{ act("remove") }}
                         <input type="hidden" name="user" value="{{ p.id }}">
-                        <button class="textbtn">清理退队</button>
+                        <button>确认退队</button>
                       </form>
+                      {% endcall %}
                     {% endif %}
-                  </td>
+                    {% if is_admin and g.user.admin_role == 'system' %}
+                      <button type="button" class="light small" data-open-dialog="reset-password"
+                              aria-haspopup="dialog" aria-controls="reset-password" aria-expanded="false"
+                              data-user="{{ p.id }}" data-member="{{ p.nick }} · UID {{ p.uid }}">重置密码</button>
+                    {% endif %}
+                  </div></td>
                 {% elif show_actions %}
                   <td></td>
                 {% endif %}
@@ -129,7 +152,7 @@
         {{ empty('暂无成员', '', 'people') }}
       {% endif %}
       {% if adding %}
-        {% call form_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}
+        {% call member_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}
           <form method="post" class="stack">
             {{ token() }}{{ act("add") }}
             <input type="hidden" name="team" value="{{ number }}">
@@ -148,4 +171,22 @@
       {% endif %}
     </section>
   {% endfor %}
+  {% if is_admin and g.user.admin_role == 'system' %}
+    {% call member_dialog('reset-password', '重置密码') %}
+      <form method="post" class="stack">
+        {{ token() }}{{ act("reset_password") }}
+        <input type="hidden" name="user">
+        <b id="reset-member"></b>
+        <label>新密码
+          <input type="password" name="new_password" minlength="8" maxlength="128" required
+                 autocomplete="new-password" placeholder="8 至 128 个字符" autofocus>
+        </label>
+        <label>确认新密码
+          <input type="password" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password">
+        </label>
+        <small>重置后，该账号的所有设备都需重新登录。</small>
+        <button>确认重置密码</button>
+      </form>
+    {% endcall %}
+  {% endif %}
 {% endblock %}

@@ -33,12 +33,29 @@ document.addEventListener("click", (event) => {
   const opener = event.target.closest("[data-open-dialog]");
   if (opener) {
     const panel = byId(opener.dataset.openDialog);
+    if (panel instanceof HTMLDialogElement) {
+      if (panel.id === "reset-password") {
+        panel.querySelector("[name=user]").value = opener.dataset.user;
+        byId("reset-member").textContent = opener.dataset.member;
+      }
+      opener.setAttribute("aria-expanded", "true");
+      panel.addEventListener("close", () => {
+        opener.setAttribute("aria-expanded", "false");
+        panel.querySelector("form").reset();
+      }, { once: true });
+      panel.showModal();
+      return;
+    }
     const anchor = opener.closest(".map-card-entry, .table-wrap, .map-selection-tools, .page-heading");
     if (anchor) anchor.after(panel);
     openPanel(panel, opener);
   }
   const closer = event.target.closest("[data-close-dialog]");
-  if (closer) closePanel(closer.closest(".form-dialog"));
+  if (closer) {
+    const panel = closer.closest(".form-dialog");
+    if (panel instanceof HTMLDialogElement) panel.close();
+    else closePanel(panel);
+  }
 });
 
 function randomIndex(length) {

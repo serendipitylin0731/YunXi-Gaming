@@ -79,7 +79,23 @@ def manage_member(action, me):
         abort(403)
     uid = target["id"]
     role = request.form.get("role")
-    if action == "set_admin":
+    if action == "reset_password":
+        if me["admin_role"] != "system":
+            abort(403)
+        password = request.form.get("new_password", "")
+        if not 8 <= len(password) <= 128 or not password.strip():
+            raise Invalid("新密码须为 8 至 128 个字符，不能全为空格。")
+        if password != request.form.get("confirm_password"):
+            raise Invalid("两次输入的密码不一致。")
+        if check_password_hash(target["password"], password):
+            raise Invalid("新密码不能与原密码相同。")
+        run(
+            "UPDATE users SET password=?,session_version=session_version+1 WHERE id=?",
+            (generate_password_hash(password), uid),
+        )
+        if uid == me["id"]:
+            session.clear()
+    elif action == "set_admin":
         require_admin()
         if me["admin_role"] != "system":
             abort(403)
@@ -169,6 +185,7 @@ def routes(app):
                 raise Invalid("UID 或密码错误。")
             session.clear()
             session["user"] = user["id"]
+            session["session_version"] = user["session_version"]
             return redirect(
                 url_for(
                     "account"
@@ -259,7 +276,13 @@ def routes(app):
                 review_account(action)
             else:
                 manage_member(action, me)
-            flash("车队记录已更新。")
+            if action == "reset_password":
+                if "user" not in session:
+                    flash("密码已重置，请使用新密码重新登录。")
+                    return redirect(url_for("login"), code=303)
+                flash("密码已重置，该成员需重新登录。")
+            else:
+                flash("车队记录已更新。")
             return redirect(url_for("team"))
         people = rows(
             """SELECT u.*,a.name a1,b.name a2 FROM users u LEFT JOIN maps a ON a.id=u.ace1 LEFT JOIN maps b ON b.id=u.ace2 WHERE u.status='approved' ORDER BY u.team,u.nick"""

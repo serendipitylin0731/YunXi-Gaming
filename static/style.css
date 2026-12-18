@@ -1565,9 +1565,19 @@ article.round-column {
   background: var(--white);
   color: var(--ink);
 }
-#match-map-picker::backdrop { background: rgb(9 19 34 / 62%); }
+.member-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.member-buttons > button { padding: 6px 9px; }
+dialog.member-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.member-dialog::backdrop, #match-map-picker::backdrop { background: rgb(9 19 34 / 62%); }
 #match-map-picker #track-dialog { margin: 0; }
-html:has(#match-map-picker[open]) { overflow: hidden; }
+html:has(#match-map-picker[open], .member-dialog[open]) { overflow: hidden; }
 
 .track-rank-link { position: absolute; inset: 0; z-index: 1; }
 .track-rank-link:focus-visible { outline-offset: -3px; }
