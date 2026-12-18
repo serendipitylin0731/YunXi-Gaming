@@ -80,7 +80,8 @@
   </div>
 {% endmacro %}
 
-{% macro dialog(maps, tags, multi_tags=false) %}
+{% macro dialog(maps, tags, multi_tags=false, modal=false) %}
+  {% if modal %}<dialog id="match-map-picker" aria-labelledby="track-title"></dialog>{% endif %}
   <section hidden tabindex="-1" id="track-dialog" aria-labelledby="track-title">
     <div class="track-dialog-body">
       <div class="panel-head">

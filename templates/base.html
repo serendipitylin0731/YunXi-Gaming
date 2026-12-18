@@ -9,12 +9,12 @@
     <link rel="icon" href="{{ url_for('static',filename='mark.svg',v=4) }}">
     <script src="{{ url_for('static',filename='navigation.js') }}"></script>
     <script src="{{ url_for('static',filename='theme.js') }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=6) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=7) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=3) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css') }}">
     {% block page_styles %}{% endblock %}
     <script defer src="{{ url_for('static',filename='background-motion.js') }}"></script>
-    <script defer src="{{ url_for('static',filename='track-picker.js',v=4) }}"></script>
+    <script defer src="{{ url_for('static',filename='track-picker.js',v=5) }}"></script>
     {% if request.endpoint in ('maps_page', 'week_page', 'new_week') %}
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css') }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=3) }}"></script>

@@ -1531,3 +1531,17 @@ article.round-column {
 .round-map .track-trigger { white-space: normal; font-size: .84rem; }
 .round-map .track-selection { min-width: 0; overflow-wrap: anywhere; }
 .round-editor .confirm-action { flex-wrap: wrap; }
+
+#match-map-picker {
+  width: min(900px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--ink);
+}
+#match-map-picker::backdrop { background: rgb(9 19 34 / 62%); }
+#match-map-picker #track-dialog { margin: 0; }
+html:has(#match-map-picker[open]) { overflow: hidden; }

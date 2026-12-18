@@ -66,6 +66,15 @@ function trackFilter(prefix, query) {
 }
 
 function setupTrackPicker(dialog) {
+  const modal = document.getElementById("match-map-picker");
+  function dismiss() {
+    if (modal?.open) modal.close();
+    closePanel(dialog);
+  }
+  modal?.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    dismiss();
+  });
   const cards = Array.from(dialog.querySelectorAll(".map-card"));
   const byTrack = new Map(cards.map((card) => [card.dataset.id, card]));
   const fields = document.querySelectorAll(".track-field");
@@ -168,10 +177,20 @@ function setupTrackPicker(dialog) {
     }
     refresh();
     const trigger = field?.querySelector(".track-trigger") || document.querySelector("[data-track-browse]");
-    const anchor = field ? (select.form.closest(".round-strip") || select.form) : trigger.closest(".panel");
-    anchor.after(dialog);
-    openPanel(dialog, trigger);
-    if (dialog.hidden) return;
+    if (modal && field) {
+      dialog.trigger?.setAttribute("aria-expanded", "false");
+      dialog.trigger = trigger;
+      dialog.returnY = window.scrollY;
+      trigger.setAttribute("aria-expanded", "true");
+      modal.append(dialog);
+      dialog.hidden = false;
+      modal.showModal();
+    } else {
+      const anchor = field ? select.form : trigger.closest(".panel");
+      anchor.after(dialog);
+      openPanel(dialog, trigger);
+      if (dialog.hidden) return;
+    }
     dialog.querySelector(".track-results").scrollTop = 0;
     search.focus();
   }
@@ -179,6 +198,10 @@ function setupTrackPicker(dialog) {
   for (const container of fields) {
     const select = selectOf(container);
     const button = container.querySelector(".track-trigger");
+    if (modal) {
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-controls", modal.id);
+    }
     const dateInput = select.form.querySelector("[data-track-date]");
     if (dateInput) {
       select.addEventListener("change", () => {
@@ -252,18 +275,18 @@ function setupTrackPicker(dialog) {
       text.dispatchEvent(new Event("input", { bubbles: true }));
     }
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    closePanel(dialog);
+    dismiss();
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
       event.stopPropagation();
-      closePanel(dialog);
+      dismiss();
     }
   });
   dialog
     .querySelector("[data-close]")
-    .addEventListener("click", () => closePanel(dialog));
+    .addEventListener("click", () => dismiss());
 }
 
 const trackDialog = document.getElementById("track-dialog");
