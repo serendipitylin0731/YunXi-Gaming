@@ -31,7 +31,6 @@
                 <th>昵称</th>
                 <th>职务</th>
                 <th>11城</th>
-                <th class="team-aces">王图纪录</th>
                 {% if show_actions %}
                   <th class="team-actions">{{ "成员管理" if manage else "" }}</th>
                 {% endif %}
@@ -54,13 +53,6 @@
                     {% endif %}
                   </td>
                   <td class="digits">{{ p.city or '待登记' }}</td>
-                  <td class="team-aces">
-                    {% if p.ace1 %}
-                      {{ p.a1 }} · {{ p.t1 or "待补录" }}
-                      <br>
-                      {{ p.a2 }} · {{ p.t2 or "待补录" }}
-              {% else %}待登记{% endif %}
-                </td>
                 {% if manage %}
                   <td><div class="member-buttons">
                     {% set key = number ~ '-' ~ p.id %}

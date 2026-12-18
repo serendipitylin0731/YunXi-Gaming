@@ -3,9 +3,7 @@
 {% from 'track_picker.html' import filters %}
 {% block title %}{{ nick }}的赛道成绩{% endblock %}
 {% block content %}
-  {% call head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') %}
-    {% if person.id==g.user.id %}<a class="button" href="{{ url_for('account') }}">修改王图</a>{% endif %}
-  {% endcall %}
+  {{ head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') }}
   <section class="panel">
     <div class="panel-head"><h2>个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
     {% if tracks %}
@@ -20,7 +18,6 @@
                 <b class="map-name">{{ track.name }}</b>
                 <small class="map-meta">
                   <span class="map-stars">{{ track.stars }} 星</span>
-                  {% if track.id in (person.ace1,person.ace2) %}<strong class="map-tag">王图</strong>{% endif %}
                   {% for tag in track.tag.split(',') if tag %}<span class="map-tag">{{ tag }}</span>{% endfor %}
                 </small>
               </span>

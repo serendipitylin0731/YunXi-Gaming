@@ -58,15 +58,24 @@ class Workflows(unittest.TestCase):
         return self.db.execute(sql, args).fetchone()[0]
 
     def profile(self, client):
-        return self.post(
-            client,
-            "/account",
-            city="1.32.00",
-            ace1="1",
-            ace2="2",
-            t1="1.15.10",
-            t2="1.45.29",
-        )
+        return self.post(client, "/account", city="1.32.00")
+
+    def test_city_only_registration(self):
+        uid = self.register("1002", "新车手")
+        self.post(self.admin, "/team", action="approve_user", user=uid)
+        client = self.login("1002")
+        account = client.get("/account").get_data(as_text=True)
+        self.assertRegex(account, r'name="city"\s+placeholder="2\.11\.52"')
+        self.assertNotIn("track-trigger", account)
+        self.post(client, "/account", city="invalid")
+        self.assertIsNone(self.scalar("SELECT city FROM users WHERE id=?", uid))
+        self.assertEqual(self.profile(client).location, "/team")
+        for path in ("/account", "/team", f"/members/{uid}"):
+            page = client.get(path).get_data(as_text=True)
+            self.assertNotIn("王图", page)
+            self.assertIn("1.32.00", page)
+        self.post(client, "/account", city="0.01.00")
+        self.assertEqual(self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00")
 
     def register(self, uid, nick):
         guest = self.app.test_client()
@@ -82,7 +91,7 @@ class Workflows(unittest.TestCase):
         return key, client
 
     def test_shared_track_dialog(self):
-        for path in ("/account", "/weeks/new", "/matches", "/maps"):
+        for path in ("/weeks/new", "/matches", "/maps"):
             with self.subTest(path=path):
                 page = self.admin.get(path).get_data(as_text=True)
                 self.assertEqual(page.count('<dialog id="track-dialog"'), 1)
@@ -91,10 +100,6 @@ class Workflows(unittest.TestCase):
                     self.assertIn(f'id="picker-{control}"', page)
 
     def test_track_pickers_reflect_the_current_weekly_pool(self):
-        account = self.admin.get("/account").get_data(as_text=True)
-        for field in ("city", "t1", "t2"):
-            self.assertRegex(account, rf'name="{field}"\s+placeholder="2\.11\.52"')
-        self.assertNotIn('data-name="11城"', account)
         self.post(self.admin, "/weeks", title="本周图池", deadline="2099-12-15T20:00")
         self.db.executemany(
             "INSERT INTO draws(week,map) VALUES(1,?)", [(1,), (2,), (3,)]
@@ -234,9 +239,6 @@ class Workflows(unittest.TestCase):
         catalog = cards(viewer, "/maps")
         self.assertEqual(catalog[:4], ["大坝", "滨海沙滩", "中国城", "老街管道"])
         self.assertEqual(cards(self.admin, "/matches"), catalog)
-        self.assertEqual(
-            cards(self.admin, "/account"), [n for n in catalog if n != "11城"]
-        )
         self.assertLess(catalog.index("11城"), catalog.index("八闽山海"))
         self.assertLess(catalog.index("八闽山海"), catalog.index("荒墟日月"))
         # The catalogue lists Los Angeles first, but the ice track launched two months earlier.
@@ -1070,13 +1072,14 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 1)
 
     def test_manual_week_driver_best(self):
+        city = self.scalar("SELECT id FROM maps WHERE name='11城'")
         self.post(
             self.admin,
             "/weeks/new",
             action="select",
             title="手选",
             deadline="2099-12-15T20:00",
-            map=3,
+            map=city,
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 0)
         self.post(
@@ -1088,16 +1091,12 @@ class Workflows(unittest.TestCase):
         self.assertIn('id="record-search"', page)
         self.assertIn('id="record-stars"', page)
         self.assertIn("计时", page)
-        fields = dict(ace1=3, ace2=4, t1="0.01.01")
-        self.post(self.admin, "/account", **fields)
-        self.assertEqual(self.scalar("SELECT ace1 FROM users"), 1)
-        self.post(self.admin, "/account", **fields, t2="2.11.52")
-        self.assertEqual(self.scalar("SELECT t1 FROM users"), "1.01.02")
+        self.assertIn("1.01.02", self.admin.get("/account").get_data(as_text=True))
         self.post(
             self.admin, "/weeks/1", action="submit", time="1.00.02", photo=photo()
         )
         self.assertIn("1.00.02", self.admin.get("/team").get_data(as_text=True))
-        self.assertNotIn("1.01.02", self.admin.get("/maps/3").get_data(as_text=True))
+        self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))
 
     def test_duel_disallows_shared_drivers(self):
         for rosters in (

@@ -544,24 +544,6 @@ for (const form of document.querySelectorAll(".game-form")) {
   });
 }
 
-const aceForm = byId("ace-form");
-if (aceForm) {
-  const best = JSON.parse(byId("personal-bests").textContent);
-  const city = aceForm.elements.city;
-  city.readOnly = Boolean(city.value);
-  for (const i of [1, 2]) {
-    const track = aceForm.elements["ace" + i];
-    const time = aceForm.elements["t" + i];
-    function showBest() {
-      time.value = best[track.value] || "";
-      time.readOnly = Boolean(time.value);
-      time.required = !time.readOnly;
-    }
-    track.addEventListener("change", showBest);
-    showBest();
-  }
-}
-
 const proofType = byId("proof-type");
 if (proofType) {
   const { photo, passcode } = proofType.form.elements;

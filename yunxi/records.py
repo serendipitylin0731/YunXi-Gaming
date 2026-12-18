@@ -34,10 +34,14 @@ def migrate(db):
     db.execute(
         "UPDATE sets SET category=mode WHERE mode IN ('计时','个人竞速','组队竞速')"
     )
-    if "city" in {r["name"] for r in db.execute("PRAGMA table_info(users)")}:
+    columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+    if "city" in columns:
         db.execute("""INSERT OR IGNORE INTO personal_times
-            SELECT u.id,m.id,u.city FROM users u JOIN maps m ON m.name='11城' WHERE u.city IS NOT NULL
-            UNION ALL SELECT id,ace1,t1 FROM users WHERE ace1 IS NOT NULL AND t1 IS NOT NULL
+            SELECT u.id,m.id,u.city FROM users u JOIN maps m ON m.name='11城' WHERE u.city IS NOT NULL""")
+    # Preserve previously registered track times when upgrading older databases.
+    if {"ace1", "ace2", "t1", "t2"} <= columns:
+        db.execute("""INSERT OR IGNORE INTO personal_times
+            SELECT id,ace1,t1 FROM users WHERE ace1 IS NOT NULL AND t1 IS NOT NULL
             UNION ALL SELECT id,ace2,t2 FROM users WHERE ace2 IS NOT NULL AND t2 IS NOT NULL""")
     # Legacy rosters only stored nicknames. Never guess between duplicate accounts.
     for match in db.execute(
@@ -78,16 +82,6 @@ RESULTS = """
 """
 
 
-def best_times(uid):
-    return {
-        r["map"]: r["time"]
-        for r in rows(
-            f"SELECT map,min(time) time FROM ({RESULTS}) WHERE uid=? GROUP BY map",
-            (uid,),
-        )
-    }
-
-
 def routes(app):
     app.jinja_env.globals.update(categories=CATEGORIES)
 
@@ -106,7 +100,6 @@ def routes(app):
         tracks = ordered_maps()
         return render_template(
             "driver.html",
-            person=person,
             nick=person["nick"],
             history=history,
             tracks=[m for m in tracks if m["id"] in history],

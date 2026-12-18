@@ -13,14 +13,13 @@ from .core import (
     member,
     num,
     one,
-    ordered_maps,
     require_admin,
     rows,
     run,
     timing,
 )
 from .racing import review_match
-from .records import RESULTS, best_times
+from .records import RESULTS
 
 
 def validate_account(uid, nick, password):
@@ -204,33 +203,25 @@ def routes(app):
     def account():
         if not g.user:
             return redirect(url_for("login"))
-        best = best_times(g.user["id"])
+        uid = g.user["id"]
         city_map = one("SELECT id FROM maps WHERE name='11城'")["id"]
+        best = one(
+            f"SELECT min(time) AS time FROM ({RESULTS}) WHERE uid=? AND map=?",
+            (uid, city_map),
+        )["time"]
         if request.method == "POST":
             if g.user["status"] != "approved":
                 abort(403)
-            a, b = [num(request.form.get(k), "王图") for k in ("ace1", "ace2")]
-            if a == b or any(get("maps", i)["name"] == "11城" for i in (a, b)):
-                raise Invalid("请选择 11 城以外两张不同的王图。")
-            for name, track in (("city", city_map), ("t1", a), ("t2", b)):
-                if track not in best:
-                    best[track] = timing(name)[0]
-                    run(
-                        "INSERT INTO personal_times(user_id,map,time) VALUES(?,?,?)",
-                        (g.user["id"], track, best[track]),
-                    )
-            run(
-                "UPDATE users SET city=?,ace1=?,t1=?,ace2=?,t2=? WHERE id=?",
-                (best[city_map], a, best[a], b, best[b], g.user["id"]),
-            )
-            flash("个人成绩已保存。")
+            if not best:
+                best = timing("city")[0]
+                run(
+                    "INSERT INTO personal_times(user_id,map,time) VALUES(?,?,?)",
+                    (uid, city_map, best),
+                )
+            run("UPDATE users SET city=? WHERE id=?", (best, uid))
+            flash("11城成绩已登记。")
             return redirect(url_for("team"))
-        return render_template(
-            "account.html",
-            best=best,
-            city_map=city_map,
-            maps=[m for m in ordered_maps() if m["name"] != "11城"],
-        )
+        return render_template("account.html", city_best=best)
 
     @app.get("/reviews")
     def review_index():
@@ -285,24 +276,13 @@ def routes(app):
                 flash("车队记录已更新。")
             return redirect(url_for("team"))
         people = rows(
-            """SELECT u.*,a.name a1,b.name a2 FROM users u LEFT JOIN maps a ON a.id=u.ace1 LEFT JOIN maps b ON b.id=u.ace2 WHERE u.status='approved' ORDER BY u.team,u.nick"""
+            f"""SELECT u.id,u.uid,u.nick,u.team,u.role,u.admin_role,u.status,b.time AS city
+                FROM users u LEFT JOIN (
+                    SELECT uid,min(time) AS time FROM ({RESULTS})
+                    WHERE map=(SELECT id FROM maps WHERE name='11城') GROUP BY uid
+                ) b ON b.uid=u.id
+                WHERE u.status='approved' ORDER BY u.team,u.nick"""
         )
-        best = {
-            (r["uid"], r["map"]): r["time"]
-            for r in rows(
-                f"SELECT uid,map,min(time) time FROM ({RESULTS}) WHERE uid IS NOT NULL GROUP BY uid,map"
-            )
-        }
-        city_map = one("SELECT id FROM maps WHERE name='11城'")["id"]
-        people = [
-            dict(
-                p,
-                city=best.get((p["id"], city_map)),
-                t1=best.get((p["id"], p["ace1"])),
-                t2=best.get((p["id"], p["ace2"])),
-            )
-            for p in people
-        ]
         groups = {
             1: [p for p in people if p["team"] == 1],
             2: [p for p in people if p["team"] == 2],

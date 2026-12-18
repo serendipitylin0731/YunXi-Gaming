@@ -818,10 +818,10 @@ th {
   overflow-wrap: anywhere;
 }
 .team-list-managed { min-width: 720px; }
-.team-list th:first-child { width: 20%; }
-.team-list th:nth-child(2) { width: 18%; }
-.team-list th:nth-child(3) { width: 13%; }
-.team-list .team-actions { width: 21%; }
+.team-list th:first-child { width: 34%; }
+.team-list-managed th:first-child { width: 24%; }
+.team-list th:nth-child(3) { width: 20%; }
+.team-list .team-actions { width: 34%; }
 .team-list .digits { white-space: nowrap; }
 tr:last-child td {
   border-bottom: none;
@@ -1040,9 +1040,6 @@ tr:last-child td {
   .team-list th:nth-child(2) { width: auto; }
   .team-list th:nth-child(3) { width: 82px; }
   .team-list .team-actions { width: 106px; }
-  .team-aces {
-    display: none;
-  }
   :root {
     --icon-rail: 56px;
     --rail: var(--icon-rail);
@@ -1595,5 +1592,4 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 .record-track summary { padding: 10px 12px; font-size: .84rem; color: var(--muted); cursor: pointer; }
 .record-track ul { max-height: 235px; overflow-y: auto; padding-bottom: 8px; font-size: .88rem; }
 .record-board small { display: block; margin-top: 4px; color: var(--muted); }
-#ace-form input[readonly] { background: var(--paper); color: var(--muted); }
 .scoreboard a { color: inherit; }

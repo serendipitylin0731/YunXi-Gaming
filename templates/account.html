@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,timeinput,head with context %}
-{% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}个人资料{% endblock %}
 {% block content %}
   {% call head(g.user.nick) %}
@@ -18,23 +17,21 @@
       <span>{{ states[g.user.status] }}</span>
     </div>
     {% if g.user.status=="approved" %}
-      <h3>{{'修改王图' if g.user.city else '首次登录 · 登记赛道纪录'}}</h3>
-      <p class="notice">已有纪录自动采用个人最佳成绩。没有纪录的赛道请如实补录。</p>
-      <script id="personal-bests" type="application/json">{{ best|tojson }}</script>
-      <form id="ace-form" method="post" class="stack">
-        {{ token() }}
-        <label>11城成绩{{ timeinput('city',best.get(city_map)) }}</label>
-        {% for n in (1,2) %}
-          <div class="fields">
-            {{ mapselect(maps, 'ace'~n, '第 '~n~' 张王图', g.user['ace'~n]) }}
-            <label>个人成绩{{ timeinput('t'~n,best.get(g.user['ace'~n])) }}</label>
-          </div>
-        {% endfor %}
-        <button>保存成绩</button>
-      </form>
+      {% if city_best %}
+        <h3>11城个人最佳 · <span class="digits">{{ city_best }}</span></h3>
+      {% endif %}
+      {% if not city_best or not g.user.city %}
+        <form method="post" class="stack">
+          {{ token() }}
+          {% if not city_best %}
+            <label>11城成绩{{ timeinput('city') }}</label>
+            <small>请如实填写成绩，已有纪录会自动采用个人最佳。</small>
+          {% endif %}
+          <button>完成登记</button>
+        </form>
+      {% endif %}
     {% else %}
       <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
     {% endif %}
   </section>
-  {% if g.user.status=='approved' %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}
