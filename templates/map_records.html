@@ -17,7 +17,7 @@
               {% set r=scores[0] %}
               <tr>
                 <td><span class="rank r{{ loop.index }}">{{ loop.index }}</span></td>
-                <td><a href="{{ profile_url(r.uid,r.nick) }}">{{ r.nick }}</a>{% if not r.uid %} · 外部{% endif %}</td>
+                <td><a href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
                 {% for i in range(3) %}<td>{{ best_cell(scores[i]) }}</td>{% endfor %}
                 <td>{{ source(r) }}</td>
               </tr>

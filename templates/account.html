@@ -4,7 +4,7 @@
 {% block title %}个人资料{% endblock %}
 {% block content %}
   {% call head(g.user.nick) %}
-    {% if g.user.status=='approved' %}<a class="button light" href="{{ profile_url(g.user.id,g.user.nick) }}">我的赛道成绩</a>{% endif %}
+    {% if g.user.status=='approved' %}<a class="button light" href="{{ url_for('driver_page',key=g.user.id) }}">我的赛道成绩</a>{% endif %}
   {% endcall %}
   <section class="panel narrow">
     <h2>个人资料</h2>

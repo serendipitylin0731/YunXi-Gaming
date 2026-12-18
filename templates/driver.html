@@ -3,8 +3,8 @@
 {% from 'record_ui.html' import best_cell,history_table %}
 {% block title %}车手成绩{% endblock %}
 {% block content %}
-  {% call head(nick, ('外部车手 · ' if not person else '') ~ '共 ' ~ tracks|length ~ ' 张赛道有成绩') %}
-    {% if person and person.id==g.user.id %}<a class="button" href="{{ url_for('account') }}">修改王图</a>{% endif %}
+  {% call head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') %}
+    {% if person.id==g.user.id %}<a class="button" href="{{ url_for('account') }}">修改王图</a>{% endif %}
   {% endcall %}
   <section class="panel">
     <div class="panel-head"><h2>个人最佳纪录</h2><small>每张赛道保留最快三次</small></div>
@@ -16,7 +16,7 @@
           <div class="records-grid">
             <a class="record-name" href="{{ url_for('map_records',key=track.id) }}">
               <img loading="lazy" alt="" src="{{ track.image }}">
-              <b>{{ track.name }}{% if person and track.id in (person.ace1, person.ace2) %} · 王图{% endif %}</b>
+              <b>{{ track.name }}{% if track.id in (person.ace1, person.ace2) %} · 王图{% endif %}</b>
             </a>
             {% for i in range(3) %}<div>{{ best_cell(records[i]) }}</div>{% endfor %}
           </div>

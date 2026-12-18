@@ -972,14 +972,22 @@ class Workflows(unittest.TestCase):
         self.assertIn("全部历史 · 4 条", page)
         board = self.admin.get("/maps/3").get_data(as_text=True)
         top = board.split("<details>")[0]
-        self.assertLess(top.index("1.05.00"), top.index("1.09.00"))
+        self.assertNotIn("1.05.00", board)
+        self.assertNotIn("外援", board)
+        self.assertIn("1.09.00", top)
+        self.assertIn("组队竞速", top)
         self.assertIn("1.11.00", top)
         self.assertNotIn("1.12.00", top)
         self.assertIn("1.12.00", board)
-        self.assertIn(
-            "组队竞速",
-            self.admin.get("/drivers/external?nick=外援").get_data(as_text=True),
-        )
+        match = self.admin.get(path).get_data(as_text=True)
+        self.assertIn("1.05.00", match)
+        self.assertNotIn("/drivers/external", match)
+        self.assertEqual(self.admin.get("/drivers/external?nick=外援").status_code, 404)
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 4)
+        self.db.execute("INSERT INTO race_times VALUES(1,'外援','1.05.00')")
+        setup(Path(self.db.execute("PRAGMA database_list").fetchone()[2]))
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 4)
+        self.assertIn("1.05.00", self.scalar("SELECT times FROM games WHERE id=1"))
         for category in ("其他", "个人竞速"):
             self.post(
                 self.admin,

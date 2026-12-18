@@ -93,7 +93,7 @@
               <td>
                 <span class="rank r{{ loop.index }}">{{ '%02d'|format(loop.index) }}</span>
               </td>
-              <td>{% if proof %}<a href="{{ profile_url(e.user,e.nick) }}">{{ e.nick }}</a>{% else %}{{ e.nick }}{% endif %}</td>
+              <td>{% if proof %}<a href="{{ url_for('driver_page',key=e.user) }}">{{ e.nick }}</a>{% else %}{{ e.nick }}{% endif %}</td>
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>

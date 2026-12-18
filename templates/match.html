@@ -2,6 +2,9 @@
 {% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
+{% macro driver_name(nick) -%}
+  {% if driver_ids.get(nick) %}<a href="{{ url_for('driver_page',key=driver_ids[nick]) }}">{{ nick }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
+{%- endmacro %}
 {% macro lineup(selected=[]) %}
   <div class="fields">
     {% for roster in m.players %}
@@ -83,14 +86,14 @@
       <div class="versus">
         <div>
           <h2>{{ m.sides[0] }}</h2>
-          <p>{% for nick in m.players[0] %}<a href="{{ profile_url(driver_ids.get(nick),nick) }}">{{ nick }}</a>{{ "、" if not loop.last }}{% endfor %}</p>
+          <p>{% for nick in m.players[0] %}{{ driver_name(nick) }}{{ "、" if not loop.last }}{% endfor %}</p>
         </div>
         <b>
           {{ overall[0] }} : {{ overall[1] }}
         </b>
         <div>
           <h2>{{ m.sides[1] }}</h2>
-          <p>{% for nick in m.players[1] %}<a href="{{ profile_url(driver_ids.get(nick),nick) }}">{{ nick }}</a>{{ "、" if not loop.last }}{% endfor %}</p>
+          <p>{% for nick in m.players[1] %}{{ driver_name(nick) }}{{ "、" if not loop.last }}{% endfor %}</p>
         </div>
       </div>
       <div class="score-minor">
@@ -103,7 +106,7 @@
       <h2>{{'最终排名' if m.state=='finished' else '实时积分'}}</h2>
       <div class="chips">
         {% for i in order %}
-          <span>{{ loop.index }}. <a href="{{ profile_url(driver_ids.get(labels[i]),labels[i]) }}">{{ labels[i] }}</a> · {{ overall[i] }} 分</span>
+          <span>{{ loop.index }}. {{ driver_name(labels[i]) }} · {{ overall[i] }} 分</span>
         {% endfor %}
       </div>
     {% endif %}
@@ -193,7 +196,7 @@
                 {% for i in r.places %}
                   <div class="race-time">
                     <span class="place">{{ loop.index }}</span>
-                    <a href="{{ profile_url(driver_ids.get(s.drivers[i]),s.drivers[i]) }}">{{ s.drivers[i] }}</a>
+                    {{ driver_name(s.drivers[i]) }}
                     <span class="rank-result">
                       <b class="digits">{{ r.times[i] }}</b>
                       {% if i in r.gaps %}<small>{{ r.gaps[i] }}</small>{% endif %}
