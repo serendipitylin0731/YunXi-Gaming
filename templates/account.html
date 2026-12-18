@@ -1,37 +1,71 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,timeinput,head with context %}
-{% block title %}个人资料{% endblock %}
+{% from 'ui.html' import avatar,token,act,timeinput,head with context %}
+{% block title %}个人中心{% endblock %}
 {% block content %}
-  {% call head(g.user.nick) %}
+  {% call head('个人中心') %}
     {% if g.user.status=='approved' %}<a class="button light" href="{{ url_for('driver_page',key=g.user.id) }}">我的赛道成绩</a>{% endif %}
   {% endcall %}
-  <section class="panel narrow">
-    <h2>个人资料</h2>
-    <div class="facts">
-      <span>游戏 UID <b>
-        {{ g.user.uid }}
-        </b>
-      </span>
-      {% if g.user.team or not g.user.admin_role %}<span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>{% endif %}
-      {% if g.user.admin_role %}<span>管理员队伍 · {{ admin_roles[g.user.admin_role] }}</span>{% endif %}
-      <span>{{ states[g.user.status] }}</span>
-    </div>
-    {% if g.user.status=="approved" %}
-      {% if city_best %}
-        <h3>11城个人最佳 · <span class="digits">{{ city_best }}</span></h3>
+  <section class="panel profile-summary">
+    {{ avatar(g.user, 84) }}
+    <div>
+      <h2>{{ g.user.nick }}</h2>
+      <div class="facts">
+        <span>UID {{ g.user.uid }}</span>
+        {% if g.user.team or not g.user.admin_role %}<span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>{% endif %}
+        {% if g.user.admin_role %}<span>管理员队伍 · {{ admin_roles[g.user.admin_role] }}</span>{% endif %}
+        <span>{{ states[g.user.status] }}</span>
+      </div>
+      {% if g.user.status=='approved' %}
+        <div class="inline profile-actions">
+          <form method="post" enctype="multipart/form-data" id="avatar-form" class="inline">
+            {{ token() }}{{ act('avatar') }}
+            <input type="file" name="avatar" aria-label="选择头像" accept="image/png,image/jpeg,image/webp" required>
+            <button class="small">保存头像</button>
+          </form>
+          {% if g.user.avatar %}
+            <form method="post">{{ token() }}{{ act('remove_avatar') }}<button class="light small">恢复默认头像</button></form>
+          {% endif %}
+        </div>
+        <small>静态 JPG、PNG 或 WebP，最大 2 MB，宽高各不超过 4096 像素。居中裁剪至 256 × 256。</small>
+        <p id="avatar-error" class="notice error" role="alert" hidden></p>
+      {% else %}
+        <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
       {% endif %}
-      {% if not city_best or not g.user.city %}
+    </div>
+  </section>
+  {% if g.user.status=='approved' %}
+    <div class="profile-settings">
+      <section class="panel">
+        <div class="panel-head"><h2>11 城成绩</h2></div>
+        {% if city.best %}
+          <div class="city-best"><span>个人最佳</span><strong class="digits">{{ city.best }}</strong></div>
+        {% endif %}
         <form method="post" class="stack">
           {{ token() }}
-          {% if not city_best %}
-            <label>11城成绩{{ timeinput('city') }}</label>
-            <small>请如实填写成绩，已有纪录会自动采用个人最佳。</small>
+          {% if g.user.city or not city.best %}
+            {{ act('city') }}
+            <label>自报成绩{{ timeinput('city',city.personal) }}</label>
+            {% if bound %}<small>本次用时不得超过 <b class="digits">{{ bound }}</b>（{{ reason }}）。</small>{% endif %}
+            <small>自报用时不能超过上次申报、个人竞速最佳或组队竞速最佳加 1.50 秒。没有纪录的项目不参与限制。</small>
+          {% else %}
+            {{ act('register_city') }}
+            <small>已有成绩，确认后将使用个人最佳完成登记。</small>
           {% endif %}
-          <button>完成登记</button>
+          <button>{{ '保存成绩' if g.user.city else '完成登记' }}</button>
         </form>
-      {% endif %}
-    {% else %}
-      <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
-    {% endif %}
-  </section>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>修改密码</h2></div>
+        <form method="post" class="stack">
+          {{ token() }}{{ act('password') }}
+          <input type="hidden" name="uid" autocomplete="username" value="{{ g.user.uid }}">
+          <label>当前密码<input type="password" name="current_password" required autocomplete="current-password"></label>
+          <label>新密码<input type="password" name="new_password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="8 至 128 个字符"></label>
+          <label>确认新密码<input type="password" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password"></label>
+          <small>修改后，所有设备都需要重新登录。</small>
+          <button>更新密码</button>
+        </form>
+      </section>
+    </div>
+  {% endif %}
 {% endblock %}

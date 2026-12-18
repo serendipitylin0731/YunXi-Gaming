@@ -581,3 +581,45 @@ if (recordFilters) {
   }
   refreshRecords();
 }
+
+const avatarForm = byId("avatar-form");
+if (avatarForm) {
+  const original = document.querySelector(".profile-summary .user-avatar");
+  const error = byId("avatar-error");
+  const input = avatarForm.elements.avatar;
+  const save = avatarForm.querySelector("button");
+  let current = original;
+  function rejectFile(message) {
+    input.value = "";
+    error.textContent = message;
+    error.hidden = false;
+  }
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+    if (current !== original) current.replaceWith(original);
+    current = original;
+    save.disabled = true;
+    error.hidden = true;
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return rejectFile("头像文件不能超过 2 MB。");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      return rejectFile("请选择 JPG、PNG 或 WebP 图片。");
+    const preview = new Image();
+    preview.className = "user-avatar";
+    preview.alt = "头像预览";
+    preview.src = URL.createObjectURL(file);
+    try {
+      await preview.decode();
+      if (input.files[0] !== file) return;
+      if (Math.max(preview.naturalWidth, preview.naturalHeight) > 4096)
+        return rejectFile("头像宽、高均不能超过 4096 像素。");
+      original.replaceWith(preview);
+      current = preview;
+      save.disabled = false;
+    } catch {
+      if (input.files[0] === file) rejectFile("图片无法读取，请重新选择。");
+    } finally {
+      URL.revokeObjectURL(preview.src);
+    }
+  });
+}

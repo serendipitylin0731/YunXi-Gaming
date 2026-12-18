@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,empty,dialog_button with context %}
+{% from 'ui.html' import avatar,token,act,head,empty,dialog_button with context %}
 {% macro member_dialog(id, title) %}
   <dialog class="form-dialog member-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title">
     <div class="form-dialog-head">
@@ -40,10 +40,11 @@
               {% for p in members %}
                 <tr>
                   <td>
-                    <b>
-                      <a href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a>
-                    </b>
-                    <br><small class="muted">UID {{ p.uid }}</small>
+                    <div class="member-name">
+                      {{ avatar(p, 32) }}
+                      <div><b><a href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
+                      <br><small class="muted">UID {{ p.uid }}</small></div>
+                    </div>
                   </td>
                   <td>
                     {% if number == 3 %}

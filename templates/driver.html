@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,empty with context %}
+{% from 'ui.html' import head,empty,avatar with context %}
 {% from 'track_picker.html' import filters %}
 {% block title %}{{ nick }}的赛道成绩{% endblock %}
 {% block content %}
-  {{ head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') }}
+  {% call head(nick, '共 ' ~ tracks|length ~ ' 张赛道有成绩') %}
+    {{ avatar(person, 56) }}
+  {% endcall %}
   <section class="panel">
     <div class="panel-head"><h2>个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
     {% if tracks %}

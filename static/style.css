@@ -1593,3 +1593,27 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 .record-track ul { max-height: 235px; overflow-y: auto; padding-bottom: 8px; font-size: .88rem; }
 .record-board small { display: block; margin-top: 4px; color: var(--muted); }
 .scoreboard a { color: inherit; }
+
+.user-avatar { flex: none; display: block; border-radius: 50%; object-fit: cover; }
+.default-avatar { display: grid; place-items: center; background: var(--paper); color: var(--muted); }
+.default-avatar svg { width: 56%; height: 56%; }
+.account-link .user-avatar { width: 24px; height: 24px; }
+.member-name { display: flex; align-items: center; gap: 10px; }
+.member-name > div { min-width: 0; }
+.member-name .user-avatar { width: 32px; height: 32px; }
+.page-heading .user-avatar { width: 56px; height: 56px; }
+.profile-summary { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 20px; overflow-wrap: anywhere; }
+.profile-summary .user-avatar { width: 84px; height: 84px; }
+.profile-summary .facts { gap: 6px 16px; color: var(--muted); }
+.profile-actions, #avatar-form { flex-wrap: wrap; gap: 8px; min-width: 0; }
+.profile-actions { margin-bottom: 8px; }
+#avatar-form input { width: min(275px, 100%); min-width: 0; }
+.profile-settings { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; align-items: start; }
+.city-best { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--paper); padding: 14px; border-radius: 8px; margin-bottom: 18px; }
+.city-best strong { font-size: 1.45rem; }
+@media (max-width: 820px) {
+  .profile-settings { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .profile-summary { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .profile-summary .user-avatar { width: 64px; height: 64px; }
+  .member-name { flex-wrap: wrap; gap: 4px; }
+}

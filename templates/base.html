@@ -1,4 +1,4 @@
-{% from 'ui.html' import icon,token with context %}
+{% from 'ui.html' import icon,token,avatar with context %}
 <!DOCTYPE html>
 <html lang="zh-CN" data-rail="compact">
   <head>
@@ -9,7 +9,7 @@
     <link rel="icon" href="{{ url_for('static',filename='mark.svg',v=4) }}">
     <script src="{{ url_for('static',filename='navigation.js') }}"></script>
     <script src="{{ url_for('static',filename='theme.js') }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=14) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=15) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=3) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css') }}">
     {% block page_styles %}{% endblock %}
@@ -19,7 +19,7 @@
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css') }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=3) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=11)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=12)}}"></script>
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -125,7 +125,7 @@
           </label>
           {% if g.user %}
             <a class="account-link" href="{{ url_for('account') }}" title="{{ g.user.nick }}">
-              {{ icon('user', 16) }} <span>{{ g.user.nick }}</span>
+              {{ avatar(g.user, 24) }} <span>{{ g.user.nick }}</span>
             </a>
             <form method="post" action="{{ url_for('logout') }}">
               {{ token() }}

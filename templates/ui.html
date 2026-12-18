@@ -127,3 +127,11 @@
     <small>「其他」只保留比赛记录。</small>
   </label>
 {% endmacro %}
+
+{% macro avatar(person, size) %}
+  {% if person.avatar %}
+    <img class="user-avatar" src="{{ url_for('media',key=person.avatar) }}" width="{{ size }}" height="{{ size }}" alt="">
+  {% else %}
+    <span class="user-avatar default-avatar" aria-hidden="true">{{ icon('user',(size*0.55)|int) }}</span>
+  {% endif %}
+{% endmacro %}

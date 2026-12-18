@@ -8,7 +8,9 @@ from .core import (
     ROLES,
     Invalid,
     admin,
+    centiseconds,
     field,
+    format_time,
     get,
     member,
     num,
@@ -17,6 +19,7 @@ from .core import (
     rows,
     run,
     timing,
+    upload,
 )
 from .racing import review_match
 from .records import RESULTS
@@ -72,6 +75,32 @@ def can_remove(target):
     )
 
 
+def city_limit(city):
+    limits = []
+    for key, label, allowance in (
+        ("personal", "上次申报", 0),
+        ("solo", "个人竞速最佳", 0),
+        ("team", "组队竞速最佳加 1.50 秒", 150),
+    ):
+        if city[key]:
+            limits.append((centiseconds(city[key]) + allowance, label))
+    return min(limits, default=(None, None))
+
+
+def replace_password(target):
+    password = request.form.get("new_password", "")
+    if not 8 <= len(password) <= 128 or not password.strip():
+        raise Invalid("新密码须为 8 至 128 个字符，不能全为空格。")
+    if password != request.form.get("confirm_password"):
+        raise Invalid("两次输入的密码不一致。")
+    if check_password_hash(target["password"], password):
+        raise Invalid("新密码不能与原密码相同。")
+    run(
+        "UPDATE users SET password=?,session_version=session_version+1 WHERE id=?",
+        (generate_password_hash(password), target["id"]),
+    )
+
+
 def manage_member(action, me):
     target = get("users", num(request.form.get("user"), "成员"))
     if target["status"] != "approved":
@@ -81,17 +110,7 @@ def manage_member(action, me):
     if action == "reset_password":
         if me["admin_role"] != "system":
             abort(403)
-        password = request.form.get("new_password", "")
-        if not 8 <= len(password) <= 128 or not password.strip():
-            raise Invalid("新密码须为 8 至 128 个字符，不能全为空格。")
-        if password != request.form.get("confirm_password"):
-            raise Invalid("两次输入的密码不一致。")
-        if check_password_hash(target["password"], password):
-            raise Invalid("新密码不能与原密码相同。")
-        run(
-            "UPDATE users SET password=?,session_version=session_version+1 WHERE id=?",
-            (generate_password_hash(password), uid),
-        )
+        replace_password(target)
         if uid == me["id"]:
             session.clear()
     elif action == "set_admin":
@@ -204,24 +223,58 @@ def routes(app):
         if not g.user:
             return redirect(url_for("login"))
         uid = g.user["id"]
-        city_map = one("SELECT id FROM maps WHERE name='11城'")["id"]
-        best = one(
-            f"SELECT min(time) AS time FROM ({RESULTS}) WHERE uid=? AND map=?",
-            (uid, city_map),
-        )["time"]
+        action = request.form.get("action", "city")
         if request.method == "POST":
             if g.user["status"] != "approved":
                 abort(403)
-            if not best:
-                best = timing("city")[0]
+            if action == "password":
+                if not check_password_hash(
+                    g.user["password"], request.form.get("current_password", "")
+                ):
+                    raise Invalid("当前密码不正确。")
+                replace_password(g.user)
+                session.clear()
+                flash("密码已更新，请使用新密码登录。")
+                return redirect(url_for("login"), code=303)
+            if action in ("avatar", "remove_avatar"):
+                avatar = upload("avatar", avatar=True) if action == "avatar" else None
+                run("UPDATE users SET avatar=? WHERE id=?", (avatar, uid))
+                if g.user["avatar"]:
+                    run("DELETE FROM media WHERE id=?", (g.user["avatar"],))
+                flash("头像已更新。" if avatar else "已恢复默认头像。")
+                return redirect(url_for("account"), code=303)
+            if action not in ("city", "register_city"):
+                abort(400)
+
+        city_map = one("SELECT id FROM maps WHERE name='11城'")["id"]
+        city = one(
+            f"""SELECT min(time) AS best,
+                min(CASE WHEN category='自报' THEN time END) AS personal,
+                min(CASE WHEN category='个人竞速' THEN time END) AS solo,
+                min(CASE WHEN category='组队竞速' THEN time END) AS team
+                FROM ({RESULTS}) WHERE uid=? AND map=?""",
+            (uid, city_map),
+        )
+        limit, reason = city_limit(city)
+        bound = format_time(limit) if limit is not None else None
+        if request.method == "POST":
+            if action == "city":
+                value, ticks = timing("city")
+                if limit is not None and ticks > limit:
+                    raise Invalid(f"自报成绩不能慢于 {bound}（{reason}）。")
                 run(
-                    "INSERT INTO personal_times(user_id,map,time) VALUES(?,?,?)",
-                    (uid, city_map, best),
+                    """INSERT INTO personal_times(user_id,map,time) VALUES(?,?,?)
+                       ON CONFLICT(user_id,map) DO UPDATE SET time=excluded.time""",
+                    (uid, city_map, value),
                 )
-            run("UPDATE users SET city=? WHERE id=?", (best, uid))
-            flash("11城成绩已登记。")
-            return redirect(url_for("team"))
-        return render_template("account.html", city_best=best)
+            elif city["best"] and not g.user["city"]:
+                value = city["best"]
+            else:
+                abort(400)
+            run("UPDATE users SET city=? WHERE id=?", (value, uid))
+            flash("11城成绩已保存。")
+            return redirect(url_for("account" if g.user["city"] else "team"))
+        return render_template("account.html", city=city, bound=bound, reason=reason)
 
     @app.get("/reviews")
     def review_index():
@@ -276,7 +329,7 @@ def routes(app):
                 flash("车队记录已更新。")
             return redirect(url_for("team"))
         people = rows(
-            f"""SELECT u.id,u.uid,u.nick,u.team,u.role,u.admin_role,u.status,b.time AS city
+            f"""SELECT u.id,u.uid,u.nick,u.avatar,u.team,u.role,u.admin_role,u.status,b.time AS city
                 FROM users u LEFT JOIN (
                     SELECT uid,min(time) AS time FROM ({RESULTS})
                     WHERE map=(SELECT id FROM maps WHERE name='11城') GROUP BY uid

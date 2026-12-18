@@ -74,8 +74,104 @@ class Workflows(unittest.TestCase):
             page = client.get(path).get_data(as_text=True)
             self.assertNotIn("王图", page)
             self.assertIn("1.32.00", page)
-        self.post(client, "/account", city="0.01.00")
+        self.post(client, "/account", city="1.32.01")
         self.assertEqual(self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00")
+
+    def test_city_report_limits(self):
+        track = self.scalar("SELECT id FROM maps WHERE name='11城'")
+        query = "SELECT time FROM personal_times WHERE user_id=1 AND map=?"
+        self.post(self.admin, "/account", action="city", city="1.31.99")
+        self.assertEqual(self.scalar(query, track), "1.31.99")
+        self.post(self.admin, "/account", action="city", city="1.32.00")
+        self.assertEqual(self.scalar(query, track), "1.31.99")
+        for n, category, result, limit, over in (
+            (1, "组队竞速", "0.59.75", "1.01.25", "1.01.26"),
+            (2, "个人竞速", "1.00.12", "1.00.12", "1.00.13"),
+        ):
+            self.post(
+                self.admin,
+                "/matches",
+                kind="ffa",
+                name="比赛",
+                start="2099-01-01T12:00",
+                mode="测试",
+                category=category,
+                players_ids=[1],
+                players="外援",
+                pool_mode="all",
+            )
+            path = f"/matches/{n}"
+            self.post(self.admin, path, action="approve")
+            self.post(
+                self.admin, path, action="add_game", stage=n, map=track, time0=result
+            )
+            self.assertIn(limit, self.admin.get("/account").get_data(as_text=True))
+            previous = self.scalar(query, track)
+            self.post(self.admin, "/account", action="city", city=over)
+            self.assertEqual(self.scalar(query, track), previous)
+            self.post(self.admin, "/account", action="city", city=limit)
+            self.assertEqual(self.scalar(query, track), limit)
+        self.assertIn("0.59.75", self.admin.get("/team").get_data(as_text=True))
+
+    def test_personal_avatar(self):
+        self.post(self.admin, "/account", action="avatar", avatar=photo())
+        key = self.scalar("SELECT avatar FROM users")
+        url = f"/media/{key}"
+        self.assertEqual(
+            Image.open(io.BytesIO(self.admin.get(url).data)).size, (256, 256)
+        )
+        self.assertEqual(self.app.test_client().get(url).status_code, 302)
+        self.assertIn(url, self.admin.get("/team").get_data(as_text=True))
+        big = io.BytesIO()
+        Image.new("RGB", (4097, 1)).save(big, "PNG")
+        animation = io.BytesIO()
+        Image.new("RGB", (10, 10)).save(
+            animation,
+            "PNG",
+            save_all=True,
+            append_images=[Image.new("RGB", (10, 10), "red")],
+        )
+        for invalid in (
+            b"invalid",
+            big.getvalue(),
+            animation.getvalue(),
+            photo()[0].getvalue() + bytes(2 * 1024 * 1024),
+        ):
+            response = self.post(
+                self.admin,
+                "/account",
+                action="avatar",
+                avatar=(io.BytesIO(invalid), "avatar.png"),
+            )
+            response.request.input_stream.close()
+            self.assertEqual(response.status_code, 303)
+            self.assertEqual(self.scalar("SELECT avatar FROM users"), key)
+        self.post(self.admin, "/account", action="avatar", avatar=photo("red"))
+        self.assertEqual(self.admin.get(url).status_code, 404)
+        self.post(self.admin, "/account", action="remove_avatar")
+        self.assertIsNone(self.scalar("SELECT avatar FROM users"))
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+
+    def test_personal_password(self):
+        other = self.login("1001")
+        change = {
+            "action": "password",
+            "current_password": "club-test-1001",
+            "new_password": "replacement-1001",
+            "confirm_password": "replacement-1001",
+        }
+        for invalid in (
+            {"current_password": "incorrect"},
+            {"confirm_password": "mismatch"},
+        ):
+            self.post(self.admin, "/account", **(change | invalid))
+            self.assertEqual(self.scalar("SELECT session_version FROM users"), 0)
+        self.assertEqual(self.post(self.admin, "/account", **change).location, "/login")
+        self.assertEqual(other.get("/account").location, "/login")
+        old = self.login("1001")
+        self.assertEqual(old.get("/account").location, "/login")
+        self.post(old, "/login", uid="1001", password=change["new_password"])
+        self.assertEqual(old.get("/account").status_code, 200)
 
     def register(self, uid, nick):
         guest = self.app.test_client()

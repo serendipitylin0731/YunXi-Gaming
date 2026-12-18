@@ -79,8 +79,18 @@ def timing(key):
     value = request.form.get(key, "").strip()
     if not re.fullmatch(r"[0-9]\.[0-5][0-9]\.[0-9]{2}", value) or value == "0.00.00":
         raise Invalid(f"成绩请按 分.秒.百分秒 填写，例如 {TIME_EXAMPLE}。")
+    return value, centiseconds(value)
+
+
+def centiseconds(value):
     minutes, seconds, cents = map(int, value.split("."))
-    return value, (minutes * 60 + seconds) * 100 + cents
+    return (minutes * 60 + seconds) * 100 + cents
+
+
+def format_time(ticks):
+    minutes, remainder = divmod(ticks, 6000)
+    seconds, cents = divmod(remainder, 100)
+    return f"{minutes}.{seconds:02}.{cents:02}"
 
 
 def connect(path):
@@ -109,6 +119,8 @@ def setup(path):
                           SELECT week,user,time,ticks,photo,updated FROM old_entries""")
             db.execute("DROP TABLE old_entries")
         user_columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+        if "avatar" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN avatar INTEGER REFERENCES media")
         if "session_version" not in user_columns:
             db.execute(
                 "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"
@@ -223,21 +235,35 @@ def require_admin():
         abort(403)
 
 
-def upload(key="photo", optional=False):
+def upload(key="photo", optional=False, *, avatar=False):
     file = request.files.get(key)
     if not file or not file.filename:
         if optional:
             return None
         raise Invalid("请上传一张图片。")
+    if avatar:
+        if file.stream.seek(0, io.SEEK_END) > 2 * 1024 * 1024:
+            raise Invalid("头像文件不能超过 2 MB。")
+        file.stream.seek(0)
     try:
         with Image.open(file) as image:
-            if (
+            if avatar:
+                if image.format not in ("JPEG", "PNG", "WEBP") or getattr(
+                    image, "is_animated", False
+                ):
+                    raise Invalid("头像仅支持静态 JPG、PNG 或 WebP 图片。")
+                if max(image.size) > 4096:
+                    raise Invalid("头像宽、高均不能超过 4096 像素。")
+            elif (
                 image.format not in ("JPEG", "PNG", "WEBP")
                 or image.width * image.height > 24_000_000
             ):
                 raise Invalid("图片须为 JPG、PNG 或 WebP，最多 2400 万像素。")
             image = ImageOps.exif_transpose(image).convert("RGB")
-            image.thumbnail((1920, 1920))
+            if avatar:
+                image = ImageOps.fit(image, (256, 256), method=Image.Resampling.LANCZOS)
+            else:
+                image.thumbnail((1920, 1920))
             buf = io.BytesIO()
             image.save(buf, "WEBP", quality=88)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):

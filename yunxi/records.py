@@ -100,6 +100,7 @@ def routes(app):
         tracks = ordered_maps()
         return render_template(
             "driver.html",
+            person=person,
             nick=person["nick"],
             history=history,
             tracks=[m for m in tracks if m["id"] in history],
