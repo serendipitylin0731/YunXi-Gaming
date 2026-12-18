@@ -490,6 +490,89 @@ class Workflows(unittest.TestCase):
             captain.post("/team", data={"action": "approve_user"}).status_code, 400
         )
 
+    def test_delete_account_permissions_and_registration(self):
+        path = "/reviews/registration"
+        uid, officer = self.person("1002", "普通管理")
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        pending = self.register("1003", "待审")
+        for url, target in (("/team", uid), (path, pending)):
+            self.assertNotIn("删除账号", officer.get(url).get_data(as_text=True))
+            self.assertEqual(
+                self.post(
+                    officer, url, action="delete_account", user=target
+                ).status_code,
+                403,
+            )
+            self.assertIn("删除账号", self.admin.get(url).get_data(as_text=True))
+        self.post(self.admin, "/team", action="delete_account", user=1)
+        self.assertEqual(
+            self.scalar("SELECT admin_role FROM users WHERE id=1"), "system"
+        )
+        self.post(self.admin, path, action="reject_user", user=pending)
+        self.post(self.admin, path, action="delete_account", user=pending)
+        fresh = self.register("1003", "再注册")
+        self.assertNotEqual(fresh, pending)
+        self.post(self.admin, path, action="delete_account", user=fresh)
+        self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='1003'"), 0)
+
+    def test_delete_account_history_and_sessions(self):
+        uid, racer = self.person("1002", "老车手")
+        self.post(racer, "/account", action="avatar", avatar=photo())
+        self.post(
+            self.admin, "/weeks", title="练习", deadline="2099-12-12T20:00", map=3
+        )
+        self.post(racer, "/weeks/1", action="submit", time="1.12.34", photo=photo())
+        self.post(
+            self.admin, "/weeks/1", action="submit", time="1.13.34", passcode="口令"
+        )
+        self.post(
+            racer,
+            "/matches",
+            kind="ffa",
+            name="比赛",
+            start="2099-12-12T12:00",
+            mode="练习",
+            category="计时",
+            players_ids=[uid, 1],
+            pool_mode="all",
+        )
+        self.post(self.admin, "/matches/1", action="approve")
+        self.post(
+            racer,
+            "/matches/1",
+            action="add_game",
+            stage=1,
+            map=3,
+            time0="1.11.11",
+            time1="1.22.22",
+        )
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 2)
+        self.db.execute(
+            "INSERT INTO news(title,body,author,created) VALUES('旧公告','内容',?,'2026-01-01')",
+            (uid,),
+        )
+        self.post(self.admin, "/team", action="delete_account", user=uid)
+        self.assertEqual(self.admin.get(f"/members/{uid}").status_code, 404)
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 1)
+        self.assertFalse(self.db.execute("PRAGMA foreign_key_check").fetchall())
+        self.assertIn("1.11.11", self.admin.get("/matches/1").get_data(as_text=True))
+        week = self.admin.get("/weeks/1").get_data(as_text=True)
+        self.assertIn("已删除账号", week)
+        self.assertIn("1.12.34", week)
+        board = self.admin.get("/maps/3").get_data(as_text=True)
+        self.assertNotIn("1.12.34", board)
+        self.assertNotIn("1.11.11", board)
+        self.assertIn("1.22.22", board)
+        self.assertIn("旧公告", self.admin.get("/announcements").get_data(as_text=True))
+        new = self.register("1002", "新车手")
+        self.assertNotEqual(new, uid)
+        self.assertEqual(racer.get("/team").location, "/login")
+        self.post(self.admin, "/team", action="delete_account", user=uid)
+        self.assertEqual(
+            self.scalar("SELECT status FROM users WHERE id=?", new), "pending"
+        )
+
     def test_system_password_reset(self):
         uid, racer = self.person("1002", "车手")
         second = self.login("1002")

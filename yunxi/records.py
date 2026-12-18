@@ -75,7 +75,7 @@ RESULTS = """
     UNION ALL
     SELECT e.user,u.nick,w.map,e.time,'计时',e.updated,w.id,0
     FROM entries e JOIN weeks w ON w.id=e.week JOIN users u ON u.id=e.user
-    WHERE w.state='open' AND w.map IS NOT NULL
+    WHERE w.state='open' AND w.map IS NOT NULL AND u.status='approved'
     UNION ALL
     SELECT p.user_id,u.nick,p.map,p.time,'自报','',0,0
     FROM personal_times p JOIN users u ON u.id=p.user_id

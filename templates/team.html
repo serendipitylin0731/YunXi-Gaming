@@ -1,14 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import avatar,token,act,head,empty,dialog_button with context %}
-{% macro member_dialog(id, title) %}
-  <dialog class="form-dialog member-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title">
-    <div class="form-dialog-head">
-      <h2 id="{{ id }}-title">{{ title }}</h2>
-      <button type="button" class="light small" data-close-dialog>关闭</button>
-    </div>
-    <div class="form-dialog-body">{{ caller() }}</div>
-  </dialog>
-{% endmacro %}
+{% from 'ui.html' import avatar,token,act,head,empty,dialog_button,member_dialog,delete_button,delete_dialog with context %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
@@ -131,6 +122,7 @@
                       <button type="button" class="light small" data-open-dialog="reset-password"
                               aria-haspopup="dialog" aria-controls="reset-password" aria-expanded="false"
                               data-user="{{ p.id }}" data-member="{{ p.nick }} · UID {{ p.uid }}">重置密码</button>
+                      {{ delete_button(p) }}
                     {% endif %}
                   </div></td>
                 {% elif show_actions %}
@@ -165,11 +157,12 @@
     </section>
   {% endfor %}
   {% if is_admin and g.user.admin_role == 'system' %}
+    {{ delete_dialog() }}
     {% call member_dialog('reset-password', '重置密码') %}
       <form method="post" class="stack">
         {{ token() }}{{ act("reset_password") }}
         <input type="hidden" name="user">
-        <b id="reset-member"></b>
+        <b data-account-name></b>
         <label>新密码
           <input type="password" name="new_password" minlength="8" maxlength="128" required
                  autocomplete="new-password" placeholder="8 至 128 个字符" autofocus>

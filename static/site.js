@@ -34,9 +34,9 @@ document.addEventListener("click", (event) => {
   if (opener) {
     const panel = byId(opener.dataset.openDialog);
     if (panel instanceof HTMLDialogElement) {
-      if (panel.id === "reset-password") {
+      if (opener.dataset.user) {
         panel.querySelector("[name=user]").value = opener.dataset.user;
-        byId("reset-member").textContent = opener.dataset.member;
+        panel.querySelector("[data-account-name]").textContent = opener.dataset.member;
       }
       opener.setAttribute("aria-expanded", "true");
       panel.addEventListener("close", () => {

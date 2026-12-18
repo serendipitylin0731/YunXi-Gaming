@@ -355,10 +355,12 @@ def routes(app):
                 pool = [
                     (place, row["user"])
                     for place, row in enumerate(board, 1)
-                    if lo <= place <= hi and row["user"] not in taken
+                    if lo <= place <= hi
+                    and row["status"] == "approved"
+                    and row["user"] not in taken
                 ]
                 if not pool:
-                    raise Invalid("这个区间内的成员已全部中奖。")
+                    raise Invalid("这个区间内没有可参与抽奖的成员。")
                 count = num(request.form.get("count"), "中奖人数", 1, len(pool))
                 rnd = one(
                     "SELECT coalesce(max(round),0)+1 n FROM prizes WHERE week=?", (key,)

@@ -61,8 +61,12 @@ def create_app(data_dir=None):
         if endpoint in ("home", "weeks_page", "week_page"):
             weeks.settle_votes()
         g.db.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
-        g.user = c.one("SELECT * FROM users WHERE id=?", (user_id,))
-        if g.user and session.get("session_version", 0) != g.user["session_version"]:
+        g.user = c.one(
+            "SELECT * FROM users WHERE id=? AND status!='deleted'", (user_id,)
+        )
+        if user_id is not None and (
+            not g.user or session.get("session_version", 0) != g.user["session_version"]
+        ):
             session.clear()
             g.user = None
         if requires_login and not g.user:

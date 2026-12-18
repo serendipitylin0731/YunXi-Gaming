@@ -304,6 +304,6 @@ def effective(week):
 
 def leaderboard(week):
     return rows(
-        "SELECT e.*,u.nick FROM entries e JOIN users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
+        "SELECT e.*,u.nick,u.status FROM entries e JOIN users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
         (week,),
     )

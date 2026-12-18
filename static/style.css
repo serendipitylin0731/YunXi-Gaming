@@ -1617,3 +1617,8 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
   .profile-summary .user-avatar { width: 64px; height: 64px; }
   .member-name { flex-wrap: wrap; gap: 4px; }
 }
+
+.review-actions { flex-wrap: wrap; }
+button.light.delete-account { color: #a03c42; border-color: #c89198; }
+:root[data-theme="dark"] button.light.delete-account { color: #ffc2c7; border-color: #995c69; }
+button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white; }

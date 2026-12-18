@@ -101,6 +101,67 @@ def replace_password(target):
     )
 
 
+def protect_last_system(target):
+    if target["admin_role"] == "system" and not one(
+        "SELECT 1 FROM users WHERE admin_role='system' AND status='approved' AND id<>?",
+        (target["id"],),
+    ):
+        raise Invalid("需保留一名系统管理员。")
+
+
+def delete_account(*, registration=False):
+    require_admin()
+    if g.user["admin_role"] != "system":
+        abort(403)
+    uid = num(request.form.get("user"), "账号")
+    target = get("users", uid)
+    allowed = ("pending", "rejected") if registration else ("approved",)
+    if target["status"] not in allowed:
+        raise Invalid("账号状态已变化，请刷新后重试。")
+    protect_last_system(target)
+    photos = rows(
+        "SELECT photo FROM entries WHERE user=? AND photo IS NOT NULL", (uid,)
+    )
+    run("DELETE FROM match_recorders WHERE user_id=?", (uid,))
+    run("DELETE FROM personal_times WHERE user_id=?", (uid,))
+    run(
+        """DELETE FROM race_times WHERE EXISTS (
+        SELECT 1 FROM games g JOIN sets s ON s.id=g.stage
+        JOIN match_drivers d ON d.match_id=s.match AND d.nick=race_times.nick
+        WHERE g.id=race_times.game_id AND d.user_id=?)""",
+        (uid,),
+    )
+    run("UPDATE match_drivers SET user_id=NULL WHERE user_id=?", (uid,))
+    # Keep original places and aggregate votes, but erase the submission proof.
+    run("UPDATE entries SET photo=NULL,passcode='' WHERE user=?", (uid,))
+    # Reserve the internal ID for historical references and stale login cookies.
+    # Reset obsolete profile columns too, on older installations.
+    legacy = {r["name"] for r in rows("PRAGMA table_info(users)")}
+    clear = "".join(f",{k}=NULL" for k in ("ace1", "ace2", "t1", "t2") if k in legacy)
+    run(
+        f"""UPDATE users SET uid='deleted:'||id,nick='已删除账号',password='',
+        session_version=session_version+1,status='deleted',role='member',admin_role='',
+        team=0,city=NULL,avatar=NULL{clear} WHERE id=?""",
+        (uid,),
+    )
+    for key in [target["avatar"], *(p["photo"] for p in photos)]:
+        if key is not None:
+            run(
+                """DELETE FROM media WHERE id=?
+                AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
+                AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
+                AND NOT EXISTS (SELECT 1 FROM users WHERE avatar=media.id)
+                AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
+                (key,),
+            )
+    if uid == g.user["id"]:
+        session.clear()
+        flash("账号已删除。")
+        return redirect(url_for("login"), code=303)
+    flash("账号已删除，原 UID 可重新注册。")
+    return redirect(request.path, code=303)
+
+
 def manage_member(action, me):
     target = get("users", num(request.form.get("user"), "成员"))
     if target["status"] != "approved":
@@ -120,15 +181,8 @@ def manage_member(action, me):
         level = request.form.get("admin_role")
         if level not in ADMIN_ROLES:
             abort(400)
-        if (
-            target["admin_role"] == "system"
-            and level != "system"
-            and not one(
-                "SELECT 1 FROM users WHERE admin_role='system' AND status='approved' AND id<>?",
-                (uid,),
-            )
-        ):
-            raise Invalid("需保留一名系统管理员。")
+        if level != "system":
+            protect_last_system(target)
         run("UPDATE users SET admin_role=? WHERE id=?", (level, uid))
     elif action == "assign":
         require_admin()
@@ -194,7 +248,7 @@ def routes(app):
     def login():
         if request.method == "POST":
             user = one(
-                "SELECT * FROM users WHERE uid=?",
+                "SELECT * FROM users WHERE uid=? AND status!='deleted'",
                 (request.form.get("uid", "").strip(),),
             )
             if not user or not check_password_hash(
@@ -288,6 +342,8 @@ def routes(app):
         require_admin()
         if request.method == "POST":
             action = request.form.get("action")
+            if section == "registration" and action == "delete_account":
+                return delete_account(registration=True)
             if section == "registration" and action in ("approve_user", "reject_user"):
                 review_account(action)
             elif section == "matches" and action in ("approve", "reject"):
@@ -301,7 +357,10 @@ def routes(app):
 
         if section == "registration":
             items = rows(
-                "SELECT id,uid,nick FROM users WHERE status='pending' ORDER BY id"
+                """SELECT id,uid,nick,status FROM users
+                   WHERE status='pending' OR (status='rejected' AND ?)
+                   ORDER BY status,id""",
+                (g.user["admin_role"] == "system",),
             )
         elif section == "matches":
             items = rows(
@@ -316,6 +375,8 @@ def routes(app):
         if request.method == "POST":
             me = member()
             action = request.form.get("action")
+            if action == "delete_account":
+                return delete_account()
             if action in ("approve_user", "reject_user"):
                 review_account(action)
             else:

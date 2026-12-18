@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token, head, empty with context %}
+{% from 'ui.html' import token, head, empty, delete_button, delete_dialog with context %}
 {% block title %}审核中心{% endblock %}
 {% block content %}
   {% call head('审核中心') %}
@@ -15,13 +15,18 @@
     {% for item in items %}
       {% if section=='registration' %}
         <div class="review-row">
-          <div><b>{{ item.nick }}</b><small>游戏 UID {{ item.uid }}</small></div>
+          <div><b>{{ item.nick }}</b><small>游戏 UID {{ item.uid }} · {{ states[item.status] }}</small></div>
+          <div class="inline review-actions">
+          {% if item.status=='pending' %}
           <form class="inline" method="post">
             {{ token() }}
             <input type="hidden" name="user" value="{{ item.id }}">
             <button name="action" value="approve_user">通过注册</button>
             <button name="action" value="reject_user" class="light">驳回</button>
           </form>
+          {% endif %}
+          {% if g.user.admin_role=='system' %}{{ delete_button(item) }}{% endif %}
+          </div>
         </div>
       {% elif section=='matches' %}
         <div class="review-row" id="match-{{ item.id }}">
@@ -41,4 +46,5 @@
       {{ empty('暂无待处理项目', '', 'review') }}
     {% endfor %}
   </section>
+  {% if section=='registration' and g.user.admin_role=='system' %}{{ delete_dialog() }}{% endif %}
 {% endblock %}
