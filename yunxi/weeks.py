@@ -324,17 +324,24 @@ def routes(app):
                 previous = one(
                     "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)
                 )
-                photo = upload()
+                code = field("passcode", "口令码", 512, optional=True)
+                photo = upload(optional=True)
+                method = request.form.get("proof_type", "code" if code else "qr")
+                if not (
+                    (method == "qr" and photo and not code)
+                    or (method == "code" and code and not photo)
+                ):
+                    raise Invalid("请上传二维码图片或填写口令码，二选一。")
                 if week["deadline"] <= now():
                     raise Invalid("本期提交已经截止。")
                 run(
-                    """INSERT INTO entries VALUES(?,?,?,?,?,?) ON CONFLICT(week,user) DO UPDATE SET
-                       time=excluded.time,ticks=excluded.ticks,photo=excluded.photo,updated=excluded.updated""",
-                    (key, uid, value, ticks, photo, now()),
+                    """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode) VALUES(?,?,?,?,?,?,?) ON CONFLICT(week,user) DO UPDATE SET
+                       time=excluded.time,ticks=excluded.ticks,photo=excluded.photo,updated=excluded.updated,passcode=excluded.passcode""",
+                    (key, uid, value, ticks, photo, now(), code or None),
                 )
-                if previous:
+                if previous and previous["photo"]:
                     run("DELETE FROM media WHERE id=?", (previous["photo"],))
-                flash("成绩和截图已保存。")
+                flash("成绩和凭证已保存。")
             elif action == "raffle" and state == "closed":
                 board = leaderboard(key)
                 if not board:

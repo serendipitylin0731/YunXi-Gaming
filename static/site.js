@@ -544,3 +544,21 @@ if (aceForm) {
     showBest();
   }
 }
+
+const proofType = byId("proof-type");
+if (proofType) {
+  const { photo, passcode } = proofType.form.elements;
+  function syncProofType() {
+    for (const input of [photo, passcode]) {
+      const active = input === (proofType.value === "qr" ? photo : passcode);
+      input.disabled = !active;
+      input.required = active;
+      input.closest("label").hidden = !active;
+    }
+  }
+  proofType.addEventListener("change", syncProofType);
+  syncProofType();
+}
+for (const code of document.querySelectorAll("[data-share-code]")) {
+  code.addEventListener("click", () => code.select());
+}

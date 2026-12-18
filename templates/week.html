@@ -20,7 +20,7 @@
       {{ badge(states[state]) }}
       {% if is_admin %}
         {% if state=='vote' %}{{ dialog_button('change-week-deadline', '调整截止时间') }}{% endif %}
-        <form method="post" data-confirm="确定删除这期周作业？投票、成绩、截图及抽奖记录会一起删除，无法撤销。">
+        <form method="post" data-confirm="确定删除这期周作业？投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
           {{ token() }}{{ act('delete') }}
           <button class="small light">删除作业</button>
         </form>
@@ -128,13 +128,15 @@
             {{ token() }}
             {{ act("submit") }}
             <label>成绩{{ timeinput("time") }}</label>
-            <label>
-              成绩截图<input type="file"
-                         name="photo"
-                         accept="image/png,image/jpeg,image/webp"
-                         required>
+            <label>提交凭证
+              <select name="proof_type" id="proof-type">
+                <option value="qr">二维码图片</option>
+                <option value="code">口令码</option>
+              </select>
             </label>
-            <small>重复提交会替换此前的成绩和截图。</small>
+            <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+            <label>口令码<input name="passcode" maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
+            <small>凭证可在作业榜单中查看。重复提交会替换此前的成绩和凭证。</small>
             <button>提交成绩</button>
           </form>
         {% endcall %}

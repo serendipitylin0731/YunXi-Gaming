@@ -95,8 +95,19 @@ def setup(path):
 
     with closing(connect(path)) as db, db:
         db.execute("PRAGMA journal_mode=WAL")
-        db.executescript((ROOT / "yunxi/schema.sql").read_text())
+        schema = (ROOT / "yunxi/schema.sql").read_text()
+        db.executescript(schema)
         db.execute("BEGIN IMMEDIATE")
+        if "passcode" not in {
+            r["name"] for r in db.execute("PRAGMA table_info(entries)")
+        }:
+            # Older entries required a photo. Preserve those images and their timestamps.
+            db.execute("ALTER TABLE entries RENAME TO old_entries")
+            start = schema.index("CREATE TABLE IF NOT EXISTS entries(")
+            db.execute(schema[start : schema.index(";", start)])
+            db.execute("""INSERT INTO entries(week,user,time,ticks,photo,updated)
+                          SELECT week,user,time,ticks,photo,updated FROM old_entries""")
+            db.execute("DROP TABLE old_entries")
         if "admin_role" not in {
             r["name"] for r in db.execute("PRAGMA table_info(users)")
         }:
@@ -143,6 +154,7 @@ def setup(path):
                 ),
             )
 
+        db.execute("UPDATE maps SET stars=3 WHERE name='夜游潇湘' AND stars=4")
         migrate(db)
 
 

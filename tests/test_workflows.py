@@ -1002,6 +1002,24 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, path, action="delete")
         self.assertNotIn("1.09.00", self.admin.get("/maps/3").get_data(as_text=True))
 
+    def test_weekly_proof_replacement(self):
+        self.post(self.admin, "/weeks", title="提交凭证", deadline="2099-12-15T20:00", map=3)
+        path = "/weeks/1"
+        fields = dict(action="submit", time="1.01.02")
+        self.post(self.admin, path, **fields, proof_type="qr", photo=photo())
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 1)
+        for invalid in (dict(passcode="   "), dict(passcode="X", photo=photo())):
+            self.post(self.admin, path, **fields, proof_type="code", **invalid)
+            self.assertIsNotNone(self.scalar("SELECT photo FROM entries"))
+        code = "分享口令0123"
+        self.post(self.admin, path, **fields, proof_type="code", passcode=code)
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+        self.assertIn(code, self.admin.get(path).get_data(as_text=True))
+        self.assertNotIn(code, self.app.test_client().get("/").get_data(as_text=True))
+        self.post(self.admin, path, **fields, proof_type="qr", photo=photo())
+        self.assertIsNone(self.scalar("SELECT passcode FROM entries"))
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 1)
+
     def test_manual_week_driver_best(self):
         self.post(
             self.admin,

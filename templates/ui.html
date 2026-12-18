@@ -83,7 +83,7 @@
             <th>车手</th>
             <th>成绩</th>
             {% if proof %}
-              <th>截图</th>
+              <th>凭证</th>
             {% endif %}
           </tr>
         </thead>
@@ -97,9 +97,13 @@
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>
+                  {% if e.passcode %}
+                    <input readonly aria-label="{{ e.nick }}的口令码" value="{{ e.passcode }}" data-share-code>
+                  {% else %}
                   <a href="{{ url_for('media',key=e.photo) }}"
                      target="_blank"
-                     rel="noopener">查看截图</a>
+                     rel="noopener">查看图片</a>
+                  {% endif %}
                 </td>
               {% endif %}
             </tr>
