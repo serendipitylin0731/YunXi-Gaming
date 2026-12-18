@@ -11,7 +11,8 @@
         {{ g.user.uid }}
         </b>
       </span>
-      <span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>
+      {% if g.user.team or not g.user.admin_role %}<span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>{% endif %}
+      {% if g.user.admin_role %}<span>管理员队伍 · {{ admin_roles[g.user.admin_role] }}</span>{% endif %}
       <span>{{ states[g.user.status] }}</span>
     </div>
     {% if g.user.status=="approved" %}

@@ -105,34 +105,37 @@ def delete_week(key):
 
 
 def routes(app):
-    @app.route("/weeks", methods=["GET", "POST"])
+    @app.post("/weeks")
+    @app.route("/weeks/new", methods=["GET", "POST"])
+    def new_week():
+        require_admin()
+        if request.method == "GET":
+            return render_template("new_week.html", maps=ordered_maps(weekly=True))
+        deadline = date_input("deadline")
+        if deadline <= now():
+            raise Invalid("截止时间需晚于当前时间。")
+        selected = request.form.get("map")
+        map_id = weekly_map(selected)["id"] if selected else None
+        key = run(
+            "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
+            (
+                field("title", "作业名称"),
+                deadline,
+                "open" if map_id else "draft",
+                map_id,
+            ),
+        ).lastrowid
+        return redirect(url_for("week_page", key=key))
+
+    @app.get("/weeks")
     def weeks_page():
-        if request.method == "POST":
-            require_admin()
-            deadline = date_input("deadline")
-            if deadline <= now():
-                raise Invalid("截止时间需晚于当前时间。")
-            selected = request.form.get("map")
-            map_id = weekly_map(selected)["id"] if selected else None
-            key = run(
-                "INSERT INTO weeks(title,deadline,state,map) VALUES(?,?,?,?)",
-                (
-                    field("title", "作业名称"),
-                    deadline,
-                    "open" if map_id else "draft",
-                    map_id,
-                ),
-            ).lastrowid
-            return redirect(url_for("week_page", key=key))
         weeks = rows(
             """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id) total
                       FROM weeks w LEFT JOIN maps m ON m.id=w.map
                       WHERE w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
             (admin(),),
         )
-        return render_template(
-            "weeks.html", weeks=weeks, maps=ordered_maps(weekly=True) if admin() else []
-        )
+        return render_template("weeks.html", weeks=weeks)
 
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):

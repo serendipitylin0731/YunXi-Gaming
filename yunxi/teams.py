@@ -4,8 +4,8 @@ from flask import abort, flash, g, redirect, render_template, request, session, 
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .core import (
+    ADMIN_ROLES,
     ROLES,
-    TEAMS,
     Invalid,
     admin,
     field,
@@ -29,29 +29,99 @@ def validate_account(uid, nick, password):
         raise Invalid("昵称限 1 至 30 个字符，密码限 8 至 128 个字符。")
 
 
-def controls(team, review=False, invite=False):
-    if admin():
-        return True
-    if team not in (1, 2):
-        return False
+def controls(team, adding=False):
     user = g.user
-    if not user or not user["city"] or user["status"] != "approved":
+    if (
+        team not in (1, 2)
+        or not user
+        or not user["city"]
+        or user["status"] != "approved"
+    ):
         return False
-    if user["role"] == "captain":
-        return team == user["team"]
-    if user["role"] == "examiner" and not invite:
-        return team == user["team"] or (review and user["team"] == 1 and team == 2)
-    return False
+    return (
+        admin()
+        or (user["role"] in ("captain", "examiner") and user["team"] == team)
+        or (adding and user["role"] == "examiner" and user["team"] == 1 and team == 2)
+    )
 
 
-def move(uid, team):
-    run(
-        """UPDATE users SET team=?, role=CASE WHEN role IN ('captain','examiner') THEN 'member' ELSE role END WHERE id=?""",
-        (team, uid),
+def can_add(target, team):
+    if (
+        not controls(team, adding=True)
+        or target["status"] != "approved"
+        or target["team"] == team
+    ):
+        return False
+    if admin():
+        return target["admin_role"] != "system" or g.user["admin_role"] == "system"
+    if target["admin_role"] or target["role"] != "member":
+        return False
+    return target["team"] == 0 or (
+        g.user["role"] == "captain" and team == 1 and target["team"] == 2
     )
-    run(
-        "UPDATE requests SET state='cancelled' WHERE user=? AND state='pending'", (uid,)
+
+
+def can_remove(target):
+    if not controls(target["team"]):
+        return False
+    if admin():
+        return target["admin_role"] != "system" or g.user["admin_role"] == "system"
+    return not target["admin_role"] and (
+        target["role"] == "member"
+        or (g.user["role"] == "captain" and target["role"] == "examiner")
     )
+
+
+def manage_member(action, me):
+    target = get("users", num(request.form.get("user"), "成员"))
+    if target["status"] != "approved":
+        abort(403)
+    uid = target["id"]
+    role = request.form.get("role")
+    if action == "set_admin":
+        require_admin()
+        if me["admin_role"] != "system":
+            abort(403)
+        level = request.form.get("admin_role")
+        if level not in ADMIN_ROLES:
+            abort(400)
+        if (
+            target["admin_role"] == "system"
+            and level != "system"
+            and not one(
+                "SELECT 1 FROM users WHERE admin_role='system' AND status='approved' AND id<>?",
+                (uid,),
+            )
+        ):
+            raise Invalid("需保留一名系统管理员。")
+        run("UPDATE users SET admin_role=? WHERE id=?", (level, uid))
+    elif action == "assign":
+        require_admin()
+        if me["admin_role"] != "system" and target["admin_role"]:
+            abort(403)
+        dest = num(request.form.get("team"), "队伍", 0, 2)
+        if role not in ROLES or (role != "member" and not dest):
+            raise Invalid("队长和考官须归属一队或二队。")
+        run("UPDATE users SET team=?, role=? WHERE id=?", (dest, role, uid))
+    elif action == "set_examiner":
+        if not (
+            me["role"] == "captain"
+            and me["team"] in (1, 2)
+            and target["team"] == me["team"]
+            and not target["admin_role"]
+            and target["role"] in ("examiner", "member")
+        ):
+            abort(403)
+        if role not in ("examiner", "member"):
+            abort(400)
+        run("UPDATE users SET role=? WHERE id=?", (role, uid))
+    elif action in ("add", "remove"):
+        dest = num(request.form.get("team"), "队伍", 1, 2) if action == "add" else 0
+        if not (can_add(target, dest) if dest else can_remove(target)):
+            abort(403)
+        run("UPDATE users SET team=?, role='member' WHERE id=?", (dest, uid))
+    else:
+        abort(400)
 
 
 def review_account(action):
@@ -63,22 +133,6 @@ def review_account(action):
         "UPDATE users SET status=? WHERE id=?",
         ("approved" if action == "approve_user" else "rejected", target["id"]),
     )
-
-
-def review_team_request(action, actor):
-    item = get("requests", num(request.form.get("item"), "申请"))
-    if item["state"] != "pending":
-        raise Invalid("该请求已经处理。")
-    if item["kind"] == "apply" and not controls(item["team"], review=True):
-        abort(403)
-    if item["kind"] == "invite" and item["user"] != actor["id"]:
-        abort(403)
-    run(
-        "UPDATE requests SET state=? WHERE id=?",
-        ("approved" if action == "accept" else "rejected", item["id"]),
-    )
-    if action == "accept":
-        move(item["user"], item["team"])
 
 
 def routes(app):
@@ -152,24 +206,18 @@ def routes(app):
 
     @app.get("/reviews")
     def review_index():
-        member()
-        return redirect(
-            url_for("reviews", section="registration" if admin() else "team")
-        )
+        require_admin()
+        return redirect(url_for("reviews", section="registration"))
 
     @app.route("/reviews/<section>", methods=["GET", "POST"])
     def reviews(section):
-        me = member()
-        if section not in ("registration", "team", "matches"):
+        if section not in ("registration", "matches"):
             abort(404)
-        if section != "team":
-            require_admin()
+        require_admin()
         if request.method == "POST":
             action = request.form.get("action")
             if section == "registration" and action in ("approve_user", "reject_user"):
                 review_account(action)
-            elif section == "team" and action in ("accept", "reject"):
-                review_team_request(action, me)
             elif section == "matches" and action in ("approve", "reject"):
                 review_match(
                     get("matches", num(request.form.get("match"), "比赛")), action
@@ -189,20 +237,7 @@ def routes(app):
                    FROM matches m JOIN users u ON u.id=m.owner
                    WHERE m.state='pending' ORDER BY m.start,m.id"""
             )
-        else:
-            pending = rows(
-                """SELECT r.*,u.nick FROM requests r JOIN users u ON u.id=r.user
-                   WHERE r.state='pending' ORDER BY r.id"""
-            )
-            items = [
-                row
-                for row in pending
-                if row["user"] == me["id"]
-                or (row["kind"] == "apply" and controls(row["team"], review=True))
-            ]
-        return render_template(
-            "reviews.html", section=section, items=items, controls=controls
-        )
+        return render_template("reviews.html", section=section, items=items)
 
     @app.route("/team", methods=["GET", "POST"])
     def team():
@@ -211,101 +246,24 @@ def routes(app):
             action = request.form.get("action")
             if action in ("approve_user", "reject_user"):
                 review_account(action)
-            elif action == "assign":
-                require_admin()
-                target = get("users", num(request.form.get("user"), "用户"))
-                role = request.form.get("role")
-                dest = num(request.form.get("team"), "队伍", 0, len(TEAMS) - 1)
-                if (
-                    target["status"] != "approved"
-                    or role not in ROLES
-                    or (role in ("captain", "examiner") and dest not in (1, 2))
-                ):
-                    raise Invalid(
-                        "请选择有效职务，账号须已审核，队长和考官须归属一队或二队。"
-                    )
-                if me["role"] != "system" and (
-                    role in ("system", "admin") or target["role"] in ("system", "admin")
-                ):
-                    abort(403)
-                if (
-                    target["role"] == "system"
-                    and role != "system"
-                    and one(
-                        "SELECT count(*) n FROM users WHERE role='system' AND status='approved'"
-                    )["n"]
-                    <= 1
-                ):
-                    raise Invalid("需保留一名系统管理员。")
-                if target["team"] != dest:
-                    move(target["id"], dest)
-                run("UPDATE users SET role=? WHERE id=?", (role, target["id"]))
-            elif action in ("apply", "invite"):
-                team_no = num(request.form.get("team"), "队伍", 1, len(TEAMS) - 1)
-                target = (
-                    get("users", num(request.form.get("user"), "成员"))
-                    if action == "invite"
-                    else me
-                )
-                if action == "invite" and not controls(team_no, invite=True):
-                    abort(403)
-                if (
-                    target["team"] == team_no
-                    or target["status"] != "approved"
-                    or (
-                        action == "invite"
-                        and target["team"]
-                        and (target["team"], team_no) != (2, 1)
-                        and not admin()
-                    )
-                ):
-                    raise Invalid("该成员当前无法加入此队。")
-                if one(
-                    "SELECT id FROM requests WHERE user=? AND team=? AND kind=? AND state='pending'",
-                    (target["id"], team_no, action),
-                ):
-                    raise Invalid("该请求已经在待处理列表中。")
-                run(
-                    "INSERT INTO requests(user,team,kind) VALUES(?,?,?)",
-                    (target["id"], team_no, action),
-                )
-            elif action in ("accept", "reject"):
-                review_team_request(action, me)
-            elif action == "set_examiner":
-                target = get("users", num(request.form.get("user"), "成员"))
-                if not (
-                    me["role"] == "captain"
-                    and me["team"] in (1, 2)
-                    and target["team"] == me["team"]
-                    and target["status"] == "approved"
-                    and target["role"] in ("examiner", "member")
-                ):
-                    abort(403)
-                role = request.form.get("role")
-                if role not in ("examiner", "member"):
-                    abort(400)
-                run("UPDATE users SET role=? WHERE id=?", (role, target["id"]))
-            elif action == "remove":
-                target = get("users", num(request.form.get("user"), "成员"))
-                if (
-                    not target["team"]
-                    or not controls(target["team"])
-                    or (
-                        not admin()
-                        and target["role"] != "member"
-                        and not (
-                            me["role"] == "captain" and target["role"] == "examiner"
-                        )
-                    )
-                    or (target["role"] == "system" and me["role"] != "system")
-                ):
-                    abort(403)
-                move(target["id"], 0)
             else:
-                abort(400)
+                manage_member(action, me)
             flash("车队记录已更新。")
             return redirect(url_for("team"))
         people = rows(
             """SELECT u.*,a.name a1,b.name a2 FROM users u LEFT JOIN maps a ON a.id=u.ace1 LEFT JOIN maps b ON b.id=u.ace2 WHERE u.status='approved' ORDER BY u.team,u.nick"""
         )
-        return render_template("team.html", people=people, controls=controls)
+        groups = {
+            1: [p for p in people if p["team"] == 1],
+            2: [p for p in people if p["team"] == 2],
+            3: [p for p in people if p["admin_role"]],
+            0: [p for p in people if not p["team"] and not p["admin_role"]],
+        }
+        return render_template(
+            "team.html",
+            groups=groups,
+            people=people,
+            controls=controls,
+            can_add=can_add,
+            can_remove=can_remove,
+        )

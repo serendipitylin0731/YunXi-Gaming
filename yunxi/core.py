@@ -14,9 +14,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parent.parent
 TAGS = ("怀旧", "水图", "联赛", "巅峰赛", "道具")
-ROLES = {
+ADMIN_ROLES = {
+    "": "无",
     "system": "系统管理员",
     "admin": "普通管理员",
+}
+ROLES = {
     "captain": "队长",
     "examiner": "考官",
     "member": "成员",
@@ -92,6 +95,21 @@ def setup(path):
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript((ROOT / "yunxi/schema.sql").read_text())
         db.execute("BEGIN IMMEDIATE")
+        if "admin_role" not in {
+            r["name"] for r in db.execute("PRAGMA table_info(users)")
+        }:
+            db.execute(
+                "ALTER TABLE users ADD COLUMN admin_role TEXT NOT NULL DEFAULT ''"
+            )
+            db.execute("""UPDATE users SET admin_role=role, role='member'
+                          WHERE role IN ('system','admin')""")
+            db.execute("UPDATE users SET team=0 WHERE team=3")
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='requests'"
+            ).fetchone():
+                db.execute(
+                    "UPDATE requests SET state='cancelled' WHERE state='pending'"
+                )
         columns = {row["name"] for row in db.execute("PRAGMA table_info(maps)")}
         if "catalog_order" not in columns:
             db.execute("ALTER TABLE maps ADD COLUMN catalog_order INTEGER")
@@ -165,7 +183,7 @@ def admin():
         g.user
         and g.user["status"] == "approved"
         and g.user["city"]
-        and g.user["role"] in ("system", "admin")
+        and g.user["admin_role"] in ("system", "admin")
     )
 
 

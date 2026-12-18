@@ -3,28 +3,15 @@
 {% block title %}车队成员{% endblock %}
 {% block content %}
   {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
-    {% if g.user and g.user.city %}<a class="button" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
+    {% if is_admin %}<a class="button" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
   {% endcall %}
-  {% for number in range(1,teams|length)|list + [0] %}
-    {% set members = people|selectattr('team','equalto',number)|list %}
+  {% for number, members in groups.items() %}
+    {% set manage = is_admin or controls(number) %}
+    {% set adding = controls(number, adding=true) %}
     <section class="panel">
       <div class="panel-head">
-        <h2>
-          {{ teams[number] }} <span class="count">{{ members|length }}</span>
-        </h2>
-        <div class="inline">
-        {% if number and controls(number,invite=true) %}
-          {{ dialog_button('invite-team-'~number, '发送入队邀请') }}
-        {% endif %}
-        {% if number and g.user and g.user.city and g.user.team!=number %}
-          <form method="post">
-            {{ token() }}
-            {{ act("apply") }}
-            <input type="hidden" name="team" value="{{ number }}">
-            <button class="small">申请加入</button>
-          </form>
-        {% endif %}
-        </div>
+        <h2>{{ teams[number] }} <span class="count">{{ members|length }}</span></h2>
+        {% if adding %}{{ dialog_button('add-team-'~number, '添加成员') }}{% endif %}
       </div>
       {% if members %}
         <div class="table-wrap">
@@ -35,7 +22,7 @@
                 <th>职务</th>
                 <th>11城</th>
                 <th>王图纪录</th>
-                {% if is_admin or controls(number) %}
+                {% if manage %}
                   <th>成员管理</th>
                 {% endif %}
               </tr>
@@ -48,7 +35,13 @@
                       {{ p.nick }}
                     </b>
                   </td>
-                  <td>{{ roles[p.role] }}</td>
+                  <td>
+                    {% if number == 3 %}
+                      {{ admin_roles[p.admin_role] }}{% if p.team %} · {{ teams[p.team] }}{{ roles[p.role] }}{% endif %}
+                    {% else %}
+                      {{ roles[p.role] }}{% if p.admin_role %} · {{ admin_roles[p.admin_role] }}{% endif %}
+                    {% endif %}
+                  </td>
                   <td class="digits">{{ p.city or '待登记' }}</td>
                   <td>
                     {% if p.city %}
@@ -57,25 +50,44 @@
                       {{ p.a2 }} · {{ p.t2 }}
               {% else %}待登记{% endif %}
                 </td>
-                {% if is_admin or controls(number) %}
+                {% if manage %}
                   <td>
-                    {% if is_admin and (g.user.role=="system" or p.role not in ("admin","system")) %}
-                      {{ dialog_button('assign-role-'~p.id, '调整职务') }}
-                      {% call form_dialog('assign-role-'~p.id, '调整职务 · '~p.nick) %}
+                    {% set key = number ~ '-' ~ p.id %}
+                    {% if is_admin and g.user.admin_role == 'system' %}
+                      {{ dialog_button('admin-'~key, '管理员身份') }}
+                      {% call form_dialog('admin-'~key, '管理员身份 · '~p.nick) %}
+                        <form class="stack" method="post">
+                          {{ token() }}{{ act("set_admin") }}
+                          <input type="hidden" name="user" value="{{ p.id }}">
+                          <label>管理员身份
+                            <select name="admin_role">
+                              {% for k,v in admin_roles.items() %}
+                                <option value="{{ k }}" {% if p.admin_role==k %}selected{% endif %}>{{ v }}</option>
+                              {% endfor %}
+                            </select>
+                          </label>
+                          <small>管理员自动列入管理员队伍，原队伍和职务保持不变。</small>
+                          <button>保存</button>
+                        </form>
+                      {% endcall %}
+                    {% endif %}
+                    {% if is_admin and (g.user.admin_role=='system' or not p.admin_role) %}
+                      {{ dialog_button('assign-role-'~key, '调整职务') }}
+                      {% call form_dialog('assign-role-'~key, '调整职务 · '~p.nick) %}
                         <form class="stack" method="post">
                           {{ token() }}
                           {{ act("assign") }}
                           <input type="hidden" name="user" value="{{ p.id }}">
                           <label>
                             职务<select name="role">
-                            {% for k,v in roles.items() if g.user.role=='system' or k not in ('admin','system') %}
+                            {% for k,v in roles.items() %}
                               <option value="{{ k }}" {% if p.role==k %}selected{% endif %}>{{ v }}</option>
                             {% endfor %}
                             </select>
                           </label>
                           <label>
                             归属队伍<select name="team">
-                            {% for t in teams %}
+                            {% for t in teams[:3] %}
                               <option value="{{ loop.index0 }}"
                                       {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>
                             {% endfor %}
@@ -86,7 +98,7 @@
                         </form>
                       {% endcall %}
                     {% endif %}
-                    {% if g.user and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
+                    {% if not is_admin and not p.admin_role and g.user.role=="captain" and g.user.team==number and p.role in ("member","examiner") %}
                       <form method="post">
                         {{ token() }}{{ act("set_examiner") }}
                         <input type="hidden" name="user" value="{{ p.id }}">
@@ -94,8 +106,8 @@
                         <button class="textbtn">{{ '卸任考官' if p.role=='examiner' else '任命考官' }}</button>
                       </form>
                     {% endif %}
-                    {% if number and (is_admin or p.role=="member" or (g.user.role=="captain" and p.role=="examiner")) and (p.role!="system" or g.user.role=="system") %}
-                      <form method="post" data-confirm="确定将该成员移回未识别队伍？">
+                    {% if number in (1,2) and can_remove(p) %}
+                      <form method="post" data-confirm="确定将该成员移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。">
                         {{ token() }}
                         {{ act("remove") }}
                         <input type="hidden" name="user" value="{{ p.id }}">
@@ -112,20 +124,21 @@
       {% else %}
         {{ empty('暂无成员', '', 'people') }}
       {% endif %}
-      {% if number and controls(number,invite=true) %}
-        {% call form_dialog('invite-team-'~number, '发送入队邀请 · '~teams[number]) %}
+      {% if adding %}
+        {% call form_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}
           <form method="post" class="stack">
-            {{ token() }}
-            {{ act("invite") }}
+            {{ token() }}{{ act("add") }}
             <input type="hidden" name="team" value="{{ number }}">
-            <label>
-              成员<select name="user" required>
-              {% for p in people if p.team!=number and (not p.team or (number==1 and p.team==2) or is_admin) %}
-                <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] }}</option>
-              {% endfor %}
+            <label>选择成员
+              <select name="user" required>
+                <option value="">请选择成员</option>
+                {% for p in people if can_add(p, number) %}
+                  <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] if p.team else '未分队' }} · {{ roles[p.role] }}</option>
+                {% endfor %}
               </select>
             </label>
-            <button>发送邀请</button>
+            <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
+            <button>确认加入{{ teams[number] }}</button>
           </form>
         {% endcall %}
       {% endif %}

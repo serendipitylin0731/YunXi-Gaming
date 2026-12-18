@@ -117,6 +117,7 @@ def create_app(data_dir=None):
             is_admin=c.admin(),
             teams=c.TEAMS,
             roles=c.ROLES,
+            admin_roles=c.ADMIN_ROLES,
             states=c.STATES,
             tags=c.TAGS,
             time_example=c.TIME_EXAMPLE,
@@ -180,7 +181,7 @@ def create_app(data_dir=None):
             if db.execute("SELECT id FROM users WHERE uid=?", (uid,)).fetchone():
                 raise click.ClickException("该 UID 已存在。")
             db.execute(
-                "INSERT INTO users(uid,nick,password,role,status) VALUES(?,?,?,'system','approved')",
+                "INSERT INTO users(uid,nick,password,admin_role,status) VALUES(?,?,?,'system','approved')",
                 (uid, nick, generate_password_hash(password)),
             )
         click.echo("系统管理员已创建。首次登录后请登记成绩。")

@@ -1,16 +1,14 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token, head, empty, badge with context %}
+{% from 'ui.html' import token, head, empty with context %}
 {% block title %}审核中心{% endblock %}
 {% block content %}
   {% call head('审核中心') %}
     <a class="button light" href="{{ url_for('team') }}">车队成员</a>
   {% endcall %}
   <nav class="review-tabs inline" aria-label="审核类别">
-    {% for key, label in [('registration', '注册审核'), ('team', '入队申请与邀请'), ('matches', '赛事审核')] %}
-      {% if is_admin or key=='team' %}
+    {% for key, label in [('registration', '注册审核'), ('matches', '赛事审核')] %}
         <a href="{{ url_for('reviews', section=key) }}" class="button {{ '' if key==section else 'light' }}"
            {% if key==section %}aria-current="page"{% endif %}>{{ label }}</a>
-      {% endif %}
     {% endfor %}
   </nav>
   <section class="panel">
@@ -37,20 +35,6 @@
             <button name="action" value="approve">通过</button>
             <button name="action" value="reject" class="light">驳回</button>
           </form>
-        </div>
-      {% else %}
-        <div class="review-row">
-          <div><b>{{ item.nick }}</b><small>{{ teams[item.team] }} · {{ '入队申请' if item.kind=='apply' else '入队邀请' }}</small></div>
-          {% if (item.kind=='invite' and item.user==g.user.id) or (item.kind=='apply' and controls(item.team,review=true)) %}
-            <form class="inline" method="post">
-              {{ token() }}
-              <input type="hidden" name="item" value="{{ item.id }}">
-              <button name="action" value="accept">同意</button>
-              <button name="action" value="reject" class="light">拒绝</button>
-            </form>
-          {% else %}
-            {{ badge('待处理') }}
-          {% endif %}
         </div>
       {% endif %}
     {% else %}

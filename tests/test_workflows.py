@@ -129,13 +129,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(racer.get("/reviews/registration").status_code, 403)
         self.assertEqual(racer.get("/reviews/matches").status_code, 403)
 
-        self.post(racer, "/team", action="apply", team=2)
-        item = self.scalar("SELECT id FROM requests WHERE user=?", uid)
+        self.assertEqual(self.admin.get("/reviews/team").status_code, 404)
+        self.assertEqual(racer.get("/reviews").status_code, 403)
         self.assertEqual(
-            self.post(racer, "/reviews/team", action="accept", item=item).status_code,
-            403,
+            self.post(racer, "/team", action="add", user=uid, team=2).status_code, 403
         )
-        self.post(self.admin, "/reviews/team", action="accept", item=item)
+        self.post(self.admin, "/team", action="add", user=uid, team=2)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", uid), 2)
 
         self.post(
@@ -362,9 +361,7 @@ class Workflows(unittest.TestCase):
             role="examiner",
             team=1,
         )
-        self.post(waiting, "/team", action="apply", team=2)
-        item = self.scalar("SELECT id FROM requests")
-        self.post(examiner, "/team", action="accept", item=item)
+        self.post(examiner, "/team", action="add", user=key, team=2)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", key), 2)
         self.assertEqual(
             self.post(examiner, "/team", action="remove", user=key).status_code, 403
@@ -378,97 +375,99 @@ class Workflows(unittest.TestCase):
             team=1,
             role="captain",
         )
-        self.post(captain, "/team", action="invite", user=key, team=1)
-        invite = self.scalar("SELECT id FROM requests WHERE kind='invite'")
-        self.assertEqual(
-            self.post(examiner, "/team", action="accept", item=invite).status_code, 403
-        )
-        self.post(waiting, "/team", action="accept", item=invite)
+        self.post(captain, "/team", action="add", user=key, team=1)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", key), 1)
         self.post(captain, "/team", action="remove", user=key)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", key), 0)
-        self.post(
-            self.admin, "/team", action="assign", user=captain_id, team=1, role="admin"
-        )
-        self.assertEqual(
-            self.post(
-                captain, "/team", action="assign", user=key, team=1, role="admin"
-            ).status_code,
-            403,
-        )
         self.assertEqual(
             captain.post("/team", data={"action": "approve_user"}).status_code, 400
         )
 
-    def test_admin_team_membership_and_review(self):
-        applicant_id, applicant = self.person("1002", "申请车手")
-        officer_id, officer = self.person("1003", "一队干事")
-        self.post(applicant, "/team", action="apply", team=3)
-        request_id = self.scalar("SELECT id FROM requests WHERE team=3")
-        for role in ("captain", "examiner"):
-            self.post(
-                self.admin, "/team", action="assign", user=officer_id, role=role, team=1
-            )
-            self.assertEqual(
-                self.post(
-                    officer, "/team", action="accept", item=request_id
-                ).status_code,
-                403,
-            )
-            self.assertEqual(
-                self.post(
-                    officer, "/team", action="invite", user=applicant_id, team=3
-                ).status_code,
-                403,
-            )
-
-        self.post(self.admin, "/team", action="accept", item=request_id)
-        self.assertIn(
-            "管理员队伍 · 成员", applicant.get("/account").get_data(as_text=True)
+    def test_independent_admin_membership(self):
+        uid, officer = self.person("1002", "兼任车手")
+        self.post(
+            self.admin, "/team", action="assign", user=uid, team=1, role="captain"
         )
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        info = "SELECT team,role,admin_role FROM users WHERE id=?"
+        self.assertEqual(
+            tuple(self.db.execute(info, (uid,)).fetchone()), (1, "captain", "admin")
+        )
+        page = self.admin.get("/team").get_data(as_text=True)
+        self.assertIn("队长 · 普通管理员", page)
+        self.assertIn("普通管理员 · 一队队长", page)
+        self.assertNotIn("申请加入", page)
+        self.assertEqual(officer.get("/reviews/registration").status_code, 200)
         self.assertEqual(
             self.post(
-                applicant, "/team", action="approve_user", user=officer_id
+                officer, "/team", action="set_admin", user=uid, admin_role="system"
             ).status_code,
             403,
         )
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="")
         self.assertEqual(
-            self.post(officer, "/team", action="remove", user=applicant_id).status_code,
-            403,
+            tuple(self.db.execute(info, (uid,)).fetchone()), (1, "captain", "")
         )
-        self.post(
-            self.admin,
-            "/team",
-            action="assign",
-            user=applicant_id,
-            role="captain",
-            team=3,
-        )
+        self.assertEqual(officer.get("/reviews").status_code, 403)
+        self.post(self.admin, "/team", action="set_admin", user=1, admin_role="")
         self.assertEqual(
-            self.scalar("SELECT role FROM users WHERE id=?", applicant_id), "member"
+            self.scalar("SELECT admin_role FROM users WHERE id=1"), "system"
+        )
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        self.post(self.admin, "/team", action="remove", user=uid)
+        self.assertEqual(
+            tuple(self.db.execute(info, (uid,)).fetchone()), (0, "member", "admin")
         )
 
-        self.post(self.admin, "/team", action="invite", user=officer_id, team=3)
-        invite_id = self.scalar(
-            "SELECT id FROM requests WHERE team=3 AND kind='invite'"
+    def test_legacy_admin_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "yunxi.sqlite3"
+            with closing(connect(path)) as db:
+                db.executescript("""
+                    CREATE TABLE users(id INTEGER PRIMARY KEY,role TEXT,team INTEGER);
+                    INSERT INTO users VALUES (1,'system',3),(2,'admin',2),(3,'examiner',1),(4,'member',3);
+                    CREATE TABLE requests(state TEXT);
+                    INSERT INTO requests VALUES ('pending'),('approved');
+                """)
+                setup(path)
+                setup(path)
+                self.assertEqual(
+                    list(
+                        map(
+                            tuple,
+                            db.execute(
+                                "SELECT role,admin_role,team FROM users ORDER BY id"
+                            ),
+                        )
+                    ),
+                    [
+                        ("member", "system", 0),
+                        ("member", "admin", 2),
+                        ("examiner", "", 1),
+                        ("member", "", 0),
+                    ],
+                )
+                self.assertEqual(
+                    db.execute(
+                        "SELECT count(*) FROM requests WHERE state='pending'"
+                    ).fetchone()[0],
+                    0,
+                )
+
+    def test_new_week_settings_page(self):
+        listing = self.admin.get("/weeks").get_data(as_text=True)
+        self.assertIn('href="/weeks/new"', listing)
+        self.assertNotIn('id="create-week"', listing)
+        page = self.admin.get("/weeks/new").get_data(as_text=True)
+        self.assertIn('href="/weeks" data-page-back', page)
+        self.assertIn('name="deadline"', page)
+        _, racer = self.person("1002", "车手")
+        self.assertEqual(racer.get("/weeks/new").status_code, 403)
+        result = self.post(
+            self.admin, "/weeks/new", title="独立设置", deadline="2099-12-01T20:00"
         )
-        self.post(officer, "/team", action="accept", item=invite_id)
-        self.assertIn(
-            "管理员队伍 · 成员", officer.get("/account").get_data(as_text=True)
-        )
-        self.post(
-            self.admin, "/team", action="assign", user=officer_id, role="admin", team=3
-        )
-        self.assertIn(
-            "管理员队伍 · 普通管理员", officer.get("/account").get_data(as_text=True)
-        )
-        self.post(officer, "/team", action="remove", user=applicant_id)
-        self.assertEqual(
-            self.scalar("SELECT team FROM users WHERE id=?", applicant_id), 0
-        )
-        self.assertIn(
-            "管理员队伍", officer.get("/team").get_data(as_text=True)
-        )
+        self.assertEqual(result.location, "/weeks/1")
+        self.assertEqual(self.scalar("SELECT state FROM weeks"), "draft")
 
     def test_announcement_markdown_preview_and_publication(self):
         draft = (
