@@ -2,13 +2,13 @@
 {% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
-{% block title %}{{ "创建周作业" if not w else "周作业" }}{% endblock %}
+{% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
   {% if state=="draft" %}
-    {% call head('设置周作业' if w else '创建周作业') %}
+    {% call head('设置车队作业' if w else '创建车队作业') %}
       <form method="post" id="delete-draft" {% if not w %}hidden{% endif %} data-confirm="确定删除这期草稿及所有抽图记录？">
         {{ token() }}{{ act('delete') }}
         <button class="small light">删除作业</button>
@@ -21,7 +21,7 @@
       {{ badge(states[state]) }}
       {% if is_admin %}
         <a class="button small" href="{{ url_for('edit_week',key=w.id) }}">编辑作业</a>
-        <form method="post" data-confirm="确定删除这期周作业？投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
+        <form method="post" data-confirm="确定删除这期车队作业？投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
           {{ token() }}{{ act('delete') }}
           <button class="small light">删除作业</button>
         </form>
@@ -122,7 +122,7 @@
   {% if state=="closed" %}
     <section class="panel">
       <div class="panel-head">
-        <h2>周作业奖励</h2>
+        <h2>车队作业奖励</h2>
         {% if is_admin and board %}{{ dialog_button('draw-week-prize', '抽取奖励', 'small') }}{% endif %}
       </div>
       {% if is_admin and board %}

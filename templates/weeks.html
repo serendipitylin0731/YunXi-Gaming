@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,head,empty,badge with context %}
-{% block title %}周作业{% endblock %}
+{% block title %}车队作业{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
-  {% call head('周作业', '抽取每周赛道、提交成绩并查看榜单。') %}
-    {% if is_admin %}<a class="button" href="{{ url_for('new_week',team=g.week_team) }}">创建周作业</a>{% endif %}
+  {% call head('车队作业', '抽取作业赛道、提交成绩并查看榜单。') %}
+    {% if is_admin %}<a class="button" href="{{ url_for('new_week',team=g.week_team) }}">创建车队作业</a>{% endif %}
   {% endcall %}
   {% if g.week_team %}{% include 'week_notice.html' %}{% endif %}
   {% if not g.week_team %}
-    <div class="panel">{{ empty('暂未分队', '分队后，就能查看对应的周作业。') }}</div>
+    <div class="panel">{{ empty('暂未分队', '分队后，就能查看对应的车队作业。') }}</div>
   {% elif weeks %}
     <div class="panel week-list">
       {% for w in weeks %}
@@ -36,7 +36,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="panel">{{ empty('暂无已发布的周作业', '新一期作业开放后，可在此投票、提交和查看排名。') }}</div>
+    <div class="panel">{{ empty('暂无已发布的车队作业', '新一期作业开放后，可在此投票、提交和查看排名。') }}</div>
   {% endif %}
   </div>
 {% endblock %}

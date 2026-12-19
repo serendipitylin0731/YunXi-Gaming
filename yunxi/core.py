@@ -130,7 +130,7 @@ def expand_week_teams(db, schema):
             db.execute("DROP TABLE weeks")
             db.execute("ALTER TABLE new_weeks RENAME TO weeks")
             if db.execute("PRAGMA foreign_key_check").fetchone():
-                raise sqlite3.IntegrityError("周作业迁移后存在无效引用")
+                raise sqlite3.IntegrityError("车队作业迁移后存在无效引用")
     finally:
         db.execute("PRAGMA foreign_keys=ON")
 

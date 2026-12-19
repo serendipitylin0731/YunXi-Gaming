@@ -31,7 +31,12 @@ from .tracks import announcement_body, announcement_version, discard_announcemen
 
 
 def week_notice(team):
-    return one("SELECT * FROM week_notices WHERE team=?", (team,))
+    # Older announcements could contain only a title. Keep that text as the body.
+    return one(
+        """SELECT team, CASE WHEN body='' AND photo IS NULL THEN title ELSE body END AS body,
+                  photo, updated FROM week_notices WHERE team=?""",
+        (team,),
+    )
 
 
 def selected_team():
@@ -50,7 +55,7 @@ def selected_team():
 def weekly_map(value):
     track = get("maps", num(value, "地图"))
     if "道具" in track["tag"].split(","):
-        raise Invalid("道具赛道不能作为周作业地图。")
+        raise Invalid("道具赛道不能作为车队作业地图。")
     return track
 
 
@@ -219,16 +224,17 @@ def routes(app):
             discard_announcement_photo(old_photo)
             flash("作业公告已删除。")
         else:
-            title = field("title", "标题")
             body = announcement_body()
             photo = upload(optional=True)
             if photo is None and not request.form.get("remove_photo"):
                 photo = old_photo
+            if not body and photo is None:
+                raise Invalid("请填写作业公告正文或上传配图。")
             run(
-                """INSERT INTO week_notices(team,title,body,photo,updated) VALUES(?,?,?,?,?)
-                   ON CONFLICT(team) DO UPDATE SET title=excluded.title,body=excluded.body,
+                """INSERT INTO week_notices(team,title,body,photo,updated) VALUES(?,'',?,?,?)
+                   ON CONFLICT(team) DO UPDATE SET title='',body=excluded.body,
                        photo=excluded.photo,updated=excluded.updated""",
-                (team, title, body, photo, now()),
+                (team, body, photo, now()),
             )
             if photo != old_photo:
                 discard_announcement_photo(old_photo)
@@ -272,7 +278,7 @@ def routes(app):
                    WHERE id=?""",
                 (title, deadline, vote_end, track, key),
             )
-            flash("周作业已更新。")
+            flash("车队作业已更新。")
             return redirect(url_for("week_page", key=key), code=303)
 
         maps = [] if voting or submitted or awarded else ordered_maps(weekly=True)
@@ -310,7 +316,7 @@ def routes(app):
             if action == "delete":
                 require_admin()
                 delete_week(key)
-                flash("周作业已删除。")
+                flash("车队作业已删除。")
                 return redirect(url_for("weeks_page"), code=303)
             if action in (
                 "draw",

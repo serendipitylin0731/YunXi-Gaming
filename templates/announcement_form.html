@@ -1,12 +1,14 @@
 {% from 'ui.html' import token with context %}
-{% macro editor(item=none, version=none, destination=none) %}
+{% macro editor(item=none, version=none, destination=none, show_title=true) %}
   <form method="post"{% if destination %} action="{{ destination }}"{% endif %} enctype="multipart/form-data" class="stack" id="announcement-form"
         data-preview-url="{{ url_for('preview_announcement') }}">
     {{ token() }}
     {% if item %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
-    <label>
-      标题<input name="title" maxlength="80" required value="{{ item.title if item else '' }}">
-    </label>
+    {% if show_title %}
+      <label>
+        标题<input name="title" maxlength="80" required value="{{ item.title if item else '' }}">
+      </label>
+    {% endif %}
     <label>
       正文（Markdown）
       <textarea name="body" maxlength="4000" rows="14" aria-describedby="markdown-help">{{ item.body if item else '' }}</textarea>

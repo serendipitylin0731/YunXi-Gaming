@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,head with context %}
 {% from 'track_picker.html' import mapselect,dialog %}
-{% block title %}编辑周作业{% endblock %}
+{% block title %}编辑车队作业{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
     {% include 'week_tabs.html' %}
-    {{ head('编辑周作业', teams[w.team] ~ ' · ' ~ states[effective(w)]) }}
+    {{ head('编辑车队作业', teams[w.team] ~ ' · ' ~ states[effective(w)]) }}
     <section class="panel">
       <form method="post" class="week-draw-controls">
         {{ token() }}

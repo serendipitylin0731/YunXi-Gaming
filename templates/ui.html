@@ -158,7 +158,7 @@
       <input type="hidden" name="user" value="{{ person.id if person else '' }}">
       <b data-account-name>{{ person.nick~' · UID '~person.uid if person else '' }}</b>
       <p>此操作无法撤销。账号将立即退出登录，头像、自报成绩和作业凭证会被删除，原 UID 可重新注册。</p>
-      <small>比赛保留原参赛昵称和成绩，公告保留，周作业榜单仅保留匿名成绩。</small>
+      <small>比赛保留原参赛昵称和成绩，公告保留，车队作业榜单仅保留匿名成绩。</small>
       <div class="inline">
         <button type="button" class="light" data-close-dialog {% if not person %}autofocus{% endif %}>取消</button>
         <button type="submit" class="confirm-delete">确认删除账号</button>

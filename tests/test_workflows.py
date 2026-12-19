@@ -1141,6 +1141,16 @@ class Workflows(unittest.TestCase):
         self.admin.post(path, data=form)
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
 
+    def test_week_notice_without_title(self):
+        self.db.execute("""INSERT INTO week_notices(team,title,body,updated)
+            VALUES(1,'原有通知内容','','2026-12-01')""")
+        page = self.admin.get("/weeks?team=1").get_data(as_text=True)
+        self.assertIn("原有通知内容</textarea>", page)
+        self.post(self.admin, "/weeks/notice/2", photo=photo())
+        page = self.admin.get("/weeks?team=2").get_data(as_text=True)
+        self.assertIn('alt="作业公告配图"', page)
+        self.assertNotIn('name="title"', page)
+
     def test_week_notice_is_private_and_separate_from_club_news(self):
         _, racer = self.person("1002", "车手", team=2)
         _, other = self.person("1003", "其他队员", team=1)
@@ -1154,7 +1164,15 @@ class Workflows(unittest.TestCase):
             map=3,
         )
         path = "/weeks/notice/2"
-        fields = dict(title="娱乐组作业说明", body="**不晚于周五**")
+        fields = dict(body="**不晚于周五**")
+        listing = self.admin.get("/weeks?team=2").get_data(as_text=True)
+        self.assertIn("车队作业", listing)
+        self.assertNotIn('name="title"', listing)
+        self.assertIn(
+            'name="title"', self.admin.get("/announcements").get_data(as_text=True)
+        )
+        self.post(self.admin, path, body="  ")
+        self.assertEqual(self.scalar("SELECT count(*) FROM week_notices"), 0)
         self.assertEqual(self.post(racer, path, **fields).status_code, 403)
         self.assertEqual(
             self.post(self.admin, "/weeks/notice/4", **fields).status_code, 404
@@ -1171,25 +1189,25 @@ class Workflows(unittest.TestCase):
         for route in ("/", "/announcements"):
             page = self.admin.get(route).get_data(as_text=True)
             self.assertIn("全队通知", page)
-            self.assertNotIn(fields["title"], page)
+            self.assertNotIn("不晚于周五", page)
         self.assertNotIn(
-            fields["title"], other.get("/weeks?team=2").get_data(as_text=True)
+            "不晚于周五", other.get("/weeks?team=2").get_data(as_text=True)
         )
-        self.post(self.admin, "/weeks/notice/1", title="竞速组公告")
+        self.post(self.admin, "/weeks/notice/1", body="竞速组公告")
 
         def version():
             page = self.admin.get("/weeks/1").get_data(as_text=True)
             return re.search(r'name="version" value="([a-f0-9]+)"', page)[1]
 
         old = version()
-        result = self.post(self.admin, path + "?week=1", version=old, title="更新说明")
+        result = self.post(self.admin, path + "?week=1", version=old, body="更新说明")
         self.assertEqual(result.location, "/weeks/1#week-notice")
         self.post(self.admin, path, action="delete", version=old)
         self.assertIn("更新说明", racer.get("/weeks").get_data(as_text=True))
         self.assertEqual(racer.get(image).status_code, 200)
         self.post(self.admin, path, action="delete", version=version())
         self.assertEqual(racer.get(image).status_code, 404)
-        self.assertEqual(self.scalar("SELECT title FROM week_notices"), "竞速组公告")
+        self.assertEqual(self.scalar("SELECT body FROM week_notices"), "竞速组公告")
         self.assertEqual(self.scalar("SELECT title FROM news"), "全队通知")
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "练习")
 
@@ -1729,7 +1747,7 @@ class Workflows(unittest.TestCase):
             self.admin, "/weeks/1", action="submit", time="1.01.02", photo=photo()
         )
         page = self.admin.get("/members/1").get_data(as_text=True)
-        self.assertNotIn("周作业 · 手选", page)
+        self.assertNotIn("车队作业 · 手选", page)
         self.assertIn("1.01.02", page)
         self.assertIn('id="record-search"', page)
         self.assertIn('id="record-stars"', page)
