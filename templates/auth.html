@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token with context %}
+{% from 'ui.html' import token,timeinput with context %}
 {% block title %}
   {{'成员注册' if signup else '成员登录'}}
 {% endblock %}
@@ -21,6 +21,9 @@
       {% if signup %}
         <label>
           游戏昵称<input name="nick" maxlength="30" required autocomplete="nickname">
+        </label>
+        <label>11 城最佳成绩{{ timeinput('city') }}
+          <small>请如实填写，格式为分.秒.百分秒，例如 {{ time_example }}。</small>
         </label>
       {% endif %}
       <label>

@@ -47,7 +47,14 @@ def create_app(data_dir=None):
         endpoint = request.endpoint
         if endpoint == "static":
             return
-        requires_login = endpoint not in (None, "home", "login", "register", "media")
+        requires_login = endpoint not in (
+            None,
+            "home",
+            "login",
+            "login_city",
+            "register",
+            "media",
+        )
         login_status = 303 if request.method == "POST" else 302
         user_id = session.get("user")
         if requires_login and user_id is None:
@@ -65,7 +72,10 @@ def create_app(data_dir=None):
             "SELECT * FROM users WHERE id=? AND status!='deleted'", (user_id,)
         )
         if user_id is not None and (
-            not g.user or session.get("session_version", 0) != g.user["session_version"]
+            not g.user
+            or g.user["status"] != "approved"
+            or not c.valid_time(g.user["city"])
+            or session.get("session_version", 0) != g.user["session_version"]
         ):
             session.clear()
             g.user = None
@@ -226,7 +236,7 @@ def create_app(data_dir=None):
                 "INSERT INTO users(uid,nick,password,admin_role,status) VALUES(?,?,?,'system','approved')",
                 (uid, nick, generate_password_hash(password)),
             )
-        click.echo("系统管理员已创建。首次登录后请登记成绩。")
+        click.echo("系统管理员已创建。首次登录时须先补录 11 城成绩。")
 
     for module in (teams, weeks, racing, tracks, records):
         module.routes(app)

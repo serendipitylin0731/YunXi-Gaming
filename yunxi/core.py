@@ -77,9 +77,17 @@ def num(value, label, low=1, high=2147483647):
     raise Invalid(f"请检查{label}，需填写 {low} 至 {high} 的整数。")
 
 
+def valid_time(value):
+    return bool(
+        value
+        and value != "0.00.00"
+        and re.fullmatch(r"[0-9]\.[0-5][0-9]\.[0-9]{2}", value)
+    )
+
+
 def timing(key):
     value = request.form.get(key, "").strip()
-    if not re.fullmatch(r"[0-9]\.[0-5][0-9]\.[0-9]{2}", value) or value == "0.00.00":
+    if not valid_time(value):
         raise Invalid(f"成绩请按 分.秒.百分秒 填写，例如 {TIME_EXAMPLE}。")
     return value, centiseconds(value)
 

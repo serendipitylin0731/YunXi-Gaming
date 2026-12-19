@@ -14,7 +14,7 @@ flask --app app create-admin
 waitress-serve --listen=127.0.0.1:8000 app:app
 ```
 
-打开 [本地网站](http://127.0.0.1:8000)。创建管理员时交互输入游戏 UID、昵称与密码。首次登录后录入 11城成绩。后续队员在网站注册，由管理员在「车队成员」完成审核。
+打开 [本地网站](http://127.0.0.1:8000)。创建管理员时交互输入游戏 UID、昵称与密码。新成员注册时须填写 11 城成绩，审核通过后方可登录。未登记成绩的老账号和新建系统管理员须先验证密码，在 5 分钟内补录成绩后完成登录。
 
 海报需要中文字体。Debian / Ubuntu 可安装 `fonts-noto-cjk`。其他环境可用 `YUNXI_FONT` 指定中文 TTF、TTC 或 OTF 文件。Windows 使用 PowerShell 时可用 `.\.venv\Scripts\Activate.ps1` 激活环境。
 

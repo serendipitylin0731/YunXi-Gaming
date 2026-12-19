@@ -35,12 +35,14 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(result.exit_code, 0, result.output)
         self.admin = self.login("1001")
-        self.profile(self.admin)
 
     def login(self, uid):
         client = self.app.test_client()
         client.get("/login")
-        self.post(client, "/login", uid=uid, password="club-test-" + uid)
+        result = self.post(client, "/login", uid=uid, password="club-test-" + uid)
+        if result.location == "/login/city":
+            client.get("/login/city")
+            self.post(client, "/login/city", city="1.32.00")
         client.get("/account")
         return client
 
@@ -57,25 +59,76 @@ class Workflows(unittest.TestCase):
     def scalar(self, sql, *args):
         return self.db.execute(sql, args).fetchone()[0]
 
-    def profile(self, client):
-        return self.post(client, "/account", city="1.32.00")
-
     def test_city_only_registration(self):
-        uid = self.register("1002", "新车手")
+        client = self.app.test_client()
+        page = client.get("/register").get_data(as_text=True)
+        self.assertRegex(page, r'name="city"\s+placeholder="2\.11\.52"')
+        data = dict(uid="1002", nick="新车手", password="club-test-1002")
+        for value in ("", "invalid", "0.00.00", "1.60.00"):
+            self.post(client, "/register", **data, city=value)
+            self.assertEqual(
+                self.scalar("SELECT count(*) FROM users WHERE uid='1002'"), 0
+            )
+        self.post(client, "/register", **data, city="1.32.00")
+        uid = self.scalar("SELECT id FROM users WHERE uid='1002'")
+        self.assertEqual(
+            self.scalar("SELECT count(*) FROM personal_times WHERE user_id=?", uid), 0
+        )
+        self.assertEqual(self.post(client, "/login", **data).location, "/login")
+        self.assertEqual(client.get("/team").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=uid)
-        client = self.login("1002")
-        account = client.get("/account").get_data(as_text=True)
-        self.assertRegex(account, r'name="city"\s+placeholder="2\.11\.52"')
-        self.assertNotIn("track-trigger", account)
-        self.post(client, "/account", city="invalid")
-        self.assertIsNone(self.scalar("SELECT city FROM users WHERE id=?", uid))
-        self.assertEqual(self.profile(client).location, "/team")
+        client.get("/login")
+        self.assertEqual(self.post(client, "/login", **data).location, "/")
         for path in ("/account", f"/members/{uid}"):
             page = client.get(path).get_data(as_text=True)
-            self.assertNotIn("王图", page)
             self.assertIn("1.32.00", page)
         self.post(client, "/account", city="1.32.01")
-        self.assertEqual(self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00")
+        self.assertEqual(
+            self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00"
+        )
+
+    def test_legacy_city_required_before_session(self):
+        uid, client = self.person("1002", "原成员", team=1)
+        self.db.execute("UPDATE users SET city=NULL WHERE id=?", (uid,))
+        self.assertEqual(client.get("/account").location, "/login")
+        client.get("/login")
+        self.assertEqual(client.get("/login/city").location, "/login")
+        credentials = dict(uid="1002", password="club-test-1002")
+        self.assertEqual(
+            self.post(client, "/login", **credentials).location, "/login/city"
+        )
+        client.get("/login/city")
+        for value in ("", "0.00.00", "1.32.01"):
+            self.post(client, "/login/city", city=value)
+            self.assertIsNone(self.scalar("SELECT city FROM users WHERE id=?", uid))
+            self.assertEqual(client.get("/matches").location, "/login")
+            with client.session_transaction() as session:
+                self.assertNotIn("user", session)
+        self.assertEqual(self.post(client, "/login/city", city="1.30.00").location, "/")
+        self.assertEqual(client.get("/team").status_code, 200)
+        self.assertEqual(
+            self.scalar("SELECT city FROM users WHERE id=?", uid), "1.30.00"
+        )
+        self.assertEqual(client.get("/login/city").location, "/login")
+
+    def test_city_setup_expires_and_password_reset_cancels_it(self):
+        self.db.execute("UPDATE users SET city=NULL WHERE id=1")
+        client = self.app.test_client()
+        for expire in (True, False):
+            client.get("/login")
+            self.post(client, "/login", uid="1001", password="club-test-1001")
+            client.get("/login/city")
+            if expire:
+                with client.session_transaction() as session:
+                    session["city_setup"] = (1, 0, 0)
+            else:
+                self.db.execute(
+                    "UPDATE users SET session_version=session_version+1 WHERE id=1"
+                )
+            self.assertEqual(
+                self.post(client, "/login/city", city="1.30.00").location, "/login"
+            )
+            self.assertEqual(client.get("/team").location, "/login")
 
     def test_city_report_limits(self):
         track = self.scalar("SELECT id FROM maps WHERE name='11城'")
@@ -182,14 +235,13 @@ class Workflows(unittest.TestCase):
     def register(self, uid, nick):
         guest = self.app.test_client()
         guest.get("/register")
-        self.post(guest, "/register", uid=uid, nick=nick, password="club-test-" + uid)
+        self.post(guest, "/register", uid=uid, nick=nick, password="club-test-" + uid, city="1.32.00")
         return self.scalar("SELECT id FROM users WHERE uid=?", uid)
 
     def person(self, uid, nick, team=None):
         key = self.register(uid, nick)
         self.post(self.admin, "/team", action="approve_user", user=key)
         client = self.login(uid)
-        self.profile(client)
         if team:
             self.post(self.admin, "/team", action="add", user=key, team=team)
         return key, client
@@ -243,7 +295,6 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("待审核车手", self.admin.get("/team").get_data(as_text=True))
         self.post(self.admin, "/reviews/registration", action="approve_user", user=uid)
         racer = self.login("1002")
-        self.profile(racer)
         self.assertEqual(racer.get("/reviews/registration").status_code, 403)
         self.assertEqual(racer.get("/reviews/matches").status_code, 404)
 
@@ -475,16 +526,12 @@ class Workflows(unittest.TestCase):
     def test_access_and_team_transfers(self):
         key = self.register("1002", "新车手")
         waiting = self.login("1002")
-        self.assertEqual(self.profile(waiting).status_code, 403)
-        self.assertEqual(
-            self.post(waiting, "/team", action="approve_user", user=key).status_code,
-            403,
-        )
+        self.assertEqual(waiting.get("/account").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=key)
+        waiting = self.login("1002")
         self.assertEqual(
-            self.post(waiting, "/team", action="apply", team=2).status_code, 403
+            self.post(waiting, "/team", action="add", user=key, team=2).status_code, 403
         )
-        self.profile(waiting)
         examiner_id, examiner = self.person("1003", "副队长")
         self.post(
             self.admin,

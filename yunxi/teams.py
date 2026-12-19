@@ -1,4 +1,5 @@
 import re
+import time
 
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -22,6 +23,7 @@ from .core import (
     run,
     timing,
     upload,
+    valid_time,
 )
 from .records import RESULTS
 
@@ -83,7 +85,7 @@ def city_limit(city):
         ("solo", "个人竞速最佳", 0),
         ("team", "组队竞速最佳加 1.50 秒", 150),
     ):
-        if city[key]:
+        if valid_time(city[key]):
             limits.append((centiseconds(city[key]) + allowance, label))
     return min(limits, default=(None, None))
 
@@ -229,11 +231,49 @@ def manage_member(action, me):
         abort(400)
 
 
+def city_results(uid):
+    return one(
+        f"""SELECT min(time) AS best,
+            min(CASE WHEN category='自报' THEN time END) AS personal,
+            min(CASE WHEN category='个人竞速' THEN time END) AS solo,
+            min(CASE WHEN category='组队竞速' THEN time END) AS team
+            FROM ({RESULTS}) WHERE uid=? AND map=(SELECT id FROM maps WHERE name='11城')""",
+        (uid,),
+    )
+
+
+def save_city(uid):
+    value, ticks = timing("city")
+    limit, reason = city_limit(city_results(uid))
+    if limit is not None and ticks > limit:
+        raise Invalid(f"自报成绩不能慢于 {format_time(limit)}（{reason}）。")
+    run(
+        """INSERT INTO personal_times(user_id,map,time)
+           VALUES(?,(SELECT id FROM maps WHERE name='11城'),?)
+           ON CONFLICT(user_id,map) DO UPDATE SET time=excluded.time""",
+        (uid, value),
+    )
+    run("UPDATE users SET city=? WHERE id=?", (value, uid))
+
+
+def start_session(user):
+    session.clear()
+    session["user"] = user["id"]
+    session["session_version"] = user["session_version"]
+    return redirect(url_for("home"), code=303)
+
+
 def review_account(action):
     require_admin()
     target = get("visible_users", num(request.form.get("user"), "用户"))
     if target["status"] != "pending":
         raise Invalid("该账号已审核。")
+    if action == "approve_user" and valid_time(target["city"]):
+        run(
+            """INSERT OR IGNORE INTO personal_times(user_id,map,time)
+               VALUES(?,(SELECT id FROM maps WHERE name='11城'),?)""",
+            (target["id"], target["city"]),
+        )
     run(
         "UPDATE users SET status=? WHERE id=?",
         ("approved" if action == "approve_user" else "rejected", target["id"]),
@@ -252,9 +292,10 @@ def routes(app):
             validate_account(uid, nick, password)
             if one("SELECT id FROM users WHERE uid=?", (uid,)):
                 raise Invalid("该 UID 已注册。")
+            city, _ = timing("city")
             run(
-                "INSERT INTO users(uid,nick,password) VALUES(?,?,?)",
-                (uid, nick, generate_password_hash(password)),
+                "INSERT INTO users(uid,nick,password,city) VALUES(?,?,?,?)",
+                (uid, nick, generate_password_hash(password), city),
             )
             flash("注册已提交，等待管理员审核。")
             return redirect(url_for("login"))
@@ -272,16 +313,47 @@ def routes(app):
             ):
                 raise Invalid("UID 或密码错误。")
             session.clear()
-            session["user"] = user["id"]
-            session["session_version"] = user["session_version"]
-            return redirect(
-                url_for(
-                    "account"
-                    if not user["city"] or user["status"] != "approved"
-                    else "home"
+            if user["status"] != "approved":
+                raise Invalid(
+                    "账号正在等待管理员审核。"
+                    if user["status"] == "pending"
+                    else "注册申请已驳回，请联系车队管理员。"
                 )
-            )
+            if not valid_time(user["city"]):
+                # Password verified, but this session can only complete enrollment.
+                session["city_setup"] = (
+                    user["id"],
+                    user["session_version"],
+                    time.time() + 300,
+                )
+                return redirect(url_for("login_city"), code=303)
+            return start_session(user)
         return render_template("auth.html", signup=False)
+
+    @app.route("/login/city", methods=["GET", "POST"])
+    def login_city():
+        pending = session.get("city_setup")
+        if not pending:
+            return redirect(url_for("login"), code=303)
+        uid, version, expires = pending
+        user = one(
+            "SELECT * FROM users WHERE id=? AND status='approved' AND session_version=?",
+            (uid, version),
+        )
+        if not user or time.time() >= expires or valid_time(user["city"]):
+            session.clear()
+            flash("请重新登录。", "error")
+            return redirect(url_for("login"), code=303)
+        if request.method == "POST":
+            save_city(uid)
+            return start_session(user)
+        limit, reason = city_limit(city_results(uid))
+        return render_template(
+            "login_city.html",
+            nick=user["nick"],
+            bound=format_time(limit) if limit is not None else None,
+            reason=reason,
+        )
 
     @app.post("/logout")
     def logout():
@@ -313,37 +385,14 @@ def routes(app):
                     run("DELETE FROM media WHERE id=?", (g.user["avatar"],))
                 flash("头像已更新。")
                 return redirect(url_for("account"), code=303)
-            if action not in ("city", "register_city"):
+            if action != "city":
                 abort(400)
-
-        city_map = one("SELECT id FROM maps WHERE name='11城'")["id"]
-        city = one(
-            f"""SELECT min(time) AS best,
-                min(CASE WHEN category='自报' THEN time END) AS personal,
-                min(CASE WHEN category='个人竞速' THEN time END) AS solo,
-                min(CASE WHEN category='组队竞速' THEN time END) AS team
-                FROM ({RESULTS}) WHERE uid=? AND map=?""",
-            (uid, city_map),
-        )
+            save_city(uid)
+            flash("11 城成绩已保存。")
+            return redirect(url_for("account"), code=303)
+        city = city_results(uid)
         limit, reason = city_limit(city)
         bound = format_time(limit) if limit is not None else None
-        if request.method == "POST":
-            if action == "city":
-                value, ticks = timing("city")
-                if limit is not None and ticks > limit:
-                    raise Invalid(f"自报成绩不能慢于 {bound}（{reason}）。")
-                run(
-                    """INSERT INTO personal_times(user_id,map,time) VALUES(?,?,?)
-                       ON CONFLICT(user_id,map) DO UPDATE SET time=excluded.time""",
-                    (uid, city_map, value),
-                )
-            elif city["best"] and not g.user["city"]:
-                value = city["best"]
-            else:
-                abort(400)
-            run("UPDATE users SET city=? WHERE id=?", (value, uid))
-            flash("11城成绩已保存。")
-            return redirect(url_for("account" if g.user["city"] else "team"))
         return render_template("account.html", city=city, bound=bound, reason=reason)
 
     @app.get("/reviews")
@@ -365,7 +414,7 @@ def routes(app):
             return redirect(url_for("reviews"), code=303)
 
         items = rows(
-            """SELECT id,uid,nick,status FROM visible_users
+            """SELECT id,uid,nick,status,city FROM visible_users
                WHERE status='pending' OR (status='rejected' AND ?)
                ORDER BY status,id""",
             (g.user["admin_role"] == "system",),
