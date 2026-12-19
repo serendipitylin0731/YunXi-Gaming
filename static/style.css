@@ -1616,9 +1616,6 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 :root[data-theme="dark"] .rank-captain { --role-color: #f1c57d; }
 :root[data-theme="dark"] .rank-examiner { --role-color: #a0cbfa; }
 :root[data-theme="dark"] :is(.rank-system, .rank-admin) { --role-color: #d2b5f5; }
-.team-list tr[class^="rank-"] > td:first-child {
-  box-shadow: inset 3px 0 var(--role-color);
-}
 .team-list .driver-name { color: var(--role-color, inherit); }
 .member-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .role-tag {
@@ -1641,9 +1638,7 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 .profile-summary { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 20px; overflow-wrap: anywhere; }
 .profile-summary .user-avatar { width: 84px; height: 84px; }
 .profile-summary .facts { gap: 6px 16px; color: var(--muted); }
-.profile-actions, #avatar-form { flex-wrap: wrap; gap: 8px; min-width: 0; }
-.profile-actions { margin-bottom: 8px; }
-#avatar-form input { width: min(275px, 100%); min-width: 0; }
+#avatar-form { margin-top: 10px; }
 .profile-settings { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; align-items: start; }
 .city-best { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--paper); padding: 14px; border-radius: 8px; margin-bottom: 18px; }
 .city-best strong { font-size: 1.45rem; }

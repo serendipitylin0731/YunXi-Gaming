@@ -307,12 +307,12 @@ def routes(app):
                 session.clear()
                 flash("密码已更新，请使用新密码登录。")
                 return redirect(url_for("login"), code=303)
-            if action in ("avatar", "remove_avatar"):
-                avatar = upload("avatar", avatar=True) if action == "avatar" else None
+            if action == "avatar":
+                avatar = upload("avatar", avatar=True)
                 run("UPDATE users SET avatar=? WHERE id=?", (avatar, uid))
                 if g.user["avatar"]:
                     run("DELETE FROM media WHERE id=?", (g.user["avatar"],))
-                flash("头像已更新。" if avatar else "已恢复默认头像。")
+                flash("头像已更新。")
                 return redirect(url_for("account"), code=303)
             if action not in ("city", "register_city"):
                 abort(400)

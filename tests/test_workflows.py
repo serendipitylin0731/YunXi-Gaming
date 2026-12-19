@@ -146,11 +146,18 @@ class Workflows(unittest.TestCase):
             response.request.input_stream.close()
             self.assertEqual(response.status_code, 303)
             self.assertEqual(self.scalar("SELECT avatar FROM users"), key)
+        self.admin.get("/account")  # Consume validation messages.
         self.post(self.admin, "/account", action="avatar", avatar=photo("red"))
         self.assertEqual(self.admin.get(url).status_code, 404)
-        self.post(self.admin, "/account", action="remove_avatar")
-        self.assertIsNone(self.scalar("SELECT avatar FROM users"))
-        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+        page = self.admin.get("/account").get_data(as_text=True)
+        self.assertIn("修改图像", page)
+        for text in ("恢复默认头像", "已通过", "保存头像", "4096", "2 MB"):
+            self.assertNotIn(text, page)
+        self.assertEqual(
+            self.post(self.admin, "/account", action="remove_avatar").status_code, 400
+        )
+        self.assertIsNotNone(self.scalar("SELECT avatar FROM users"))
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 1)
 
     def test_personal_password(self):
         other = self.login("1001")

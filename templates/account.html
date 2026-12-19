@@ -13,20 +13,13 @@
         <span>UID {{ g.user.uid }}</span>
         {% if g.user.team or not g.user.admin_role %}<span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>{% endif %}
         {% if g.user.admin_role %}<span>管理员队伍 · {{ admin_roles[g.user.admin_role] }}</span>{% endif %}
-        <span>{{ states[g.user.status] }}</span>
       </div>
       {% if g.user.status=='approved' %}
-        <div class="inline profile-actions">
-          <form method="post" enctype="multipart/form-data" id="avatar-form" class="inline">
-            {{ token() }}{{ act('avatar') }}
-            <input type="file" name="avatar" aria-label="选择头像" accept="image/png,image/jpeg,image/webp" required>
-            <button class="small">保存头像</button>
-          </form>
-          {% if g.user.avatar %}
-            <form method="post">{{ token() }}{{ act('remove_avatar') }}<button class="light small">恢复默认头像</button></form>
-          {% endif %}
-        </div>
-        <small>静态 JPG、PNG 或 WebP，最大 2 MB，宽高各不超过 4096 像素。居中裁剪至 256 × 256。</small>
+        <form method="post" enctype="multipart/form-data" id="avatar-form">
+          {{ token() }}{{ act('avatar') }}
+          <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" hidden>
+          <button type="button" class="small">修改图像</button>
+        </form>
         <p id="avatar-error" class="notice error" role="alert" hidden></p>
       {% else %}
         <p class="muted">{{'账号正在等待管理员审核。' if g.user.status=='pending' else '注册申请已驳回，请联系车队管理员。'}}</p>
