@@ -176,32 +176,3 @@
 @media (max-width: 760px) {
   .week-machine { grid-row: 2; }
 }
-
-.week-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-.week-tabs a {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  text-decoration: none;
-  color: var(--ink);
-  font-weight: 650;
-  flex: 0 1 128px;
-  min-height: 40px;
-}
-.week-tabs [aria-current="page"] {
-  background: var(--deep);
-  color: white;
-  border-color: var(--deep);
-}
-.week-tabs a:hover {
-  border-color: var(--ink);
-}
-:root[data-theme="dark"] .week-tabs [aria-current="page"] {
-  background: var(--accent);
-  color: var(--on-accent);
-}

@@ -24,7 +24,9 @@ ROLES = {
     "examiner": "考官",
     "member": "成员",
 }
-TEAMS = ("未识别队伍", "一队", "二队", "管理员队伍")
+TEAMS = ("未分队", "一队·竞速组", "二队·娱乐组", "三队·休闲组", "管理员队伍")
+TEAM_IDS = (1, 2, 3)
+ADMIN_GROUP = 4
 STATES = {
     "draft": "待抽图",
     "vote": "匿名投票中",
@@ -100,6 +102,31 @@ def connect(path):
     return db
 
 
+def expand_week_teams(db, schema):
+    # Rebuild the parent table without changing IDs on SQLite versions before
+    # DROP COLUMN. Keep references in draws, votes, submissions and prizes.
+    sql = db.execute(
+        "SELECT sql FROM sqlite_master WHERE name='weeks' AND type='table'"
+    ).fetchone()[0]
+    if "check(teamin(1,2))" not in "".join(sql.lower().split()):
+        return
+    start = schema.index("CREATE TABLE IF NOT EXISTS weeks(")
+    create = schema[start : schema.index(";", start)]
+    db.execute("PRAGMA foreign_keys=OFF")
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(create.replace("IF NOT EXISTS weeks(", "new_weeks("))
+            columns = "id,title,deadline,state,map,vote_deadline,team"
+            db.execute(f"INSERT INTO new_weeks({columns}) SELECT {columns} FROM weeks")
+            db.execute("DROP TABLE weeks")
+            db.execute("ALTER TABLE new_weeks RENAME TO weeks")
+            if db.execute("PRAGMA foreign_key_check").fetchone():
+                raise sqlite3.IntegrityError("周作业迁移后存在无效引用")
+    finally:
+        db.execute("PRAGMA foreign_keys=ON")
+
+
 def setup(path):
     from .records import migrate
 
@@ -107,6 +134,7 @@ def setup(path):
         db.execute("PRAGMA journal_mode=WAL")
         schema = (ROOT / "yunxi/schema.sql").read_text()
         db.executescript(schema)
+        expand_week_teams(db, schema)
         db.execute("BEGIN IMMEDIATE")
         if "passcode" not in {
             r["name"] for r in db.execute("PRAGMA table_info(entries)")
@@ -157,7 +185,7 @@ def setup(path):
             db.execute("ALTER TABLE weeks ADD COLUMN vote_deadline TEXT")
         if "team" not in week_columns:
             db.execute(
-                "ALTER TABLE weeks ADD COLUMN team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2))"
+                "ALTER TABLE weeks ADD COLUMN team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3))"
             )
         empty = db.execute("SELECT 1 FROM maps LIMIT 1").fetchone() is None
         if empty or not {"catalog_order", "release_date"} <= columns:

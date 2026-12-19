@@ -6,6 +6,7 @@ from flask import abort, flash, g, redirect, render_template, request, session, 
 
 from .core import (
     MAP_ORDER,
+    TEAM_IDS,
     WEEKLY_MAP_FILTER,
     Invalid,
     admin,
@@ -30,12 +31,12 @@ from .core import (
 
 def selected_team():
     if not admin():
-        if g.user and g.user["status"] == "approved" and g.user["team"] in (1, 2):
+        if g.user and g.user["status"] == "approved" and g.user["team"] in TEAM_IDS:
             return g.user["team"]
         return 0
-    default = session.get("week_team", 2 if g.user["team"] == 2 else 1)
+    default = session.get("week_team", g.user["team"] or 1)
     team = request.form.get("team", request.args.get("team", default))
-    if str(team) not in ("1", "2"):
+    if str(team) not in map(str, TEAM_IDS):
         abort(400)
     session["week_team"] = int(team)
     return int(team)

@@ -1040,13 +1040,15 @@ tr:last-child td {
 }
 @media (max-width: 820px) {
   .team-list { min-width: 272px; }
-  .team-list-managed { min-width: 300px; }
+  .member-panel { padding-inline: 8px; }
+  .team-list-managed { min-width: 268px; }
   .team-list :is(th, td) { padding-inline: 5px; }
   .team-list th:first-child { width: 38%; }
   .team-list-managed th:first-child { width: 30%; }
   .team-list th:nth-child(2) { width: auto; }
-  .team-list th:nth-child(3) { width: 82px; }
-  .team-list .team-actions { width: 74px; }
+  .team-list th:nth-child(3) { width: 72px; }
+  .team-list .team-actions { width: 66px; }
+  .team-list-managed td:last-child > button { padding-inline: 9px; }
   :root {
     --icon-rail: 56px;
     --rail: var(--icon-rail);
@@ -1632,3 +1634,51 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 button.light.delete-account { color: #a03c42; border-color: #c89198; }
 :root[data-theme="dark"] button.light.delete-account { color: #ffc2c7; border-color: #995c69; }
 button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white; }
+
+.team-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.team-tabs a {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 650;
+  padding: 6px 16px;
+  white-space: nowrap;
+  font-size: .91rem;
+  min-height: 40px;
+}
+.team-tabs [aria-current="page"] {
+  background: var(--deep);
+  color: white;
+  border-color: var(--deep);
+}
+.team-tabs a:hover {
+  border-color: var(--ink);
+}
+:root[data-theme="dark"] .team-tabs [aria-current="page"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (max-width: 820px) {
+  .team-tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .team-tabs a {
+    grid-column: span 2;
+    padding-inline: 2px;
+    font-size: clamp(.76rem, 3.4vw, .91rem);
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .member-tabs a:nth-child(n+4) { grid-column: span 3; }
+  .week-tabs strong { grid-column: 1 / -1; }
+}

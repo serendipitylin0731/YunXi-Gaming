@@ -111,7 +111,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(self.scalar(query, track), previous)
             self.post(self.admin, "/account", action="city", city=limit)
             self.assertEqual(self.scalar(query, track), limit)
-        self.assertIn("0.59.75", self.admin.get("/team").get_data(as_text=True))
+        self.assertIn("0.59.75", self.admin.get("/team?team=4").get_data(as_text=True))
 
     def test_personal_avatar(self):
         self.post(self.admin, "/account", action="avatar", avatar=photo())
@@ -121,7 +121,7 @@ class Workflows(unittest.TestCase):
             Image.open(io.BytesIO(self.admin.get(url).data)).size, (256, 256)
         )
         self.assertEqual(self.app.test_client().get(url).status_code, 302)
-        self.assertIn(url, self.admin.get("/team").get_data(as_text=True))
+        self.assertIn(url, self.admin.get("/team?team=4").get_data(as_text=True))
         big = io.BytesIO()
         Image.new("RGB", (4097, 1)).save(big, "PNG")
         animation = io.BytesIO()
@@ -703,7 +703,8 @@ class Workflows(unittest.TestCase):
         )
         page = self.admin.get("/team").get_data(as_text=True)
         self.assertIn("队长 · 管理员", page)
-        self.assertIn("管理员 · 一队队长", page)
+        page = self.admin.get("/team?team=4").get_data(as_text=True)
+        self.assertIn("管理员 · 一队·竞速组 · 队长", page)
         self.assertIn("管理员队伍 · 管理员", officer.get("/account").get_data(as_text=True))
         self.assertIn("系统管理员", page)
         self.assertNotIn("申请加入", page)
@@ -764,16 +765,98 @@ class Workflows(unittest.TestCase):
                     0,
                 )
 
+    def test_team_tabs_and_third_team_permissions(self):
+        captain_id, captain = self.person("1002", "休闲队长", team=3)
+        other_id, other = self.person("1003", "竞速成员", team=1)
+        uid, racer = self.person("1004", "新人")
+        self.post(
+            self.admin,
+            "/team",
+            action="assign",
+            user=captain_id,
+            team=3,
+            role="captain",
+        )
+        page = captain.get("/team").get_data(as_text=True)
+        for label in (
+            "一队·竞速组",
+            "二队·娱乐组",
+            "三队·休闲组",
+            "管理员队伍",
+            "未分队",
+        ):
+            self.assertIn(label, page)
+        self.assertIn("休闲队长", page)
+        self.assertNotIn("竞速成员", page)
+        self.assertEqual(page.count('<table class="team-list'), 1)
+        self.assertNotIn("休闲队长", other.get("/team?team=1").get_data(as_text=True))
+        self.assertIn("新人", other.get("/team?team=0").get_data(as_text=True))
+        self.assertEqual(
+            self.post(
+                captain, "/team", action="add", user=other_id, team=3
+            ).status_code,
+            403,
+        )
+        result = self.post(captain, "/team?team=3", action="add", user=uid, team=3)
+        self.assertEqual(result.location, "/team?team=3")
+        self.post(captain, "/team", action="set_examiner", user=uid, role="examiner")
+        self.assertEqual(
+            self.scalar("SELECT role FROM users WHERE id=?", uid), "examiner"
+        )
+        self.assertIn(
+            "三队·休闲组 · 考官", racer.get("/account").get_data(as_text=True)
+        )
+        self.assertEqual(
+            self.post(racer, "/team", action="remove", user=other_id).status_code, 403
+        )
+        self.post(captain, "/team", action="remove", user=uid)
+        self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", uid), 0)
+
+    def test_week_team_constraint_migration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.db"
+            with closing(connect(path)) as db:
+                db.execute("""CREATE TABLE weeks(id INTEGER PRIMARY KEY, title TEXT NOT NULL,
+                    deadline TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', map INTEGER REFERENCES maps,
+                    vote_deadline TEXT, team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2)))""")
+                db.execute("PRAGMA foreign_keys=OFF")
+                db.execute(
+                    "INSERT INTO weeks(title,deadline,team) VALUES('二队','2099',2)"
+                )
+                db.execute(
+                    "CREATE TABLE draws(id INTEGER PRIMARY KEY, week INTEGER REFERENCES weeks, map INTEGER)"
+                )
+                db.execute("INSERT INTO draws VALUES(1,1,1)")
+            setup(path)
+            setup(path)
+            with closing(connect(path)) as db:
+                db.execute(
+                    "INSERT INTO weeks(title,deadline,team) VALUES('三队','2099',3)"
+                )
+                self.assertEqual(
+                    db.execute("SELECT team FROM weeks WHERE id=2").fetchone()[0], 3
+                )
+                self.assertEqual(
+                    db.execute(
+                        "SELECT team FROM weeks JOIN draws ON week=weeks.id"
+                    ).fetchone()[0],
+                    2,
+                )
+                self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
+
     def test_week_team_access(self):
         _, one = self.person("1002", "一队成员", team=1)
         _, two = self.person("1003", "二队成员", team=2)
+        _, three = self.person("1005", "三队成员", team=3)
         _, waiting = self.person("1004", "待分队")
         fields = dict(deadline="2099-12-01T20:00", map=3)
-        for team in (1, 2):
-            self.post(self.admin, "/weeks/new", team=team, title=f"练习第{team}组", **fields)
-        self.assertEqual(self.admin.get("/weeks?team=3").status_code, 400)
-        for team, client in [(1, one), (2, two)]:
-            other = 3 - team
+        for team in (1, 2, 3):
+            self.post(
+                self.admin, "/weeks/new", team=team, title=f"练习第{team}组", **fields
+            )
+        self.assertEqual(self.admin.get("/weeks?team=4").status_code, 400)
+        for team, client in [(1, one), (2, two), (3, three)]:
+            other = team % 3 + 1
             for path in ("/", f"/weeks?team={other}"):
                 page = client.get(path).get_data(as_text=True)
                 self.assertIn(f"练习第{team}组", page)
@@ -783,7 +866,9 @@ class Workflows(unittest.TestCase):
             path = f"/weeks/{other}"
             self.assertEqual(client.get(path).status_code, 403)
             for action in ("vote", "submit"):
-                self.assertEqual(self.post(client, path, action=action, team=other).status_code, 403)
+                self.assertEqual(
+                    self.post(client, path, action=action, team=other).status_code, 403
+                )
             page = self.admin.get(f"/weeks?team={team}").get_data(as_text=True)
             self.assertIn(f'href="/weeks/new?team={team}"', page)
             self.assertNotIn(f"练习第{other}组", page)
@@ -1461,7 +1546,7 @@ class Workflows(unittest.TestCase):
         self.post(
             self.admin, "/weeks/1", action="submit", time="1.00.02", photo=photo()
         )
-        self.assertIn("1.00.02", self.admin.get("/team").get_data(as_text=True))
+        self.assertIn("1.00.02", self.admin.get("/team?team=4").get_data(as_text=True))
         self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))
 
     def test_duel_disallows_shared_drivers(self):

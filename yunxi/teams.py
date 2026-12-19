@@ -4,8 +4,10 @@ from flask import abort, flash, g, redirect, render_template, request, session, 
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .core import (
+    ADMIN_GROUP,
     ADMIN_ROLES,
     ROLES,
+    TEAM_IDS,
     Invalid,
     admin,
     centiseconds,
@@ -35,7 +37,7 @@ def validate_account(uid, nick, password):
 def controls(team, adding=False):
     user = g.user
     if (
-        team not in (1, 2)
+        team not in TEAM_IDS
         or not user
         or not user["city"]
         or user["status"] != "approved"
@@ -188,14 +190,14 @@ def manage_member(action, me):
         require_admin()
         if me["admin_role"] != "system" and target["admin_role"]:
             abort(403)
-        dest = num(request.form.get("team"), "队伍", 0, 2)
+        dest = num(request.form.get("team"), "队伍", 0, max(TEAM_IDS))
         if role not in ROLES or (role != "member" and not dest):
-            raise Invalid("队长和考官须归属一队或二队。")
+            raise Invalid("队长和考官须先分配到队伍。")
         run("UPDATE users SET team=?, role=? WHERE id=?", (dest, role, uid))
     elif action == "set_examiner":
         if not (
             me["role"] == "captain"
-            and me["team"] in (1, 2)
+            and me["team"] in TEAM_IDS
             and target["team"] == me["team"]
             and not target["admin_role"]
             and target["role"] in ("examiner", "member")
@@ -205,7 +207,11 @@ def manage_member(action, me):
             abort(400)
         run("UPDATE users SET role=? WHERE id=?", (role, uid))
     elif action in ("add", "remove"):
-        dest = num(request.form.get("team"), "队伍", 1, 2) if action == "add" else 0
+        dest = (
+            num(request.form.get("team"), "队伍", 1, max(TEAM_IDS))
+            if action == "add"
+            else 0
+        )
         if not (can_add(target, dest) if dest else can_remove(target)):
             abort(403)
         run("UPDATE users SET team=?, role='member' WHERE id=?", (dest, uid))
@@ -372,6 +378,11 @@ def routes(app):
 
     @app.route("/team", methods=["GET", "POST"])
     def team():
+        default_team = g.user["team"] or (1 if g.user["admin_role"] else 0)
+        number = request.args.get("team", default_team)
+        if str(number) not in map(str, (*TEAM_IDS, ADMIN_GROUP, 0)):
+            abort(400)
+        number = int(number)
         if request.method == "POST":
             me = member()
             action = request.form.get("action")
@@ -392,7 +403,7 @@ def routes(app):
                 flash("密码已重置，该成员需重新登录。")
             else:
                 flash("车队记录已更新。")
-            return redirect(url_for("team"))
+            return redirect(url_for("team", team=number))
         people = rows(
             f"""SELECT u.id,u.uid,u.nick,u.avatar,u.team,u.role,u.admin_role,u.status,b.time AS city
                 FROM visible_users u LEFT JOIN (
@@ -401,15 +412,18 @@ def routes(app):
                 ) b ON b.uid=u.id
                 WHERE u.status='approved' ORDER BY u.team,u.nick"""
         )
-        groups = {
-            1: [p for p in people if p["team"] == 1],
-            2: [p for p in people if p["team"] == 2],
-            3: [p for p in people if p["admin_role"]],
-            0: [p for p in people if not p["team"] and not p["admin_role"]],
-        }
+        if number == ADMIN_GROUP:
+            members = [p for p in people if p["admin_role"]]
+        else:
+            members = [
+                p
+                for p in people
+                if p["team"] == number and (number or not p["admin_role"])
+            ]
         return render_template(
             "team.html",
-            groups=groups,
+            number=number,
+            members=members,
             people=people,
             controls=controls,
             can_add=can_add,

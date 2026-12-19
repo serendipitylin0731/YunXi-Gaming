@@ -4,7 +4,7 @@
   {% set system = is_admin and g.user.admin_role=='system' %}
   {% set assign = is_admin and (system or not p.admin_role) %}
   {% set examiner = not is_admin and not p.admin_role and g.user.role=='captain' and g.user.team==number and p.role in ('member','examiner') %}
-  {% set remove = number in (1,2) and can_remove(p) %}
+  {% set remove = number in team_ids and can_remove(p) %}
   {% if assign or examiner or remove %}
     {% set key = 'settings-'~number~'-'~p.id %}
     <button type="button" class="light small" data-open-dialog="{{ key }}" aria-haspopup="dialog"
@@ -19,7 +19,7 @@
             <div class="fields">
               <label>归属队伍
                 <select name="team">
-                  {% for t in teams[:3] %}<option value="{{ loop.index0 }}" {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>{% endfor %}
+                  {% for t in teams[:admin_group] %}<option value="{{ loop.index0 }}" {% if p.team==loop.index0 %}selected{% endif %}>{{ t }}</option>{% endfor %}
                 </select>
               </label>
               <label>职务
@@ -82,82 +82,79 @@
 {% endmacro %}
 {% block title %}车队成员{% endblock %}
 {% block content %}
-  {% call head('车队成员', '查看队伍编制、车手与个人赛道纪录。') %}
-    {% if is_admin %}<a class="button" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
+  <nav class="team-tabs member-tabs" aria-label="成员队伍">
+    {% for group in team_ids + (admin_group, 0) %}
+      <a href="{{ url_for('team',team=group) }}" aria-current="{{ 'page' if group==number else 'false' }}">{{ teams[group] }}</a>
+    {% endfor %}
+  </nav>
+  {% set adding = controls(number, adding=true) %}
+  {% call head(teams[number] ~ ' · ' ~ members|length ~ ' 人') %}
+    {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
+    {% if is_admin %}<a class="button small light" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
   {% endcall %}
-  {% set show_actions = is_admin or controls(1) or controls(2) %}
-  {% for number, members in groups.items() %}
-    {% set manage = is_admin or controls(number) %}
-    {% set adding = controls(number, adding=true) %}
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ teams[number] }} <span class="count">{{ members|length }}</span></h2>
-        {% if adding %}{{ dialog_button('add-team-'~number, '添加成员') }}{% endif %}
-      </div>
-      {% if members %}
-        <div class="table-wrap">
-          <table class="team-list{% if show_actions %} team-list-managed{% endif %}">
-            <thead>
+  {% set manage = is_admin or controls(number) %}
+  <section class="panel member-panel">
+    {% if members %}
+      <div class="table-wrap">
+        <table class="team-list{% if manage %} team-list-managed{% endif %}">
+          <thead>
+            <tr>
+              <th>昵称</th>
+              <th>职务</th>
+              <th>11城</th>
+              {% if manage %}
+                <th class="team-actions">成员管理</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in members %}
               <tr>
-                <th>昵称</th>
-                <th>职务</th>
-                <th>11城</th>
-                {% if show_actions %}
-                  <th class="team-actions">{{ "成员管理" if manage else "" }}</th>
+                <td>
+                  <div class="member-name">
+                    {{ avatar(p, 32) }}
+                    <div><b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
+                    <br><small class="muted">UID {{ p.uid }}</small></div>
+                  </div>
+                </td>
+                <td>
+                  {% if number == admin_group %}
+                    {{ admin_roles[p.admin_role] }}{% if p.team %} · {{ teams[p.team] }} · {{ roles[p.role] }}{% endif %}
+                  {% else %}
+                    {{ roles[p.role] }}{% if p.admin_role %} · {{ admin_roles[p.admin_role] }}{% endif %}
+                  {% endif %}
+                </td>
+                <td class="digits">{{ p.city or '待登记' }}</td>
+                {% if manage %}
+                  <td>
+                    {{ member_settings(p, number) }}
+                  </td>
                 {% endif %}
               </tr>
-            </thead>
-            <tbody>
-              {% for p in members %}
-                <tr>
-                  <td>
-                    <div class="member-name">
-                      {{ avatar(p, 32) }}
-                      <div><b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
-                      <br><small class="muted">UID {{ p.uid }}</small></div>
-                    </div>
-                  </td>
-                  <td>
-                    {% if number == 3 %}
-                      {{ admin_roles[p.admin_role] }}{% if p.team %} · {{ teams[p.team] }}{{ roles[p.role] }}{% endif %}
-                    {% else %}
-                      {{ roles[p.role] }}{% if p.admin_role %} · {{ admin_roles[p.admin_role] }}{% endif %}
-                    {% endif %}
-                  </td>
-                  <td class="digits">{{ p.city or '待登记' }}</td>
-                  {% if show_actions %}
-                    <td>
-                      {% if manage %}
-                        {{ member_settings(p, number) }}
-                      {% endif %}
-                    </td>
-                  {% endif %}
-                </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty('暂无成员', '', 'people') }}
+    {% endif %}
+    {% if adding %}
+      {% call member_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}
+        <form method="post" class="stack">
+          {{ token() }}{{ act("add") }}
+          <input type="hidden" name="team" value="{{ number }}">
+          <label>选择成员
+            <select name="user" required>
+              <option value="">请选择成员</option>
+              {% for p in people if can_add(p, number) %}
+                <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] if p.team else '未分队' }} · {{ roles[p.role] }}</option>
               {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        {{ empty('暂无成员', '', 'people') }}
-      {% endif %}
-      {% if adding %}
-        {% call member_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}
-          <form method="post" class="stack">
-            {{ token() }}{{ act("add") }}
-            <input type="hidden" name="team" value="{{ number }}">
-            <label>选择成员
-              <select name="user" required>
-                <option value="">请选择成员</option>
-                {% for p in people if can_add(p, number) %}
-                  <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] if p.team else '未分队' }} · {{ roles[p.role] }}</option>
-                {% endfor %}
-              </select>
-            </label>
-            <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
-            <button>确认加入{{ teams[number] }}</button>
-          </form>
-        {% endcall %}
-      {% endif %}
-    </section>
-  {% endfor %}
+            </select>
+          </label>
+          <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
+          <button>确认加入{{ teams[number] }}</button>
+        </form>
+      {% endcall %}
+    {% endif %}
+  </section>
 {% endblock %}
