@@ -1,0 +1,36 @@
+{% from 'ui.html' import token,act,icon,dialog_button,form_dialog with context %}
+{% from 'announcement_form.html' import editor with context %}
+<section id="week-notice" class="panel week-notice" aria-labelledby="week-notice-heading">
+  <div class="panel-head">
+    <h2 id="week-notice-heading">{{ icon('news', 18) }} 作业公告</h2>
+    {% if is_admin %}
+      {% set destination = url_for('manage_week_notice',team=g.week_team,week=w.id if w else none) %}
+      {% set version = notice|announcement_version if notice else '' %}
+      <div class="inline">
+        {{ dialog_button('week-notice-editor', '编辑公告' if notice else '发布公告') }}
+        {% if notice %}
+          <form method="post" action="{{ destination }}" data-confirm="确定删除{{ teams[g.week_team] }}的作业公告？">
+            {{ token() }}{{ act('delete') }}
+            <input type="hidden" name="version" value="{{ version }}">
+            <button class="small light">删除公告</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+  {% if notice %}
+    <div class="week-notice-title">
+      <h3>{{ notice.title }}</h3>
+      <small class="muted">{{ notice.updated[:16]|replace('T',' ') }} 更新</small>
+    </div>
+    {% if notice.body %}<div class="markdown-body">{{ notice.body|announcement_markdown }}</div>{% endif %}
+    {% if notice.photo %}<img class="news-photo" src="{{ url_for('media',key=notice.photo) }}" alt="{{ notice.title }}配图">{% endif %}
+  {% else %}
+    <small class="muted">暂无作业公告</small>
+  {% endif %}
+</section>
+{% if is_admin %}
+  {% call form_dialog('week-notice-editor', teams[g.week_team] ~ ' · 作业公告', wide=true) %}
+    {{ editor(notice,version,destination) }}
+  {% endcall %}
+{% endif %}

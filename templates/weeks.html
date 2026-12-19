@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,head,empty,badge with context %}
 {% block title %}周作业{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=4) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
   {% call head('周作业', '抽取每周赛道、提交成绩并查看榜单。') %}
     {% if is_admin %}<a class="button" href="{{ url_for('new_week',team=g.week_team) }}">创建周作业</a>{% endif %}
   {% endcall %}
+  {% if g.week_team %}{% include 'week_notice.html' %}{% endif %}
   {% if not g.week_team %}
     <div class="panel">{{ empty('暂未分队', '分队后，就能查看对应的周作业。') }}</div>
   {% elif weeks %}

@@ -50,6 +50,7 @@ def discard_announcement_photo(key):
         run(
             """DELETE FROM media WHERE id=?
                AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
+               AND NOT EXISTS (SELECT 1 FROM week_notices WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
             (key,),

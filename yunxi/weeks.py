@@ -27,6 +27,11 @@ from .core import (
     timing,
     upload,
 )
+from .tracks import announcement_body, announcement_version, discard_announcement_photo
+
+
+def week_notice(team):
+    return one("SELECT * FROM week_notices WHERE team=?", (team,))
 
 
 def selected_team():
@@ -144,6 +149,8 @@ def render_draft(week=None):
 
 
 def routes(app):
+    app.add_template_filter(announcement_version)
+
     @app.post("/weeks")
     @app.route("/weeks/new", methods=["GET", "POST"])
     def new_week():
@@ -184,7 +191,49 @@ def routes(app):
                       WHERE w.team=? AND w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
             (g.week_team, admin()),
         )
-        return render_template("weeks.html", weeks=weeks)
+        return render_template(
+            "weeks.html", weeks=weeks, notice=week_notice(g.week_team)
+        )
+
+    @app.route("/weeks/notice/<int:team>", methods=["GET", "POST"])
+    def manage_week_notice(team):
+        require_admin()
+        if team not in TEAM_IDS:
+            abort(404)
+        target = url_for("weeks_page", team=team, _anchor="week-notice")
+        week_id = request.args.get("week", type=int)
+        if week_id and one(
+            "SELECT 1 FROM weeks WHERE id=? AND team=? AND state IN ('open','vote')",
+            (week_id, team),
+        ):
+            target = url_for("week_page", key=week_id, _anchor="week-notice")
+        if request.method == "GET":
+            return redirect(target)
+        current = week_notice(team)
+        version = announcement_version(current) if current else ""
+        if request.form.get("version", "") != version:
+            raise Invalid("作业公告已更新，请核对最新内容后再操作。")
+        old_photo = current["photo"] if current else None
+        if request.form.get("action") == "delete":
+            run("DELETE FROM week_notices WHERE team=?", (team,))
+            discard_announcement_photo(old_photo)
+            flash("作业公告已删除。")
+        else:
+            title = field("title", "标题")
+            body = announcement_body()
+            photo = upload(optional=True)
+            if photo is None and not request.form.get("remove_photo"):
+                photo = old_photo
+            run(
+                """INSERT INTO week_notices(team,title,body,photo,updated) VALUES(?,?,?,?,?)
+                   ON CONFLICT(team) DO UPDATE SET title=excluded.title,body=excluded.body,
+                       photo=excluded.photo,updated=excluded.updated""",
+                (team, title, body, photo, now()),
+            )
+            if photo != old_photo:
+                discard_announcement_photo(old_photo)
+            flash("作业公告已更新。" if current else "作业公告已发布。")
+        return redirect(target, code=303)
 
     @app.route("/weeks/<int:key>/edit", methods=["GET", "POST"])
     def edit_week(key):
@@ -473,6 +522,7 @@ def routes(app):
         return render_template(
             "week.html",
             w=week,
+            notice=week_notice(g.week_team),
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
             board=leaderboard(key),

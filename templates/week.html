@@ -3,7 +3,7 @@
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建周作业" if not w else "周作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=4) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
@@ -28,6 +28,7 @@
       {% endif %}
     </div>
   {% endcall %}
+  {% include 'week_notice.html' %}
   {% if direct_maps %}
     {% call form_dialog('choose-week-map', '直接指定赛道') %}
       <form method="post" id="weekly-map-form" class="stack"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>

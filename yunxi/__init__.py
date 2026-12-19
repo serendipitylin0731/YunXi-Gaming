@@ -199,7 +199,8 @@ def create_app(data_dir=None):
             and not c.admin()
             and c.one(
                 """SELECT 1 FROM entries e JOIN weeks w ON w.id=e.week
-               WHERE e.photo=? AND w.team!=?""",
+                   WHERE e.photo=?1 AND w.team!=?2
+                   UNION ALL SELECT 1 FROM week_notices WHERE photo=?1 AND team!=?2""",
                 (key, weeks.selected_team()),
             )
         ):

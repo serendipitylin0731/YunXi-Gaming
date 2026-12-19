@@ -176,3 +176,18 @@
 @media (max-width: 760px) {
   .week-machine { grid-row: 2; }
 }
+
+.week-notice h2,
+.week-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.week-notice-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.week-notice-title h3 { margin: 0; }
+.week-notice .news-photo { display: block; max-height: 300px; }

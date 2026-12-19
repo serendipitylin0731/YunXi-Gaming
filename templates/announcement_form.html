@@ -1,6 +1,6 @@
 {% from 'ui.html' import token with context %}
-{% macro editor(item=none, version=none) %}
-  <form method="post" enctype="multipart/form-data" class="stack" id="announcement-form"
+{% macro editor(item=none, version=none, destination=none) %}
+  <form method="post"{% if destination %} action="{{ destination }}"{% endif %} enctype="multipart/form-data" class="stack" id="announcement-form"
         data-preview-url="{{ url_for('preview_announcement') }}">
     {{ token() }}
     {% if item %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
