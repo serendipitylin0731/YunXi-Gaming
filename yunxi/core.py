@@ -21,7 +21,7 @@ ADMIN_ROLES = {
 }
 ROLES = {
     "captain": "队长",
-    "examiner": "考官",
+    "examiner": "副队长",
     "member": "成员",
 }
 TEAMS = ("未分队", "一队·竞速组", "二队·娱乐组", "三队·休闲组", "管理员队伍")

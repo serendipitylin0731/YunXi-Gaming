@@ -461,7 +461,7 @@ class Workflows(unittest.TestCase):
             self.post(waiting, "/team", action="apply", team=2).status_code, 403
         )
         self.profile(waiting)
-        examiner_id, examiner = self.person("1003", "考官")
+        examiner_id, examiner = self.person("1003", "副队长")
         self.post(
             self.admin,
             "/team",
@@ -799,12 +799,14 @@ class Workflows(unittest.TestCase):
         )
         result = self.post(captain, "/team?team=3", action="add", user=uid, team=3)
         self.assertEqual(result.location, "/team?team=3")
+        self.assertIn("任命副队长", captain.get("/team").get_data(as_text=True))
         self.post(captain, "/team", action="set_examiner", user=uid, role="examiner")
+        self.assertIn("卸任副队长", captain.get("/team").get_data(as_text=True))
         self.assertEqual(
             self.scalar("SELECT role FROM users WHERE id=?", uid), "examiner"
         )
         self.assertIn(
-            "三队·休闲组 · 考官", racer.get("/account").get_data(as_text=True)
+            "三队·休闲组 · 副队长", racer.get("/account").get_data(as_text=True)
         )
         self.assertEqual(
             self.post(racer, "/team", action="remove", user=other_id).status_code, 403

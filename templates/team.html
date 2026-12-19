@@ -43,7 +43,7 @@
             {{ token() }}{{ act('set_examiner') }}
             <input type="hidden" name="user" value="{{ p.id }}">
             <input type="hidden" name="role" value="{{ 'member' if p.role=='examiner' else 'examiner' }}">
-            <button>{{ '卸任考官' if p.role=='examiner' else '任命考官' }}</button>
+            <button>{{ '卸任' if p.role=='examiner' else '任命' }}{{ roles['examiner'] }}</button>
           </form>
         {% endif %}
         {% if system %}

@@ -192,7 +192,7 @@ def manage_member(action, me):
             abort(403)
         dest = num(request.form.get("team"), "队伍", 0, max(TEAM_IDS))
         if role not in ROLES or (role != "member" and not dest):
-            raise Invalid("队长和考官须先分配到队伍。")
+            raise Invalid("队长和副队长须先分配到队伍。")
         run("UPDATE users SET team=?, role=? WHERE id=?", (dest, role, uid))
     elif action == "set_examiner":
         if not (
