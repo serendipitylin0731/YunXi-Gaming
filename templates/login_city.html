@@ -1,16 +1,26 @@
 {% extends "base.html" %}
 {% from 'ui.html' import token,timeinput with context %}
-{% block title %}补录 11 城成绩{% endblock %}
+{% block title %}完善登录资料{% endblock %}
 {% block content %}
   <section class="panel auth">
     <h1>{{ self.title() }}</h1>
-    <p class="muted">{{ nick }}，请在 5 分钟内填写真实成绩，保存后即可登录。</p>
-    <form method="post" class="stack">
+    <p class="muted">{{ nick }}，请在 5 分钟内补齐以下资料，保存后即可登录。</p>
+    <form method="post" enctype="multipart/form-data" class="stack"{% if needs_avatar %} id="avatar-form"{% endif %}>
       {{ token() }}
-      <label>11 城最佳成绩{{ timeinput('city') }}
-        <small>格式为分.秒.百分秒，例如 {{ time_example }}。</small>
-      </label>
-      {% if bound %}<small>本次用时不得超过 {{ bound }}（{{ reason }}）。</small>{% endif %}
+      {% if needs_avatar %}
+        <div class="inline">
+          <img class="user-avatar" id="avatar-preview" width="64" height="64" alt="头像预览" hidden>
+          <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" hidden>
+          <button type="button" class="light">选择头像</button>
+        </div>
+        <p id="avatar-error" class="notice error" role="alert" hidden></p>
+      {% endif %}
+      {% if needs_city %}
+        <label>11 城最佳成绩{{ timeinput('city') }}
+          <small>请如实填写，格式为分.秒.百分秒，例如 {{ time_example }}。</small>
+        </label>
+        {% if bound %}<small>本次用时不得超过 {{ bound }}（{{ reason }}）。</small>{% endif %}
+      {% endif %}
       <button>保存并登录</button>
     </form>
     <p><a href="{{ url_for('login') }}">返回登录</a></p>

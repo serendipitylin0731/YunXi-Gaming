@@ -1610,7 +1610,6 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 :root[data-theme="dark"] .rank-captain { --role-color: #f1c57d; }
 :root[data-theme="dark"] .rank-examiner { --role-color: #a0cbfa; }
 :root[data-theme="dark"] :is(.rank-system, .rank-admin) { --role-color: #d2b5f5; }
-.team-list .driver-name { color: var(--role-color, inherit); }
 .member-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .role-tag {
   white-space: nowrap;

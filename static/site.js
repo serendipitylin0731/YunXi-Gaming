@@ -599,10 +599,21 @@ if (recordFilters) {
 
 const avatarForm = byId("avatar-form");
 if (avatarForm) {
+  const preview = byId("avatar-preview");
   const error = byId("avatar-error");
   const input = avatarForm.elements.avatar;
   const change = avatarForm.querySelector("button");
   change.addEventListener("click", () => input.click());
+
+  if (preview) {
+    avatarForm.addEventListener("submit", (event) => {
+      if (!preview.hidden) return;
+      event.preventDefault();
+      error.textContent = input.files.length ? "正在检查图片，请稍候。" : "请先选择头像。";
+      error.hidden = false;
+      change.focus();
+    });
+  }
 
   function rejectFile(message) {
     input.value = "";
@@ -612,6 +623,10 @@ if (avatarForm) {
 
   input.addEventListener("change", async () => {
     const file = input.files[0];
+    if (preview) {
+      preview.hidden = true;
+      change.textContent = "选择头像";
+    }
     if (!file) return;
     error.hidden = true;
     if (file.size > 2 * 1024 * 1024) return rejectFile("头像文件不能超过 2 MB。");
@@ -624,6 +639,15 @@ if (avatarForm) {
       if (input.files[0] !== file) return;
       if (Math.max(image.naturalWidth, image.naturalHeight) > 4096)
         return rejectFile("头像宽、高均不能超过 4096 像素。");
+      if (preview) {
+        preview.src = image.src;
+        await preview.decode();
+        if (input.files[0] !== file) return;
+        preview.hidden = false;
+        error.hidden = true;
+        change.textContent = "重新选择";
+        return;
+      }
     } catch {
       if (input.files[0] === file)
         rejectFile("图片无法读取，请选择静态 JPG、PNG 或 WebP 图片。");

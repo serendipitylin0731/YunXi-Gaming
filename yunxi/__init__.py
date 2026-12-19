@@ -74,6 +74,7 @@ def create_app(data_dir=None):
         if user_id is not None and (
             not g.user
             or g.user["status"] != "approved"
+            or not g.user["avatar"]
             or not c.valid_time(g.user["city"])
             or session.get("session_version", 0) != g.user["session_version"]
         ):
@@ -236,7 +237,7 @@ def create_app(data_dir=None):
                 "INSERT INTO users(uid,nick,password,admin_role,status) VALUES(?,?,?,'system','approved')",
                 (uid, nick, generate_password_hash(password)),
             )
-        click.echo("系统管理员已创建。首次登录时须先补录 11 城成绩。")
+        click.echo("系统管理员已创建。首次登录时须选择头像并补录 11 城成绩。")
 
     for module in (teams, weeks, racing, tracks, records):
         module.routes(app)

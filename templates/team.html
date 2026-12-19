@@ -108,8 +108,7 @@
           </thead>
           <tbody>
             {% for p in members %}
-              {% set primary = p.admin_role if number==admin_group or p.role=='member' else p.role %}
-              <tr{% if primary %} class="rank-{{ primary }}"{% endif %}>
+              <tr>
                 <td>
                   <div class="member-name">
                     {{ avatar(p, 32) }}

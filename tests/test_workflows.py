@@ -42,7 +42,7 @@ class Workflows(unittest.TestCase):
         result = self.post(client, "/login", uid=uid, password="club-test-" + uid)
         if result.location == "/login/city":
             client.get("/login/city")
-            self.post(client, "/login/city", city="1.32.00")
+            self.post(client, "/login/city", city="1.32.00", avatar=photo())
         client.get("/account")
         return client
 
@@ -78,7 +78,15 @@ class Workflows(unittest.TestCase):
         self.assertEqual(client.get("/team").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=uid)
         client.get("/login")
-        self.assertEqual(self.post(client, "/login", **data).location, "/")
+        self.assertEqual(self.post(client, "/login", **data).location, "/login/city")
+        page = client.get("/login/city").get_data(as_text=True)
+        self.assertIn("选择头像", page)
+        self.assertNotIn('name="city"', page)
+        self.post(client, "/login/city")
+        self.assertEqual(client.get("/team").location, "/login")
+        self.post(client, "/login/city", avatar=(io.BytesIO(b"bad"), "test.png"))
+        self.assertEqual(client.get("/team").location, "/login")
+        self.assertEqual(self.post(client, "/login/city", avatar=photo()).location, "/")
         for path in ("/account", f"/members/{uid}"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn("1.32.00", page)
@@ -86,6 +94,24 @@ class Workflows(unittest.TestCase):
         self.assertEqual(
             self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00"
         )
+
+    def test_avatar_and_city_required_together(self):
+        self.db.execute("UPDATE users SET city=NULL, avatar=NULL WHERE id=1")
+        client = self.admin
+        self.assertEqual(client.get("/account").location, "/login")
+        client.get("/login")
+        credentials = dict(uid="1001", password="club-test-1001")
+        self.post(client, "/login", **credentials)
+        client.get("/login/city")
+        self.post(client, "/login/city", city="1.31.00")
+        self.assertIsNone(self.scalar("SELECT city FROM users"))
+        self.assertEqual(client.get("/team").location, "/login")
+        self.post(client, "/login/city", city="1.31.00", avatar=photo())
+        self.assertEqual(client.get("/team").status_code, 200)
+        self.assertIsNotNone(self.scalar("SELECT avatar FROM users"))
+        fresh = self.app.test_client()
+        fresh.get("/login")
+        self.assertEqual(self.post(fresh, "/login", **credentials).location, "/")
 
     def test_legacy_city_required_before_session(self):
         uid, client = self.person("1002", "原成员", team=1)
@@ -626,7 +652,7 @@ class Workflows(unittest.TestCase):
         )
         self.post(self.admin, "/team", action="delete_account", user=uid)
         self.assertEqual(self.admin.get(f"/members/{uid}").status_code, 404)
-        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 0)
         self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 1)
         self.assertFalse(self.db.execute("PRAGMA foreign_key_check").fetchall())
         self.assertIn("1.11.11", self.admin.get("/matches/1").get_data(as_text=True))
@@ -1675,13 +1701,13 @@ class Workflows(unittest.TestCase):
         path = "/weeks/1"
         fields = dict(action="submit", time="1.01.02")
         self.post(self.admin, path, **fields, proof_type="qr", photo=photo())
-        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 1)
         for invalid in (dict(passcode="   "), dict(passcode="X", photo=photo())):
             self.post(self.admin, path, **fields, proof_type="code", **invalid)
             self.assertIsNotNone(self.scalar("SELECT photo FROM entries"))
         code = "分享口令0123"
         self.post(self.admin, path, **fields, proof_type="code", passcode=code)
-        self.assertEqual(self.scalar("SELECT count(*) FROM media"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 0)
         self.assertIn(code, self.admin.get(path).get_data(as_text=True))
         self.assertNotIn(code, self.app.test_client().get("/").get_data(as_text=True))
         self.post(self.admin, path, **fields, proof_type="qr", photo=photo())

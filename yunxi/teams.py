@@ -319,7 +319,7 @@ def routes(app):
                     if user["status"] == "pending"
                     else "注册申请已驳回，请联系车队管理员。"
                 )
-            if not valid_time(user["city"]):
+            if not user["avatar"] or not valid_time(user["city"]):
                 # Password verified, but this session can only complete enrollment.
                 session["city_setup"] = (
                     user["id"],
@@ -340,17 +340,31 @@ def routes(app):
             "SELECT * FROM users WHERE id=? AND status='approved' AND session_version=?",
             (uid, version),
         )
-        if not user or time.time() >= expires or valid_time(user["city"]):
+        if (
+            not user
+            or time.time() >= expires
+            or (user["avatar"] and valid_time(user["city"]))
+        ):
             session.clear()
             flash("请重新登录。", "error")
             return redirect(url_for("login"), code=303)
+        needs_city = not valid_time(user["city"])
+        needs_avatar = not user["avatar"]
         if request.method == "POST":
-            save_city(uid)
+            if needs_city:
+                save_city(uid)
+            if needs_avatar:
+                if not request.files.get("avatar"):
+                    raise Invalid("请先选择头像。")
+                avatar = upload("avatar", avatar=True)
+                run("UPDATE users SET avatar=? WHERE id=?", (avatar, uid))
             return start_session(user)
-        limit, reason = city_limit(city_results(uid))
+        limit, reason = city_limit(city_results(uid)) if needs_city else (None, None)
         return render_template(
             "login_city.html",
             nick=user["nick"],
+            needs_avatar=needs_avatar,
+            needs_city=needs_city,
             bound=format_time(limit) if limit is not None else None,
             reason=reason,
         )
