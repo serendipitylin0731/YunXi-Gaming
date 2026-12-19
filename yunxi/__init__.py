@@ -76,6 +76,12 @@ def create_app(data_dir=None):
         directory = "CREATE TEMP VIEW visible_users AS SELECT * FROM users"
         if not (c.admin() and g.user["admin_role"] == "system"):
             directory += " WHERE system_only=0"
+        if not c.admin():
+            # A driver can still access their own profile before joining a team.
+            viewer = int(g.user["id"]) if g.user else -1
+            directory += (
+                f" AND (team!=0 OR admin_role!='' OR status='deleted' OR id={viewer})"
+            )
         g.db.execute(directory)
 
     @app.after_request
@@ -183,7 +189,7 @@ def create_app(data_dir=None):
                 return redirect(url_for("login"))
         if g.user and c.one(
             """SELECT 1 FROM users u LEFT JOIN entries e ON e.user=u.id
-               WHERE u.system_only AND u.id!=? AND (u.avatar=? OR e.photo=?)
+               WHERE u.id!=? AND (u.avatar=? OR e.photo=?)
                AND u.id NOT IN (SELECT id FROM visible_users)""",
             (g.user["id"], key, key),
         ):

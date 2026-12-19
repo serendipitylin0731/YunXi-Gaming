@@ -70,7 +70,7 @@ class Workflows(unittest.TestCase):
         self.post(client, "/account", city="invalid")
         self.assertIsNone(self.scalar("SELECT city FROM users WHERE id=?", uid))
         self.assertEqual(self.profile(client).location, "/team")
-        for path in ("/account", "/team", f"/members/{uid}"):
+        for path in ("/account", f"/members/{uid}"):
             page = client.get(path).get_data(as_text=True)
             self.assertNotIn("王图", page)
             self.assertIn("1.32.00", page)
@@ -470,7 +470,7 @@ class Workflows(unittest.TestCase):
             role="examiner",
             team=1,
         )
-        self.post(examiner, "/team", action="add", user=key, team=2)
+        self.post(examiner, "/team", action="add", member_uid="1002", team=2)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", key), 2)
         self.assertEqual(
             self.post(examiner, "/team", action="remove", user=key).status_code, 403
@@ -497,7 +497,7 @@ class Workflows(unittest.TestCase):
         uid, officer = self.person("1002", "普通管理")
         self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
         pending = self.register("1003", "待审")
-        for url, target in (("/team", uid), (path, pending)):
+        for url, target in (("/team?team=4", uid), (path, pending)):
             self.assertNotIn("删除账号", officer.get(url).get_data(as_text=True))
             self.assertEqual(
                 self.post(
@@ -702,9 +702,11 @@ class Workflows(unittest.TestCase):
             tuple(self.db.execute(info, (uid,)).fetchone()), (1, "captain", "admin")
         )
         page = self.admin.get("/team").get_data(as_text=True)
-        self.assertIn("队长 · 管理员", page)
+        self.assertIn('rank-captain">队长</span>', page)
         page = self.admin.get("/team?team=4").get_data(as_text=True)
-        self.assertIn("管理员 · 一队·竞速组 · 队长", page)
+        self.assertIn('rank-admin">管理员</span>', page)
+        self.assertIn('rank-captain">队长</span>', page)
+        self.assertIn('一队·竞速组</small>', page)
         self.assertIn("管理员队伍 · 管理员", officer.get("/account").get_data(as_text=True))
         self.assertIn("系统管理员", page)
         self.assertNotIn("申请加入", page)
@@ -765,6 +767,35 @@ class Workflows(unittest.TestCase):
                     0,
                 )
 
+    def test_team_priority_and_badges(self):
+        _, viewer = self.person("1002", "A普通", team=1)
+        for uid, nick, role, level in [
+            ("1003", "B管理", "member", "admin"),
+            ("1004", "C副队", "examiner", ""),
+            ("1005", "D队长", "captain", "admin"),
+            ("1006", "E系统", "member", "system"),
+        ]:
+            key, _ = self.person(uid, nick)
+            self.post(
+                self.admin,
+                "/team",
+                action="save_settings",
+                user=key,
+                team=1,
+                role=role,
+                admin_role=level,
+            )
+        page = viewer.get("/team").get_data(as_text=True)
+        self.assertEqual(
+            re.findall(r'class="driver-name"[^>]*>([^<]+)', page),
+            ["D队长", "C副队", "E系统", "B管理", "A普通"],
+        )
+        self.assertEqual(page.count('rank-admin">管理员</span>'), 2)
+        self.assertIn('rank-examiner">副队长</span>', page)
+        self.assertIn('rank-captain">队长</span>', page)
+        self.assertNotIn("管理员队伍", page)
+        self.assertNotIn("未分队", page)
+
     def test_team_tabs_and_third_team_permissions(self):
         captain_id, captain = self.person("1002", "休闲队长", team=3)
         other_id, other = self.person("1003", "竞速成员", team=1)
@@ -782,22 +813,30 @@ class Workflows(unittest.TestCase):
             "一队·竞速组",
             "二队·娱乐组",
             "三队·休闲组",
-            "管理员队伍",
-            "未分队",
         ):
             self.assertIn(label, page)
+        for hidden in ("未分队", "管理员队伍", "新人"):
+            self.assertNotIn(hidden, page)
+        self.assertIn('name="member_uid"', page)
+        for client in (captain, other, racer):
+            for group in (0, 4):
+                self.assertEqual(client.get(f"/team?team={group}").status_code, 403)
+        self.assertEqual(captain.get(f"/members/{uid}").status_code, 404)
+        self.assertNotIn("新人", captain.get("/matches").get_data(as_text=True))
         self.assertIn("休闲队长", page)
         self.assertNotIn("竞速成员", page)
         self.assertEqual(page.count('<table class="team-list'), 1)
         self.assertNotIn("休闲队长", other.get("/team?team=1").get_data(as_text=True))
-        self.assertIn("新人", other.get("/team?team=0").get_data(as_text=True))
+        self.assertIn("新人", self.admin.get("/team?team=0").get_data(as_text=True))
         self.assertEqual(
             self.post(
                 captain, "/team", action="add", user=other_id, team=3
             ).status_code,
             403,
         )
-        result = self.post(captain, "/team?team=3", action="add", user=uid, team=3)
+        result = self.post(
+            captain, "/team?team=3", action="add", member_uid="1004", team=3
+        )
         self.assertEqual(result.location, "/team?team=3")
         self.assertIn("任命副队长", captain.get("/team").get_data(as_text=True))
         self.post(captain, "/team", action="set_examiner", user=uid, role="examiner")

@@ -83,7 +83,7 @@
 {% block title %}车队成员{% endblock %}
 {% block content %}
   <nav class="team-tabs member-tabs" aria-label="成员队伍">
-    {% for group in team_ids + (admin_group, 0) %}
+    {% for group in team_ids + ((admin_group, 0) if is_admin else ()) %}
       <a href="{{ url_for('team',team=group) }}" aria-current="{{ 'page' if group==number else 'false' }}">{{ teams[group] }}</a>
     {% endfor %}
   </nav>
@@ -109,7 +109,8 @@
           </thead>
           <tbody>
             {% for p in members %}
-              <tr>
+              {% set primary = p.admin_role if number==admin_group or p.role=='member' else p.role %}
+              <tr{% if primary %} class="rank-{{ primary }}"{% endif %}>
                 <td>
                   <div class="member-name">
                     {{ avatar(p, 32) }}
@@ -118,11 +119,20 @@
                   </div>
                 </td>
                 <td>
-                  {% if number == admin_group %}
-                    {{ admin_roles[p.admin_role] }}{% if p.team %} · {{ teams[p.team] }} · {{ roles[p.role] }}{% endif %}
-                  {% else %}
-                    {{ roles[p.role] }}{% if p.admin_role %} · {{ admin_roles[p.admin_role] }}{% endif %}
-                  {% endif %}
+                  <div class="member-roles">
+                    {% if p.admin_role and number==admin_group %}
+                      <span class="role-tag rank-{{ p.admin_role }}">{{ admin_roles[p.admin_role] }}</span>
+                      {% if p.team %}<small>{{ teams[p.team] }}</small>{% endif %}
+                    {% endif %}
+                    {% if p.role!='member' %}
+                      <span class="role-tag rank-{{ p.role }}">{{ roles[p.role] }}</span>
+                    {% elif not p.admin_role %}
+                      {{ roles[p.role] }}
+                    {% endif %}
+                    {% if p.admin_role and number!=admin_group %}
+                      <span class="role-tag rank-{{ p.admin_role }}">{{ admin_roles[p.admin_role] }}</span>
+                    {% endif %}
+                  </div>
                 </td>
                 <td class="digits">{{ p.city or '待登记' }}</td>
                 {% if manage %}
@@ -143,15 +153,22 @@
         <form method="post" class="stack">
           {{ token() }}{{ act("add") }}
           <input type="hidden" name="team" value="{{ number }}">
-          <label>选择成员
-            <select name="user" required>
-              <option value="">请选择成员</option>
-              {% for p in people if can_add(p, number) %}
-                <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] if p.team else '未分队' }} · {{ roles[p.role] }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
+          {% if is_admin %}
+            <label>选择成员
+              <select name="user" required>
+                <option value="">请选择成员</option>
+                {% for p in people if can_add(p, number) %}
+                  <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] }} · {{ roles[p.role] }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
+          {% else %}
+            <label>成员 UID
+              <input name="member_uid" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" required placeholder="请输入完整 UID">
+            </label>
+            <small>请核对 UID，确认后将直接加入{{ teams[number] }}。</small>
+          {% endif %}
           <button>确认加入{{ teams[number] }}</button>
         </form>
       {% endcall %}

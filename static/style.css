@@ -1610,6 +1610,30 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 .default-avatar { display: grid; place-items: center; background: var(--paper); color: var(--muted); }
 .default-avatar svg { width: 56%; height: 56%; }
 .account-link .user-avatar { width: 24px; height: 24px; }
+.rank-captain { --role-color: #895007; }
+.rank-examiner { --role-color: #275b93; }
+.rank-system, .rank-admin { --role-color: #6e4898; }
+:root[data-theme="dark"] .rank-captain { --role-color: #f1c57d; }
+:root[data-theme="dark"] .rank-examiner { --role-color: #a0cbfa; }
+:root[data-theme="dark"] :is(.rank-system, .rank-admin) { --role-color: #d2b5f5; }
+.team-list tr[class^="rank-"] > td:first-child {
+  box-shadow: inset 3px 0 var(--role-color);
+}
+.team-list .driver-name { color: var(--role-color, inherit); }
+.member-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.role-tag {
+  color: var(--role-color);
+  background: color-mix(in srgb, var(--role-color) 11%, transparent);
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: .82rem;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+}
+@media (max-width: 500px) {
+  .role-tag { padding-inline: 3px; font-size: .76rem; }
+}
 .member-name { display: flex; align-items: center; gap: 10px; }
 .member-name > div { min-width: 0; }
 .member-name .user-avatar { width: 32px; height: 32px; }

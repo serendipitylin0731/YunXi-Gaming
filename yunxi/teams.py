@@ -165,7 +165,18 @@ def delete_account(*, registration=False):
 
 
 def manage_member(action, me):
-    target = get("visible_users", num(request.form.get("user"), "成员"))
+    if action == "add" and not admin() and "member_uid" in request.form:
+        dest = num(request.form.get("team"), "队伍", 1, max(TEAM_IDS))
+        if not controls(dest, adding=True):
+            abort(403)
+        target = one(
+            "SELECT * FROM users WHERE uid=? AND system_only=0",
+            (field("member_uid", "成员 UID", 20),),
+        )
+        if not target or not can_add(target, dest):
+            raise Invalid("无法添加该成员，请核对 UID 和入队权限。")
+    else:
+        target = get("visible_users", num(request.form.get("user"), "成员"))
     if target["status"] != "approved":
         abort(403)
     uid = target["id"]
@@ -378,11 +389,13 @@ def routes(app):
 
     @app.route("/team", methods=["GET", "POST"])
     def team():
-        default_team = g.user["team"] or (1 if g.user["admin_role"] else 0)
+        default_team = g.user["team"] or 1
         number = request.args.get("team", default_team)
         if str(number) not in map(str, (*TEAM_IDS, ADMIN_GROUP, 0)):
             abort(400)
         number = int(number)
+        if number not in TEAM_IDS:
+            require_admin()
         if request.method == "POST":
             me = member()
             action = request.form.get("action")
@@ -420,6 +433,14 @@ def routes(app):
                 for p in people
                 if p["team"] == number and (number or not p["admin_role"])
             ]
+
+        def roster_order(person):
+            staff = {"system": 0, "admin": 1}.get(person["admin_role"], 2)
+            role = {"captain": 0, "examiner": 1}.get(person["role"], 2)
+            priority = (staff, role) if number == ADMIN_GROUP else (role, staff)
+            return priority, person["nick"], person["id"]
+
+        members.sort(key=roster_order)
         return render_template(
             "team.html",
             number=number,
