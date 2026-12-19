@@ -9,7 +9,7 @@
     </label>
     <label>
       正文（Markdown）
-      <textarea name="body" maxlength="4000" rows="6" aria-describedby="markdown-help">{{ item.body if item else '' }}</textarea>
+      <textarea name="body" maxlength="4000" rows="14" aria-describedby="markdown-help">{{ item.body if item else '' }}</textarea>
     </label>
     <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
     {% if item and item.photo %}

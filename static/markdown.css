@@ -115,3 +115,24 @@
 .announcement-current-photo label {
   flex-direction: row;
 }
+
+#announcement-form {
+  width: 100%;
+  max-width: none;
+}
+#announcement-form :is(input[name="title"], textarea) {
+  width: 100%;
+  font-size: 1rem;
+}
+#announcement-form textarea {
+  min-height: clamp(320px, 44svh, 620px);
+  field-sizing: content;
+  font-weight: 400;
+  line-height: 1.65;
+  resize: vertical;
+}
+@media (max-width: 700px) {
+  #announcement-form textarea {
+    min-height: clamp(260px, 40svh, 420px);
+  }
+}
