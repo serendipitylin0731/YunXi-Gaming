@@ -861,6 +861,10 @@ class Workflows(unittest.TestCase):
             re.findall(r'class="driver-name"[^>]*>([^<]+)', page),
             ["D队长", "C副队", "E系统", "B管理", "A普通"],
         )
+        self.assertNotIn("<th>职务</th>", page)
+        headlines = re.findall(r'<div class="member-headline">(.*?)</div>', page, re.S)
+        self.assertEqual(headlines[0].count('class="role-tag '), 2)
+        self.assertNotIn("role-tag", headlines[-1])
         self.assertEqual(page.count('rank-admin">管理员</span>'), 2)
         self.assertIn('rank-examiner">副队长</span>', page)
         self.assertIn('rank-captain">队长</span>', page)

@@ -100,7 +100,6 @@
           <thead>
             <tr>
               <th>昵称</th>
-              <th>职务</th>
               <th>11城</th>
               {% if manage %}
                 <th class="team-actions">成员管理</th>
@@ -114,24 +113,19 @@
                 <td>
                   <div class="member-name">
                     {{ avatar(p, 32) }}
-                    <div><b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
-                    <br><small class="muted">UID {{ p.uid }}</small></div>
-                  </div>
-                </td>
-                <td>
-                  <div class="member-roles">
-                    {% if p.admin_role and number==admin_group %}
-                      <span class="role-tag rank-{{ p.admin_role }}">{{ admin_roles[p.admin_role] }}</span>
-                      {% if p.team %}<small>{{ teams[p.team] }}</small>{% endif %}
-                    {% endif %}
-                    {% if p.role!='member' %}
-                      <span class="role-tag rank-{{ p.role }}">{{ roles[p.role] }}</span>
-                    {% elif not p.admin_role %}
-                      {{ roles[p.role] }}
-                    {% endif %}
-                    {% if p.admin_role and number!=admin_group %}
-                      <span class="role-tag rank-{{ p.admin_role }}">{{ admin_roles[p.admin_role] }}</span>
-                    {% endif %}
+                    <div>
+                      <div class="member-headline">
+                        <b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
+                        {% if p.role!='member' %}
+                          <span class="role-tag rank-{{ p.role }}">{{ roles[p.role] }}</span>
+                        {% endif %}
+                        {% if p.admin_role %}
+                          <span class="role-tag rank-{{ p.admin_role }}">{{ admin_roles[p.admin_role] }}</span>
+                        {% endif %}
+                      </div>
+                      <small class="muted">UID {{ p.uid }}</small>
+                      {% if number==admin_group and p.team %}<small class="muted"> · {{ teams[p.team] }}</small>{% endif %}
+                    </div>
                   </div>
                 </td>
                 <td class="digits">{{ p.city or '待登记' }}</td>

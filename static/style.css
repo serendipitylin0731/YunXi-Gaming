@@ -824,10 +824,7 @@ th {
   min-width: 560px;
   overflow-wrap: anywhere;
 }
-.team-list-managed { min-width: 560px; }
-.team-list th:first-child { width: 34%; }
-.team-list-managed th:first-child { width: 32%; }
-.team-list th:nth-child(3) { width: 20%; }
+.team-list th:nth-child(2) { width: 24%; }
 .team-list .team-actions { width: 16%; }
 .team-list .digits { white-space: nowrap; }
 tr:last-child td {
@@ -1043,11 +1040,8 @@ tr:last-child td {
   .member-panel { padding-inline: 8px; }
   .team-list-managed { min-width: 268px; }
   .team-list :is(th, td) { padding-inline: 5px; }
-  .team-list th:first-child { width: 38%; }
-  .team-list-managed th:first-child { width: 30%; }
-  .team-list th:nth-child(2) { width: auto; }
-  .team-list th:nth-child(3) { width: 72px; }
-  .team-list .team-actions { width: 66px; }
+  .team-list th:nth-child(2) { width: 68px; }
+  .team-list .team-actions { width: 62px; padding-inline: 3px; }
   .team-list-managed td:last-child > button { padding-inline: 9px; }
   :root {
     --icon-rail: 56px;
@@ -1617,8 +1611,9 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 :root[data-theme="dark"] .rank-examiner { --role-color: #a0cbfa; }
 :root[data-theme="dark"] :is(.rank-system, .rank-admin) { --role-color: #d2b5f5; }
 .team-list .driver-name { color: var(--role-color, inherit); }
-.member-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.member-headline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .role-tag {
+  white-space: nowrap;
   color: var(--role-color);
   background: color-mix(in srgb, var(--role-color) 11%, transparent);
   padding: 3px 7px;
@@ -1629,7 +1624,7 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
   text-align: center;
 }
 @media (max-width: 500px) {
-  .role-tag { padding-inline: 3px; font-size: .76rem; }
+  .role-tag { padding-inline: 3px; font-size: .72rem; }
 }
 .member-name { display: flex; align-items: center; gap: 10px; }
 .member-name > div { min-width: 0; }
@@ -1646,7 +1641,9 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
   .profile-settings { grid-template-columns: minmax(0,1fr); gap: 0; }
   .profile-summary { grid-template-columns: minmax(0,1fr); gap: 12px; }
   .profile-summary .user-avatar { width: 64px; height: 64px; }
-  .member-name { flex-wrap: wrap; gap: 4px; }
+  .member-name { gap: 6px; }
+  .member-name .user-avatar { width: 26px; height: 26px; }
+  .member-headline { gap: 3px 4px; font-size: .84rem; }
 }
 
 .review-actions { flex-wrap: wrap; }
