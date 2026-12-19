@@ -17,15 +17,13 @@
   </label>
 {% endmacro %}
 {% block content %}
-  {% call head('赛事中心', '申请比赛、记录每局赛况，查看赛后战报。') %}
-    {% if g.user and g.user.city %}
-      {{ dialog_button('create-match', '发起比赛申请', '') }}
-    {% else %}
-      <a class="button" href="{{ url_for('account') }}">登记成绩后发起比赛</a>
+  {% call head('赛事中心', '查看赛程、每局成绩和赛后战报。') %}
+    {% if is_admin %}
+      {{ dialog_button('create-match', '发起比赛', '') }}
     {% endif %}
   {% endcall %}
-  {% if g.user and g.user.city %}
-    {% call form_dialog('create-match', '发起比赛申请', wide=true) %}
+  {% if is_admin %}
+    {% call form_dialog('create-match', '发起比赛', wide=true) %}
       <form method="post" class="stack">
         {{ token() }}
         <div class="fields">
@@ -74,7 +72,7 @@
           {{ mapselect(maps, 'pool', '按赛道或标签选择比赛图池', multiple=true) }}
         </div>
         <p class="notice error" id="roster-error" hidden role="alert"></p>
-        <button>提交比赛申请</button>
+        <button>确认发起</button>
       </form>
     {% endcall %}
   {% endif %}
@@ -91,8 +89,8 @@
     </a>
   {% else %}
     <section class="panel">
-      {{ empty('暂无比赛', '比赛申请通过后，全队均可查看赛程与战报。', 'trophy') }}
+      {{ empty('暂无比赛', '管理员发起比赛后，全队均可查看赛程与战报。', 'trophy') }}
     </section>
   {% endfor %}
-  {% if g.user and g.user.city %}{{ dialog(maps,tags) }}{% endif %}
+  {% if is_admin %}{{ dialog(maps,tags) }}{% endif %}
 {% endblock %}

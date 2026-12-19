@@ -33,7 +33,7 @@ STATES = {
     "open": "提交中",
     "closed": "已截止",
     "pending": "待审核",
-    "live": "已获批",
+    "live": "进行中",
     "finished": "已结束",
     "rejected": "已驳回",
     "approved": "已通过",

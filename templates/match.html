@@ -77,9 +77,6 @@
       {% endif %}
     </div>
   {% endcall %}
-  {% if is_admin and m.state=="pending" %}
-    <div class="panel"><a class="button" href="{{ url_for('reviews',section='matches') }}#match-{{ m.id }}">审核比赛申请</a></div>
-  {% endif %}
   <section class="scoreboard">
     {% if m.kind=="duel" %}
       <div class="eyebrow">双方对战 · 大分抢 {{ m.target }}</div>

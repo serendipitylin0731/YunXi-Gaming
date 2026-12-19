@@ -2,18 +2,11 @@
 {% from 'ui.html' import token, head, empty, delete_button, delete_dialog with context %}
 {% block title %}审核中心{% endblock %}
 {% block content %}
-  {% call head('审核中心') %}
+  {% call head('注册审核') %}
     <a class="button light" href="{{ url_for('team') }}">车队成员</a>
   {% endcall %}
-  <nav class="review-tabs inline" aria-label="审核类别">
-    {% for key, label in [('registration', '注册审核'), ('matches', '赛事审核')] %}
-        <a href="{{ url_for('reviews', section=key) }}" class="button {{ '' if key==section else 'light' }}"
-           {% if key==section %}aria-current="page"{% endif %}>{{ label }}</a>
-    {% endfor %}
-  </nav>
   <section class="panel">
     {% for item in items %}
-      {% if section=='registration' %}
         <div class="review-row">
           <div><b>{{ item.nick }}</b><small>游戏 UID {{ item.uid }} · {{ states[item.status] }}</small></div>
           <div class="inline review-actions">
@@ -28,23 +21,9 @@
           {% if g.user.admin_role=='system' %}{{ delete_button(item) }}{% endif %}
           </div>
         </div>
-      {% elif section=='matches' %}
-        <div class="review-row" id="match-{{ item.id }}">
-          <div>
-            <b><a href="{{ url_for('match_page', key=item.id) }}">{{ item.name }}</a></b>
-            <small>{{ item.nick }} · {{ '双方对战' if item.kind=='duel' else '多人混战' }} · {{ item.start[:16]|replace('T', ' ') }}</small>
-          </div>
-          <form class="inline" method="post">
-            {{ token() }}
-            <input type="hidden" name="match" value="{{ item.id }}">
-            <button name="action" value="approve">通过</button>
-            <button name="action" value="reject" class="light">驳回</button>
-          </form>
-        </div>
-      {% endif %}
     {% else %}
       {{ empty('暂无待处理项目', '', 'review') }}
     {% endfor %}
   </section>
-  {% if section=='registration' and g.user.admin_role=='system' %}{{ delete_dialog() }}{% endif %}
+  {% if g.user.admin_role=='system' %}{{ delete_dialog() }}{% endif %}
 {% endblock %}

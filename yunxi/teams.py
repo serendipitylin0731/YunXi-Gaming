@@ -23,7 +23,6 @@ from .core import (
     timing,
     upload,
 )
-from .racing import review_match
 from .records import RESULTS
 
 
@@ -350,42 +349,28 @@ def routes(app):
     @app.get("/reviews")
     def review_index():
         require_admin()
-        return redirect(url_for("reviews", section="registration"))
+        return redirect(url_for("reviews"))
 
-    @app.route("/reviews/<section>", methods=["GET", "POST"])
-    def reviews(section):
-        if section not in ("registration", "matches"):
-            abort(404)
+    @app.route("/reviews/registration", methods=["GET", "POST"])
+    def reviews():
         require_admin()
         if request.method == "POST":
             action = request.form.get("action")
-            if section == "registration" and action == "delete_account":
+            if action == "delete_account":
                 return delete_account(registration=True)
-            if section == "registration" and action in ("approve_user", "reject_user"):
-                review_account(action)
-            elif section == "matches" and action in ("approve", "reject"):
-                review_match(
-                    get("matches", num(request.form.get("match"), "比赛")), action
-                )
-            else:
+            if action not in ("approve_user", "reject_user"):
                 abort(400)
+            review_account(action)
             flash("审核结果已保存。")
-            return redirect(url_for("reviews", section=section), code=303)
+            return redirect(url_for("reviews"), code=303)
 
-        if section == "registration":
-            items = rows(
-                """SELECT id,uid,nick,status FROM visible_users
-                   WHERE status='pending' OR (status='rejected' AND ?)
-                   ORDER BY status,id""",
-                (g.user["admin_role"] == "system",),
-            )
-        elif section == "matches":
-            items = rows(
-                """SELECT m.id,m.name,m.start,m.kind,coalesce(u.nick,'匿名车手') nick
-                   FROM matches m LEFT JOIN visible_users u ON u.id=m.owner
-                   WHERE m.state='pending' ORDER BY m.start,m.id"""
-            )
-        return render_template("reviews.html", section=section, items=items)
+        items = rows(
+            """SELECT id,uid,nick,status FROM visible_users
+               WHERE status='pending' OR (status='rejected' AND ?)
+               ORDER BY status,id""",
+            (g.user["admin_role"] == "system",),
+        )
+        return render_template("reviews.html", items=items)
 
     @app.route("/team", methods=["GET", "POST"])
     def team():

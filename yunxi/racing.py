@@ -185,7 +185,7 @@ def editable(m):
 def update_recorder(match, action):
     require_admin()
     if match["state"] not in ("live", "finished"):
-        raise Invalid("请在比赛审核通过后管理记分权限。")
+        raise Invalid("当前比赛无法调整记分权限。")
     uid = num(request.form.get("user"), "记分员")
     params = (match["id"], uid)
     if action == "grant_recorder":
@@ -204,21 +204,11 @@ def update_recorder(match, action):
         flash("已撤销本场记分授权。")
 
 
-def review_match(match, action):
-    require_admin()
-    if match["state"] != "pending":
-        raise Invalid("比赛申请已处理。")
-    run(
-        "UPDATE matches SET state=? WHERE id=?",
-        ("live" if action == "approve" else "rejected", match["id"]),
-    )
-
-
 def routes(app):
     @app.route("/matches", methods=["GET", "POST"])
     def matches_page():
         if request.method == "POST":
-            me = member()
+            require_admin()
             kind = request.form.get("kind")
             if kind not in ("duel", "ffa"):
                 abort(400)
@@ -262,9 +252,9 @@ def routes(app):
             if not pool or not pool <= catalog:
                 raise Invalid("请至少选择一张图池内的赛道。")
             mid = run(
-                "INSERT INTO matches(owner,name,start,kind,target,sides,players,pool,mode) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO matches(owner,name,start,kind,target,sides,players,pool,mode,state) VALUES(?,?,?,?,?,?,?,?,?,'live')",
                 (
-                    me["id"],
+                    g.user["id"],
                     title,
                     start,
                     kind,
@@ -283,7 +273,7 @@ def routes(app):
                 "INSERT INTO sets(match,mode,category) VALUES(?,?,?)",
                 (mid, mode, category(mode)),
             )
-            flash("比赛申请已提交。")
+            flash("比赛已发起，可以开始记分。")
             return redirect(url_for("match_page", key=mid))
         uid = g.user["id"] if g.user else 0
         races = rows(
@@ -293,10 +283,12 @@ def routes(app):
         return render_template(
             "matches.html",
             races=races,
-            maps=ordered_maps(),
+            maps=ordered_maps() if admin() else [],
             nicks=rows(
                 "SELECT id,nick FROM visible_users WHERE status='approved' ORDER BY nick,id"
-            ),
+            )
+            if admin()
+            else [],
         )
 
     @app.route("/matches/<int:key>", methods=["GET", "POST"])
@@ -337,9 +329,9 @@ def routes(app):
                 flash("比赛已删除。")
                 return redirect(url_for("matches_page"), code=303)
             if action in ("approve", "reject"):
-                review_match(m, action)
-            elif m["state"] not in ("live", "finished"):
-                raise Invalid("审核通过后即可记分。")
+                abort(403)
+            if m["state"] not in ("live", "finished"):
+                raise Invalid("当前比赛无法记分。")
             elif request.form.get("version") != version:
                 raise Invalid("赛况已更新，请核对最新记录后再提交。")
             elif action == "finish":

@@ -101,7 +101,6 @@ class Workflows(unittest.TestCase):
                 pool_mode="all",
             )
             path = f"/matches/{n}"
-            self.post(self.admin, path, action="approve")
             self.post(
                 self.admin, path, action="add_game", stage=n, map=track, time0=result
             )
@@ -246,7 +245,7 @@ class Workflows(unittest.TestCase):
         racer = self.login("1002")
         self.profile(racer)
         self.assertEqual(racer.get("/reviews/registration").status_code, 403)
-        self.assertEqual(racer.get("/reviews/matches").status_code, 403)
+        self.assertEqual(racer.get("/reviews/matches").status_code, 404)
 
         self.assertEqual(self.admin.get("/reviews/team").status_code, 404)
         self.assertEqual(racer.get("/reviews").status_code, 403)
@@ -256,21 +255,39 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/team", action="add", user=uid, team=2)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", uid), 2)
 
-        self.post(
-            racer,
-            "/matches",
+        self.assertNotIn("赛事审核", regs)
+        self.assertEqual(self.admin.get("/reviews/matches").status_code, 404)
+
+    def test_admin_match_starts_immediately(self):
+        uid, racer = self.person("1002", "参赛车手", team=1)
+        data = dict(
             kind="ffa",
-            name="待审挑战",
+            name="直接开赛",
             start="2099-12-01T20:00",
             mode="竞速",
             players="甲、乙",
             pool_mode="all",
         )
-        self.assertIn(
-            "待审挑战", self.admin.get("/reviews/matches").get_data(as_text=True)
+        for role in ("member", "captain", "examiner"):
+            self.db.execute("UPDATE users SET role=? WHERE id=?", (role, uid))
+            self.assertNotIn(
+                'id="create-match"', racer.get("/matches").get_data(as_text=True)
+            )
+            self.assertEqual(self.post(racer, "/matches", **data).status_code, 403)
+        self.assertEqual(self.scalar("SELECT count(*) FROM matches"), 0)
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        self.assertIn('id="create-match"', racer.get("/matches").get_data(as_text=True))
+        response = self.post(racer, "/matches", **data)
+        self.assertEqual(response.location, "/matches/1")
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
+        self.assertEqual(self.scalar("SELECT owner FROM matches"), uid)
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="")
+        self.assertEqual(self.post(racer, "/matches", **data).status_code, 403)
+        self.assertIn("直接开赛", racer.get("/").get_data(as_text=True))
+        self.post(
+            racer, "/matches/1", action="add_game", stage=1, map=1, time0="2.11.52"
         )
-        self.post(self.admin, "/reviews/matches", action="approve", match=1)
-        self.assertEqual(self.scalar("SELECT state FROM matches WHERE id=1"), "live")
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 1)
 
     def test_bulk_tag_updates_preserve_other_labels(self):
         self.post(self.admin, "/maps", action="edit", map=1, tags=["水图", "联赛"])
@@ -535,7 +552,7 @@ class Workflows(unittest.TestCase):
             self.admin, "/weeks/1", action="submit", time="1.13.34", passcode="口令"
         )
         self.post(
-            racer,
+            self.admin,
             "/matches",
             kind="ffa",
             name="比赛",
@@ -545,7 +562,7 @@ class Workflows(unittest.TestCase):
             players_ids=[uid, 1],
             pool_mode="all",
         )
-        self.post(self.admin, "/matches/1", action="approve")
+        self.post(self.admin, "/matches/1", action="grant_recorder", user=uid)
         self.post(
             racer,
             "/matches/1",
@@ -636,7 +653,7 @@ class Workflows(unittest.TestCase):
             hidden, "/weeks/1", action="submit", time="1.11.11", passcode="内部凭证"
         )
         self.post(
-            hidden,
+            self.admin,
             "/matches",
             kind="ffa",
             name="练习",
@@ -646,7 +663,7 @@ class Workflows(unittest.TestCase):
             players_ids=[key, 1],
             pool_mode="all",
         )
-        self.post(self.admin, "/matches/1", action="approve")
+        self.db.execute("UPDATE matches SET owner=? WHERE id=1", (key,))
         self.db.execute("UPDATE users SET system_only=1 WHERE id=?", (key,))
         for path in ("/team", "/weeks/1", "/maps/3", "/matches", "/matches/1", "/"):
             with self.subTest(path=path):
@@ -1461,11 +1478,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
     def test_match_recorder_permissions(self):
-        _, host = self.person("1002", "发起人")
+        _, host = self.person("1002", "记分车手")
         uid, recorder = self.person("1003", "记分员")
         for n in (1, 2):
             self.post(
-                host,
+                self.admin,
                 "/matches",
                 kind="ffa",
                 name="比赛",
@@ -1474,7 +1491,6 @@ class Workflows(unittest.TestCase):
                 mode="竞速",
                 pool_mode="all",
             )
-            self.post(self.admin, f"/matches/{n}", action="approve")
         path = "/matches/1"
         grant = dict(action="grant_recorder", user=uid)
         game = dict(action="add_game", stage=1, map=1, time0="2.11.52", score0=1)
@@ -1498,7 +1514,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM match_recorders"), 0)
 
     def test_admin_delete_match(self):
-        _, host = self.person("1002", "发起人")
+        host_id, host = self.person("1002", "记分车手")
         _, moderator = self.person("1003", "赛事管理")
         self.db.execute("UPDATE users SET admin_role='admin' WHERE uid='1003'")
         data = dict(
@@ -1510,8 +1526,8 @@ class Workflows(unittest.TestCase):
             pool_mode="all",
         )
         path = "/matches/1"
-        self.post(host, "/matches", **data)
-        self.post(self.admin, path, action="approve")
+        self.post(moderator, "/matches", **data)
+        self.post(moderator, path, action="grant_recorder", user=host_id)
         self.post(
             host,
             path,
@@ -1536,13 +1552,13 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get(path + "/posters/summary.png").status_code, 404)
         for client in (host, self.admin):
             self.assertNotIn("测试删除", client.get("/matches").get_data(as_text=True))
-        self.post(host, "/matches", **data)
+        self.post(self.admin, "/matches", **data)
         self.assertEqual(self.admin.get(path).status_code, 404)
         self.assertEqual(
             self.post(self.admin, "/matches/2", action="delete").status_code, 303
         )
         self.assertNotIn(
-            "测试删除", self.admin.get("/reviews/matches").get_data(as_text=True)
+            "测试删除", self.admin.get("/matches").get_data(as_text=True)
         )
 
     def test_driver_history_and_categories(self):
@@ -1559,7 +1575,6 @@ class Workflows(unittest.TestCase):
             pool_mode="all",
         )
         path = "/matches/1"
-        self.post(self.admin, path, action="approve")
         for value in ("1.10.00", "1.11.00", "1.09.00", "1.12.00"):
             self.post(
                 self.admin,
@@ -1673,7 +1688,6 @@ class Workflows(unittest.TestCase):
                   start="2099-01-01T20:00", target=1, pool_mode="all",
                   roster0="甲、乙、丙、丁", roster1="戊、己、庚")
         path = "/matches/1"
-        self.post(self.admin, path, action="approve")
         self.post(
             self.admin,
             path,
@@ -1715,9 +1729,9 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("<b>-3</b>", page)
 
     def test_duel_corrections_and_posters(self):
-        _, host = self.person("1002", "发起人")
+        host_id, host = self.person("1002", "记分车手")
         self.post(
-            host,
+            self.admin,
             "/matches",
             kind="duel",
             name="秋季挑战",
@@ -1731,8 +1745,8 @@ class Workflows(unittest.TestCase):
             pool=[1, 2],
         )
         p = "/matches/1"
+        self.post(self.admin, p, action="grant_recorder", user=host_id)
         self.assertEqual(self.post(host, p, action="approve").status_code, 403)
-        self.post(self.admin, p, action="approve")
         self.post(
             host,
             p,
@@ -1843,7 +1857,6 @@ class Workflows(unittest.TestCase):
             pool_mode="all",
         )
         p = "/matches/1"
-        self.post(self.admin, p, action="approve")
         self.post(
             self.admin,
             p,
