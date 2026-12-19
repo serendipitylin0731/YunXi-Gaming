@@ -175,8 +175,9 @@ h2 svg {
   color: white;
 }
 .brand img {
-  width: 52px;
-  height: 42px;
+  width: 66px;
+  height: 44px;
+  object-fit: contain;
   flex-shrink: 0;
 }
 .brand b,
@@ -273,7 +274,7 @@ h2 svg {
   padding: 29px 0;
 }
 [data-rail="compact"] .brand img {
-  width: 44px;
+  width: 60px;
   height: 38px;
 }
 [data-rail="compact"] :is(.brand span, .rail nav span, .rail-toggle span) {
@@ -1026,7 +1027,7 @@ tr:last-child td {
     gap: 8px;
   }
   .brand img {
-    width: 44px;
+    width: 56px;
   }
   .top {
     height: 62px;
@@ -1055,7 +1056,7 @@ tr:last-child td {
     padding: 16px 0 22px;
   }
   [data-rail="compact"] .brand img {
-    width: 38px;
+    width: 50px;
     height: 34px;
   }
   [data-rail="compact"] .rail nav,
