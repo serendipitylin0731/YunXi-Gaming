@@ -1,21 +1,21 @@
-{% from 'ui.html' import form_dialog %}
+{% from 'ui.html' import member_dialog %}
 
 {% macro reel(id, winner=none) %}
   <div id="{{ id }}" class="track-reel"{% if winner %} data-winner="{{ winner.name }}" data-winner-image="{{ winner.image }}" data-winner-stars="{{ winner.stars }}"{% endif %}>
     <div class="reel-viewport" aria-hidden="true">
       <div class="reel-strip"></div>
       <span class="reel-marker"></span>
-      <div class="reel-cover">
+      <template><div class="reel-card reel-cover">
         <span class="reel-mystery">?</span>
         <span class="reel-cover-title">随机赛道</span>
-      </div>
+      </div></template>
       <span class="reel-empty" hidden>无可抽赛道</span>
     </div>
   </div>
 {% endmacro %}
 
 {% macro pool_dialog() %}
-  {% call form_dialog('reel-pool', '当前抽图图池', wide=true) %}
+  {% call member_dialog('reel-pool', '当前抽图图池') %}
     <p class="muted" data-empty-pool hidden>当前没有可抽赛道。</p>
     <ul class="reel-pool-list"></ul>
   {% endcall %}

@@ -1,5 +1,4 @@
-{% from 'ui.html' import token,act,icon,dialog_button,form_dialog with context %}
-{% from 'announcement_form.html' import editor with context %}
+{% from 'ui.html' import token,act,icon with context %}
 <section id="week-notice" class="panel week-notice" aria-labelledby="week-notice-heading">
   <div class="panel-head">
     <h2 id="week-notice-heading">{{ icon('news', 18) }} 作业公告</h2>
@@ -7,7 +6,7 @@
       {% set destination = url_for('manage_week_notice',team=g.week_team,week=w.id if w else none) %}
       {% set version = notice|announcement_version if notice else '' %}
       <div class="inline">
-        {{ dialog_button('week-notice-editor', '编辑公告' if notice else '发布公告') }}
+        <a class="button small light" href="{{ destination }}">{{ '编辑公告' if notice else '发布公告' }}</a>
         {% if notice %}
           <form method="post" action="{{ destination }}" data-confirm="确定删除{{ teams[g.week_team] }}的作业公告？">
             {{ token() }}{{ act('delete') }}
@@ -28,8 +27,3 @@
     <small class="muted">暂无作业公告</small>
   {% endif %}
 </section>
-{% if is_admin %}
-  {% call form_dialog('week-notice-editor', teams[g.week_team] ~ ' · 作业公告', wide=true) %}
-    {{ editor(notice,version,destination,show_title=false) }}
-  {% endcall %}
-{% endif %}

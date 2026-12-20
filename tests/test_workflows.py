@@ -318,6 +318,8 @@ class Workflows(unittest.TestCase):
         uid = self.register("1002", "待审核车手")
         regs = self.admin.get("/reviews/registration").get_data(as_text=True)
         self.assertIn("待审核车手", regs)
+        self.assertIn('href="/reviews/registration"', self.admin.get("/team").get_data(as_text=True))
+        self.assertNotIn('href="/reviews"', self.admin.get("/").get_data(as_text=True))
         self.assertNotIn("待审核车手", self.admin.get("/team").get_data(as_text=True))
         self.post(self.admin, "/reviews/registration", action="approve_user", user=uid)
         racer = self.login("1002")
@@ -545,6 +547,7 @@ class Workflows(unittest.TestCase):
         self.assertIn('class="home-weekly panel" href="/weeks/1"', home)
         self.assertNotIn("作业详情", home)
         self.assertIn("本期练习", home)
+        self.assertIn("一队·竞速组作业", home)
         self.assertIn("八闽山海", home)
         week = self.admin.get("/weeks/1").get_data(as_text=True)
         self.assertIn('href="/weeks" data-page-back', week)
@@ -1145,6 +1148,10 @@ class Workflows(unittest.TestCase):
         self.db.execute("""INSERT INTO week_notices(team,title,body,updated)
             VALUES(1,'原有通知内容','','2026-12-01')""")
         page = self.admin.get("/weeks?team=1").get_data(as_text=True)
+        self.assertNotIn('id="announcement-form"', page)
+        self.assertIn('href="/weeks/notice/1"', page)
+        page = self.admin.get("/weeks/notice/1").get_data(as_text=True)
+        self.assertNotIn('name="title"', page)
         self.assertIn("原有通知内容</textarea>", page)
         self.post(self.admin, "/weeks/notice/2", photo=photo())
         page = self.admin.get("/weeks?team=2").get_data(as_text=True)
@@ -1173,6 +1180,7 @@ class Workflows(unittest.TestCase):
         )
         self.post(self.admin, path, body="  ")
         self.assertEqual(self.scalar("SELECT count(*) FROM week_notices"), 0)
+        self.assertEqual(racer.get(path).status_code, 403)
         self.assertEqual(self.post(racer, path, **fields).status_code, 403)
         self.assertEqual(
             self.post(self.admin, "/weeks/notice/4", **fields).status_code, 404
@@ -1196,7 +1204,7 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/weeks/notice/1", body="竞速组公告")
 
         def version():
-            page = self.admin.get("/weeks/1").get_data(as_text=True)
+            page = self.admin.get(path).get_data(as_text=True)
             return re.search(r'name="version" value="([a-f0-9]+)"', page)[1]
 
         old = version()

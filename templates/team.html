@@ -88,9 +88,12 @@
     {% endfor %}
   </nav>
   {% set adding = controls(number, adding=true) %}
-  {% call head(teams[number] ~ ' · ' ~ members|length ~ ' 人') %}
-    {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
-    {% if is_admin %}<a class="button small light" href="{{ url_for('review_index') }}">进入审核中心</a>{% endif %}
+  {% call head(teams[number]) %}
+    <div class="inline member-tools">
+      <small class="muted">{{ members|length }} 人</small>
+      {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
+      {% if is_admin %}<a class="button small light" href="{{ url_for('reviews') }}">审核中心</a>{% endif %}
+    </div>
   {% endcall %}
   {% set manage = is_admin or controls(number) %}
   <section class="panel member-panel">

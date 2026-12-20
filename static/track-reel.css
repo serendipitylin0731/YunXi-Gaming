@@ -198,13 +198,21 @@
   }
 }
 
-.reel-strip:empty ~ .reel-marker,
-.reel-strip:not(:empty) ~ .reel-cover {
-  display: none;
+dialog#reel-pool {
+  width: min(1080px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+}
+#reel-pool[open] {
+  display: flex;
+  flex-direction: column;
+}
+#reel-pool .form-dialog-body {
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .reel-cover {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-template-rows: auto auto;
   display: grid;
   justify-items: center;
   align-content: center;

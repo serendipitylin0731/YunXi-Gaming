@@ -1651,6 +1651,13 @@ button.light.delete-account { color: #a03c42; border-color: #c89198; }
 :root[data-theme="dark"] button.light.delete-account { color: #ffc2c7; border-color: #995c69; }
 button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white; }
 
+.member-tools {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.member-tools small { font-size: 0.85rem; }
 .team-tabs {
   display: flex;
   gap: 6px;

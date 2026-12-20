@@ -80,7 +80,7 @@
 
       <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page' if g.user else 'login') }}" aria-labelledby="home-weekly-title">
         <div class="panel-head">
-          <h2 id="home-weekly-title">{{ icon('flag') }}车队作业{% if g.week_team %} · {{ teams[g.week_team] }}{% endif %}</h2>
+          <h2 id="home-weekly-title">{{ icon('flag') }}{{ teams[g.week_team] if g.week_team else '车队' }}作业</h2>
         </div>
         {% if week %}
           <div class="home-assignment">

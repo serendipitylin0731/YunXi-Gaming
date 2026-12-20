@@ -212,10 +212,13 @@ def routes(app):
             (week_id, team),
         ):
             target = url_for("week_page", key=week_id, _anchor="week-notice")
-        if request.method == "GET":
-            return redirect(target)
         current = week_notice(team)
         version = announcement_version(current) if current else ""
+        if request.method == "GET":
+            return render_template(
+                "edit_week_notice.html", team=team, item=current,
+                version=version, notice_return=target,
+            )
         if request.form.get("version", "") != version:
             raise Invalid("作业公告已更新，请核对最新内容后再操作。")
         old_photo = current["photo"] if current else None

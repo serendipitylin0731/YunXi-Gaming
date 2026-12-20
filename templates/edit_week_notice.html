@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from 'ui.html' import head %}
+{% from 'announcement_form.html' import editor with context %}
+{% block title %}{{ '编辑' if item else '发布' }}作业公告{% endblock %}
+{% block content %}
+  {{ head(teams[team] ~ ' · ' ~ self.title()) }}
+  <section class="panel">
+    {{ editor(item, version, show_title=false) }}
+  </section>
+{% endblock %}
