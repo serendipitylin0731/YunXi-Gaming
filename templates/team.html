@@ -34,7 +34,7 @@
                   {% for k,v in admin_roles.items() %}<option value="{{ k }}" {% if p.admin_role==k %}selected{% endif %}>{{ v }}</option>{% endfor %}
                 </select>
               </label>
-              <small>获得管理员身份后自动列入管理员队伍，队内职务独立保留。</small>
+              <small>获得管理员身份后自动加入「管理员」分组，保留原队内职务。</small>
             {% endif %}
             <button>保存设置</button>
           </form>

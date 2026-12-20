@@ -807,7 +807,8 @@ class Workflows(unittest.TestCase):
         self.assertIn('rank-admin">管理员</span>', page)
         self.assertIn('rank-captain">队长</span>', page)
         self.assertIn('一队·竞速组</small>', page)
-        self.assertIn("管理员队伍 · 管理员", officer.get("/account").get_data(as_text=True))
+        self.assertIn("<h1>管理员</h1>", page)
+        self.assertIn("<span>管理员</span>", officer.get("/account").get_data(as_text=True))
         self.assertIn("系统管理员", page)
         self.assertNotIn("申请加入", page)
         self.assertEqual(officer.get("/reviews/registration").status_code, 200)
@@ -897,7 +898,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(page.count('rank-admin">管理员</span>'), 2)
         self.assertIn('rank-examiner">副队长</span>', page)
         self.assertIn('rank-captain">队长</span>', page)
-        self.assertNotIn("管理员队伍", page)
+        self.assertNotIn("/team?team=4", page)
         self.assertNotIn("未分队", page)
 
     def test_team_tabs_and_third_team_permissions(self):
@@ -919,7 +920,7 @@ class Workflows(unittest.TestCase):
             "三队·休闲组",
         ):
             self.assertIn(label, page)
-        for hidden in ("未分队", "管理员队伍", "新人"):
+        for hidden in ("未分队", "/team?team=4", "新人"):
             self.assertNotIn(hidden, page)
         self.assertIn('name="member_uid"', page)
         for client in (captain, other, racer):

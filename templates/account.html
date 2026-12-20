@@ -12,7 +12,7 @@
       <div class="facts">
         <span>UID {{ g.user.uid }}</span>
         {% if g.user.team or not g.user.admin_role %}<span>{{ teams[g.user.team] }} · {{ roles[g.user.role] }}</span>{% endif %}
-        {% if g.user.admin_role %}<span>管理员队伍 · {{ admin_roles[g.user.admin_role] }}</span>{% endif %}
+        {% if g.user.admin_role %}<span>{{ admin_roles[g.user.admin_role] }}</span>{% endif %}
       </div>
       {% if g.user.status=='approved' %}
         <form method="post" enctype="multipart/form-data" id="avatar-form">
