@@ -156,6 +156,8 @@ h2 svg {
   top: 10px;
 }
 .rail {
+  --rail-inset: 8px;
+  --icon-column: calc(var(--icon-rail) - 2 * var(--rail-inset));
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--rail);
@@ -169,13 +171,13 @@ h2 svg {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex: 0 0 116px;
   text-decoration: none;
-  padding: 35px 24px 37px;
+  white-space: nowrap;
   color: white;
 }
 .brand img {
-  width: 66px;
+  width: var(--icon-rail);
   height: 44px;
   object-fit: contain;
   flex-shrink: 0;
@@ -223,7 +225,7 @@ h2 svg {
 .rail nav {
   display: grid;
   gap: 7px;
-  margin: 0 15px;
+  margin: 0 var(--rail-inset);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -232,10 +234,8 @@ h2 svg {
 .rail nav a {
   min-height: 46px;
   border-radius: 8px;
-  padding: 0 18px;
   display: flex;
   align-items: center;
-  gap: 14px;
   text-decoration: none;
   font-size: 0.94rem;
   font-weight: 550;
@@ -248,12 +248,13 @@ h2 svg {
   background: #304863;
 }
 .rail-toggle {
-  margin: auto 15px 16px;
+  margin: auto var(--rail-inset) 16px;
   min-height: 44px;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 0;
   justify-content: flex-start;
-  padding-inline: 16px;
+  border: 0;
+  padding-inline: 0;
   color: #d3dfed;
   background: transparent;
   font-weight: 550;
@@ -269,27 +270,16 @@ h2 svg {
 :root[data-rail="compact"] {
   --rail: var(--icon-rail);
 }
-[data-rail="compact"] .brand {
-  justify-content: center;
-  padding: 29px 0;
+.rail nav a svg,
+.rail-toggle svg {
+  flex: none;
+  margin-inline: calc((var(--icon-column) - 20px) / 2);
 }
-[data-rail="compact"] .brand img {
-  width: 60px;
-  height: 38px;
+.rail-toggle:active {
+  transform: none;
 }
 [data-rail="compact"] :is(.brand span, .rail nav span, .rail-toggle span) {
   display: none;
-}
-[data-rail="compact"] .rail nav {
-  margin: 0 8px;
-}
-[data-rail="compact"] .rail nav a,
-[data-rail="compact"] .rail-toggle {
-  justify-content: center;
-  padding-inline: 0;
-}
-[data-rail="compact"] .rail-toggle {
-  margin: auto 8px 16px;
 }
 [data-rail="compact"] .rail-toggle svg {
   transform: scaleX(-1);
@@ -1022,13 +1012,6 @@ tr:last-child td {
   :root {
     --rail: 190px;
   }
-  .brand {
-    padding-inline: 18px;
-    gap: 8px;
-  }
-  .brand img {
-    width: 56px;
-  }
   .top {
     height: 62px;
   }
@@ -1052,16 +1035,14 @@ tr:last-child td {
     width: min(224px, calc(100vw - 56px));
     box-shadow: 10px 0 32px #081b2440;
   }
-  [data-rail="compact"] .brand {
-    padding: 16px 0 22px;
+  .rail {
+    --rail-inset: 5px;
   }
-  [data-rail="compact"] .brand img {
-    width: 50px;
+  .brand {
+    flex-basis: 72px;
+  }
+  .brand img {
     height: 34px;
-  }
-  [data-rail="compact"] .rail nav,
-  [data-rail="compact"] .rail-toggle {
-    margin-inline: 5px;
   }
   html:has(.scrim:not([hidden])) {
     overflow: hidden;
