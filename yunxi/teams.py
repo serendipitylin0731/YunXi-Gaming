@@ -292,10 +292,13 @@ def routes(app):
             validate_account(uid, nick, password)
             if one("SELECT id FROM users WHERE uid=?", (uid,)):
                 raise Invalid("该 UID 已注册。")
+            team = request.form.get("team")
+            if team not in map(str, TEAM_IDS):
+                raise Invalid("请选择所属队伍。")
             city, _ = timing("city")
             run(
-                "INSERT INTO users(uid,nick,password,city) VALUES(?,?,?,?)",
-                (uid, nick, generate_password_hash(password), city),
+                "INSERT INTO users(uid,nick,password,city,team) VALUES(?,?,?,?,?)",
+                (uid, nick, generate_password_hash(password), city, int(team)),
             )
             flash("注册已提交，等待管理员审核。")
             return redirect(url_for("login"))
@@ -428,7 +431,7 @@ def routes(app):
             return redirect(url_for("reviews"), code=303)
 
         items = rows(
-            """SELECT id,uid,nick,status,city FROM visible_users
+            """SELECT id,uid,nick,status,city,team FROM visible_users
                WHERE status='pending' OR (status='rejected' AND ?)
                ORDER BY status,id""",
             (g.user["admin_role"] == "system",),

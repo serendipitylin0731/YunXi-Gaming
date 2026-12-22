@@ -91,6 +91,7 @@ def create_app(data_dir=None):
             # A driver can still access their own profile before joining a team.
             viewer = int(g.user["id"]) if g.user else -1
             directory += (
+                " AND status NOT IN ('pending','rejected')"
                 f" AND (team!=0 OR admin_role!='' OR status='deleted' OR id={viewer})"
             )
         g.db.execute(directory)

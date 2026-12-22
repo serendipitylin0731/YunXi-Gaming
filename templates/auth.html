@@ -7,7 +7,7 @@
   <section class="panel auth">
     <div class="eyebrow">YUNXI RACING CLUB</div>
     <h1>{{ self.title() }}</h1>
-    <p class="muted">{{'提交注册后，由管理员审核账号。' if signup else '使用游戏 UID 和密码进入车队空间。'}}</p>
+    <p class="muted">{{'请选择实际所属队伍，管理员审核通过后即可登录。' if signup else '使用游戏 UID 和密码进入车队空间。'}}</p>
     <form method="post" class="stack">
       {{ token() }}
       <label>
@@ -21,6 +21,14 @@
       {% if signup %}
         <label>
           游戏昵称<input name="nick" maxlength="30" required autocomplete="nickname">
+        </label>
+        <label>所属队伍
+          <select name="team" required>
+            <option value="" disabled selected>请选择所属队伍</option>
+            {% for team in team_ids %}
+              <option value="{{ team }}">{{ teams[team] }}</option>
+            {% endfor %}
+          </select>
         </label>
         <label>11 城最佳成绩{{ timeinput('city') }}
           <small>请如实填写，格式为分.秒.百分秒，例如 {{ time_example }}。</small>

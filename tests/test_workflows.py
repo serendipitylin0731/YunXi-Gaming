@@ -59,11 +59,17 @@ class Workflows(unittest.TestCase):
     def scalar(self, sql, *args):
         return self.db.execute(sql, args).fetchone()[0]
 
-    def test_city_only_registration(self):
+    def test_registration_requires_team_and_city(self):
         client = self.app.test_client()
         page = client.get("/register").get_data(as_text=True)
         self.assertRegex(page, r'name="city"\s+placeholder="2\.11\.52"')
         data = dict(uid="1002", nick="新车手", password="club-test-1002")
+        self.assertIn('name="team" required', page)
+        self.assertNotIn('value="4"', page)
+        for selection in ({}, {"team": ""}, {"team": 0}, {"team": 4}, {"team": "admin"}):
+            self.post(client, "/register", **data, **selection, city="1.32.00")
+            self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='1002'"), 0)
+        data["team"] = 3
         for value in ("", "invalid", "0.00.00", "1.60.00"):
             self.post(client, "/register", **data, city=value)
             self.assertEqual(
@@ -74,6 +80,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(
             self.scalar("SELECT count(*) FROM personal_times WHERE user_id=?", uid), 0
         )
+        self.assertIn("新车手 · 三队·休闲组", self.admin.get("/reviews/registration").get_data(as_text=True))
+        self.assertNotIn("新车手", self.admin.get("/team?team=3").get_data(as_text=True))
         self.assertEqual(self.post(client, "/login", **data).location, "/login")
         self.assertEqual(client.get("/team").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=uid)
@@ -87,6 +95,8 @@ class Workflows(unittest.TestCase):
         self.post(client, "/login/city", avatar=(io.BytesIO(b"bad"), "test.png"))
         self.assertEqual(client.get("/team").location, "/login")
         self.assertEqual(self.post(client, "/login/city", avatar=photo()).location, "/")
+        self.assertIn("新车手", client.get("/team?team=3").get_data(as_text=True))
+        self.assertIn("三队·休闲组作业", client.get("/weeks").get_data(as_text=True))
         for path in ("/account", f"/members/{uid}"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn("1.32.00", page)
@@ -258,18 +268,18 @@ class Workflows(unittest.TestCase):
         self.post(old, "/login", uid="1001", password=change["new_password"])
         self.assertEqual(old.get("/account").status_code, 200)
 
-    def register(self, uid, nick):
+    def register(self, uid, nick, team=1):
         guest = self.app.test_client()
         guest.get("/register")
-        self.post(guest, "/register", uid=uid, nick=nick, password="club-test-" + uid, city="1.32.00")
+        self.post(guest, "/register", uid=uid, nick=nick, password="club-test-" + uid, city="1.32.00", team=team)
         return self.scalar("SELECT id FROM users WHERE uid=?", uid)
 
     def person(self, uid, nick, team=None):
-        key = self.register(uid, nick)
+        key = self.register(uid, nick, team or 1)
         self.post(self.admin, "/team", action="approve_user", user=key)
         client = self.login(uid)
-        if team:
-            self.post(self.admin, "/team", action="add", user=key, team=team)
+        if not team:
+            self.post(self.admin, "/team", action="remove", user=key)
         return key, client
 
     def test_shared_track_dialog(self):
@@ -558,6 +568,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(waiting.get("/account").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=key)
         waiting = self.login("1002")
+        self.post(self.admin, "/team", action="remove", user=key)
         self.assertEqual(
             self.post(waiting, "/team", action="add", user=key, team=2).status_code, 403
         )
