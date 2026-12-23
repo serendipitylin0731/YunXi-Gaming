@@ -421,7 +421,7 @@ if (weeklyForm) {
   weeklyForm.addEventListener("submit", async (event) => {
     if (busy) return event.preventDefault();
     const action = event.submitter?.value;
-    if (action === "select" && !direct.value) {
+    if ((action === "select" || action === "select_all") && !direct.value) {
       event.preventDefault();
       drawStatus(result, "请先抽图或直接指定赛道。", true);
       return;

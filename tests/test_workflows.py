@@ -1129,6 +1129,49 @@ class Workflows(unittest.TestCase):
         self.assertEqual(result.location, "/weeks/1")
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "draft")
 
+    def test_publish_all_teams_separate_rankings(self):
+        members = {
+            t: self.person(f"200{t}", f"车手{t}", team=t)[1] for t in (1, 2, 3)
+        }
+        fields = dict(title="三队练习", deadline="2099-12-01T20:00", map=2,
+                      action="select_all", team=2)
+        self.assertEqual(self.post(members[2], "/weeks/new", **fields).status_code, 403)
+        self.post(self.admin, "/weeks/new", **dict(fields, map=""))
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
+        self.post(self.admin, "/weeks/new", **fields)
+        self.post(self.admin, "/weeks/new", **fields)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 3)
+        paths = {team: f"/weeks/{key}" for team, key in self.db.execute(
+            "SELECT team,id FROM weeks WHERE state='open' AND map=2 "
+            "AND deadline='2099-12-01T20:00:00' AND title='三队练习'"
+        )}
+        for team, client in members.items():
+            self.post(client, paths[team], action="submit", time=f"1.4{team}.00", passcode="test")
+            self.assertEqual(client.get(paths[team % 3 + 1]).status_code, 403)
+        for team, client in members.items():
+            for path in (paths[team], "/"):
+                page = client.get(path).get_data(as_text=True)
+                self.assertIn(f"1.4{team}.00", page)
+                self.assertNotIn(f"1.4{team % 3 + 1}.00", page)
+                self.assertIn('rank r1">01', page)
+                self.assertNotIn('rank r2"', page)
+        self.post(self.admin, paths[2], action="delete")
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 2)
+
+    def test_publish_all_teams_from_draw(self):
+        fields = dict(title="抽图练习", deadline="2099-12-01T20:00", team=3)
+        self.post(self.admin, "/weeks/new", action="draw", **fields)
+        chosen = self.scalar("SELECT map FROM draws")
+        page = self.admin.get("/weeks/1").get_data(as_text=True)
+        self.assertIn("三队统一布置", page)
+        self.assertIn("仅发布到当前队", page)
+        self.post(self.admin, "/weeks/1", action="select_all", map=chosen, **fields)
+        self.assertEqual(self.scalar(
+            "SELECT count(DISTINCT team) FROM weeks WHERE state='open' AND map=?", chosen
+        ), 3)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 3)
+        self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 1)
+
     def test_inline_week_draw_and_publish(self):
         with self.admin.session_transaction() as session:
             form = dict(

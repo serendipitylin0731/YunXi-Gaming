@@ -65,6 +65,25 @@ def publish(week, map_id):
     run("UPDATE weeks SET state='open',map=? WHERE id=?", (map_id, week["id"]))
 
 
+def publish_all(week, map_id):
+    require_admin()
+    if one(
+        "SELECT 1 FROM weeks WHERE state='open' AND title=? AND deadline=? AND map=?",
+        (week["title"], week["deadline"], map_id),
+    ):
+        raise Invalid("已有队伍发布过相同作业，请核对后单独布置。")
+    publish(week, map_id)
+    # Separate week IDs keep submissions, leaderboards and prizes team-specific.
+    g.db.executemany(
+        "INSERT INTO weeks(title,deadline,state,map,team) VALUES(?,?,'open',?,?)",
+        [
+            (week["title"], week["deadline"], map_id, team)
+            for team in TEAM_IDS if team != week["team"]
+        ],
+    )
+    flash("已向一队、二队和三队发布作业，各队独立排名。")
+
+
 def settle_votes():
     cutoff = now()
     due = "w.state='vote' AND w.vote_deadline<=?"
@@ -164,7 +183,7 @@ def routes(app):
         if request.method == "GET":
             return render_draft()
         action = request.form.get("action")
-        if action not in (None, "save", "select", "draw"):
+        if action not in (None, "save", "select", "select_all", "draw"):
             abort(400)
         try:
             title, deadline = draft_settings()
@@ -185,6 +204,8 @@ def routes(app):
         ).lastrowid
         if action == "draw":
             return week_page(key)
+        if action == "select_all":
+            publish_all(get("weeks", key), weekly_map(selected)["id"])
         return redirect(url_for("week_page", key=key))
 
     @app.get("/weeks")
@@ -324,6 +345,7 @@ def routes(app):
             if action in (
                 "draw",
                 "select",
+                "select_all",
                 "poll",
                 "vote_deadline",
                 "raffle",
@@ -340,7 +362,7 @@ def routes(app):
                 raise Invalid("本期投票已经截止。")
             if (
                 state == "draft"
-                and action in ("save", "draw", "select", "poll")
+                and action in ("save", "draw", "select", "select_all", "poll")
                 and (
                     action == "save"
                     or "title" in request.form
@@ -411,6 +433,8 @@ def routes(app):
                     ),
                     code=303,
                 )
+            elif action == "select_all" and state == "draft":
+                publish_all(week, weekly_map(request.form.get("map"))["id"])
             elif action == "select" and state in ("draft", "vote"):
                 selected = weekly_map(request.form.get("map"))
                 publish(week, selected["id"])
