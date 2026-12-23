@@ -603,6 +603,28 @@ class Workflows(unittest.TestCase):
             captain.post("/team", data={"action": "approve_user"}).status_code, 400
         )
 
+    def test_restore_rejected_registration(self):
+        path = "/reviews/registration"
+        manager, officer = self.person("1002", "管理")
+        self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
+        key = self.register("1003", "待复审", team=3)
+        sql = "SELECT * FROM users WHERE id=?"
+        original = dict(self.db.execute(sql, (key,)).fetchone())
+        self.post(officer, path, action="reject_user", user=key)
+        self.assertIn("恢复审核", self.admin.get(path).get_data(as_text=True))
+        self.assertNotIn("待复审", officer.get(path).get_data(as_text=True))
+        restore = dict(action="restore_review", user=key)
+        self.assertEqual(self.post(officer, path, **restore).status_code, 403)
+        self.assertEqual(self.scalar("SELECT status FROM users WHERE id=?", key), "rejected")
+        self.post(self.admin, path, **restore)
+        self.assertEqual(dict(self.db.execute(sql, (key,)).fetchone()), original)
+        self.assertNotIn("恢复审核", self.admin.get(path).get_data(as_text=True))
+        self.assertIn("待复审", officer.get(path).get_data(as_text=True))
+        self.assertEqual(self.login("1003").get("/account").location, "/login")
+        self.post(officer, path, action="approve_user", user=key)
+        self.post(self.admin, path, **restore)
+        self.assertEqual(self.login("1003").get("/account").status_code, 200)
+
     def test_delete_account_permissions_and_registration(self):
         path = "/reviews/registration"
         uid, officer = self.person("1002", "普通管理")

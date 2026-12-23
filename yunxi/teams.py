@@ -424,6 +424,17 @@ def routes(app):
             action = request.form.get("action")
             if action == "delete_account":
                 return delete_account(registration=True)
+            if action == "restore_review":
+                if g.user["admin_role"] != "system":
+                    abort(403)
+                uid = num(request.form.get("user"), "账号")
+                if not run(
+                    "UPDATE users SET status='pending' WHERE id=? AND status='rejected'",
+                    (uid,),
+                ).rowcount:
+                    raise Invalid("只能恢复已驳回的账号，请刷新后重试。")
+                flash("账号已恢复为待审核，请重新审核。")
+                return redirect(url_for("reviews"), code=303)
             if action not in ("approve_user", "reject_user"):
                 abort(400)
             review_account(action)

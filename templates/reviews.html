@@ -10,14 +10,16 @@
         <div class="review-row">
           <div><b>{{ item.nick }} · {{ teams[item.team] }}</b><small>游戏 UID {{ item.uid }} · 11 城 {{ item.city or "待补录" }} · {{ states[item.status] }}</small></div>
           <div class="inline review-actions">
-          {% if item.status=='pending' %}
           <form class="inline" method="post">
             {{ token() }}
             <input type="hidden" name="user" value="{{ item.id }}">
-            <button name="action" value="approve_user">通过注册</button>
-            <button name="action" value="reject_user" class="light">驳回</button>
+            {% if item.status=='pending' %}
+              <button name="action" value="approve_user">通过注册</button>
+              <button name="action" value="reject_user" class="light">驳回</button>
+            {% elif item.status=='rejected' and g.user.admin_role=='system' %}
+              <button name="action" value="restore_review">恢复审核</button>
+            {% endif %}
           </form>
-          {% endif %}
           {% if g.user.admin_role=='system' %}{{ delete_button(item) }}{% endif %}
           </div>
         </div>
