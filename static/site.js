@@ -34,6 +34,12 @@ document.addEventListener("click", (event) => {
   if (opener) {
     const panel = byId(opener.dataset.openDialog);
     if (panel instanceof HTMLDialogElement) {
+      if (opener.dataset.proof) {
+        const image = panel.querySelector("img");
+        image.src = opener.dataset.proof;
+        image.alt = opener.getAttribute("aria-label");
+        panel.addEventListener("close", () => image.removeAttribute("src"), { once: true });
+      }
       if (opener.dataset.user) {
         panel.querySelector("[name=user]").value = opener.dataset.user;
         panel.querySelector("[data-account-name]").textContent = opener.dataset.member;

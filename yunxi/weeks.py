@@ -478,6 +478,17 @@ def routes(app):
                 flash("匿名投票已计入。")
             elif action == "submit" and state == "open":
                 uid = member()["id"]
+                if "submit_for" in request.form:
+                    require_admin()
+                    target = request.form["submit_for"]
+                    if target != "self":
+                        uid = num(target, "作业成员")
+                        if not one(
+                            """SELECT 1 FROM visible_users
+                               WHERE id=? AND status='approved' AND team=?""",
+                            (uid, week["team"]),
+                        ):
+                            abort(403, "只能为本期作业所属队伍的已审核成员代录成绩。")
                 if "submitted_map" in request.form and request.form[
                     "submitted_map"
                 ] != str(week["map"]):
@@ -559,6 +570,13 @@ def routes(app):
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
             board=leaderboard(key),
+            submit_members=rows(
+                """SELECT u.id,u.uid,u.nick,e.time FROM visible_users u
+                   LEFT JOIN entries e ON e.user=u.id AND e.week=?
+                   WHERE u.team=? AND u.status='approved' AND u.id!=?
+                   ORDER BY u.nick,u.uid""",
+                (key, week["team"], g.user["id"]),
+            ) if admin() and state == "open" else [],
             draws=draws,
             direct_maps=ordered_maps(weekly=True)
             if admin() and state == "vote"

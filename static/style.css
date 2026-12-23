@@ -822,18 +822,39 @@ tr:last-child td {
   border-bottom: none;
 }
 .rank,
-.digits {
-  font-family: ui-monospace, monospace;
+.digits,
+ol.personal-times li > small:first-child {
+  font-family: Arial, "Noto Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+:is(.result-board, .record-board) :is(th, td):first-child {
+  width: 4rem;
+  text-align: center;
+  white-space: nowrap;
+}
+dialog#week-proof {
+  width: min(960px, calc(100vw - 24px));
+}
+#week-proof img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 156px);
+  object-fit: contain;
 }
 .rank {
   display: inline-block;
-  color: var(--muted);
+  min-width: 3.2ch;
+  padding: 1px 4px;
+  text-align: center;
+  color: var(--ink);
 }
 .rank.r1 {
   color: #2c537a;
   background: #d9e8f7;
   border-radius: 5px;
-  padding: 1px 5px;
 }
 .news-photo {
   max-width: 100%;

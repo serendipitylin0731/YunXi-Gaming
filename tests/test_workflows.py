@@ -1799,6 +1799,38 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, path, action="delete")
         self.assertNotIn("1.09.00", self.admin.get("/maps/3").get_data(as_text=True))
 
+    def test_admin_week_entry_for_team_member(self):
+        target, driver = self.person("1002", "一队车手", team=1)
+        other, _ = self.person("1003", "二队车手", team=2)
+        pending = self.register("1004", "待审核", team=1)
+        manager, officer = self.person("1005", "管理员", team=2)
+        self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
+        self.post(self.admin, "/weeks/new", team=1, title="代录", deadline="2099-12-15T20:00", map=3)
+        path = "/weeks/1"
+        page = officer.get(path).get_data(as_text=True)
+        self.assertIn("一队车手（UID 1002）", page)
+        self.assertNotIn("二队车手", page)
+        self.assertNotIn("待审核", page)
+        self.assertNotIn('name="submit_for"', driver.get(path).get_data(as_text=True))
+        fields = dict(action="submit", time="1.34.56", submitted_map=3)
+        for client, key in ((driver, target), (officer, other), (self.admin, pending)):
+            response = self.post(client, path, **fields, submit_for=key, passcode="ABC")
+            self.assertEqual(response.status_code, 403)
+        self.post(officer, path, **fields, submit_for=target)
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
+        self.post(officer, path, **fields, submit_for=target, passcode="ABC")
+        self.assertEqual(self.scalar("SELECT user FROM entries"), target)
+        self.assertIn("1.34.56", driver.get(f"/members/{target}").get_data(as_text=True))
+        self.post(self.admin, path, **fields, submit_for=target, photo=photo())
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 1)
+        page = driver.get(path).get_data(as_text=True)
+        self.assertIn('data-open-dialog="week-proof"', page)
+        self.assertIn('id="week-proof"', page)
+        self.assertIsNone(self.scalar("SELECT passcode FROM entries"))
+        self.db.execute("UPDATE weeks SET deadline='2020-01-01T00:00:00'")
+        self.post(officer, path, **fields, submit_for=target, passcode="late")
+        self.assertIsNone(self.scalar("SELECT passcode FROM entries"))
+
     def test_weekly_proof_replacement(self):
         self.post(self.admin, "/weeks", title="提交凭证", deadline="2099-12-15T20:00", map=3)
         path = "/weeks/1"

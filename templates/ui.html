@@ -76,7 +76,7 @@
 {% macro board(entries,proof=false) %}
   {% if entries %}
     <div class="table-wrap">
-      <table>
+      <table class="result-board">
         <thead>
           <tr>
             <th>名次</th>
@@ -101,9 +101,10 @@
                   {% elif e.passcode %}
                     <input readonly aria-label="{{ e.nick }}的口令码" value="{{ e.passcode }}" data-share-code>
                   {% else %}
-                  <a href="{{ url_for('media',key=e.photo) }}"
-                     target="_blank"
-                     rel="noopener">查看图片</a>
+                    <button type="button" class="light small" data-open-dialog="week-proof"
+                            data-proof="{{ url_for('media',key=e.photo) }}" aria-haspopup="dialog"
+                            aria-controls="week-proof" aria-expanded="false"
+                            aria-label="查看{{ e.nick }}的成绩凭证">查看图片</button>
                   {% endif %}
                 </td>
               {% endif %}

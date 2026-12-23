@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
+{% from 'ui.html' import member_dialog,token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=5) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=6) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
@@ -86,23 +86,34 @@
           </div>
         </div>
       {% endif %}
+      {% set submit_label = '提交或代录成绩' if is_admin else '提交成绩' %}
       <div class="panel-head">
         <h2>本期排名</h2>
         {% if state=="open" %}
           {% if g.user and g.user.city %}
-            {{ dialog_button('submit-week-result', '提交成绩', 'small') }}
+            {{ dialog_button('submit-week-result', submit_label, 'small') }}
           {% else %}
             <a class="week-sign-in" href="{{ url_for('account' if g.user else 'login') }}">登录并登记后提交成绩</a>
           {% endif %}
         {% endif %}
       </div>
-      {{ leaderboard(board,true) }}
       {% if state=="open" and g.user and g.user.city %}
-        {% call form_dialog('submit-week-result', '提交成绩') %}
+        {% call form_dialog('submit-week-result', submit_label) %}
           <form method="post" enctype="multipart/form-data" class="stack">
             {{ token() }}
             {{ act("submit") }}
             <input type="hidden" name="submitted_map" value="{{ w.map }}">
+            {% if is_admin %}
+              <label>成绩归属 · {{ teams[w.team] }}
+                <select name="submit_for" required>
+                  <option value="" disabled selected>请选择本人或代录成员</option>
+                  <option value="self">本人 · {{ g.user.nick }}（UID {{ g.user.uid }}）</option>
+                  {% for person in submit_members %}
+                    <option value="{{ person.id }}">{{ person.nick }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+              </label>
+            {% endif %}
             <label>成绩{{ timeinput("time") }}</label>
             <label>提交凭证
               <select name="proof_type" id="proof-type">
@@ -117,6 +128,10 @@
           </form>
         {% endcall %}
       {% endif %}
+      {{ leaderboard(board,true) }}
+      {% call member_dialog('week-proof', '成绩凭证') %}
+        <img alt="成绩凭证">
+      {% endcall %}
     </section>
   {% endif %}
   {% if state=="closed" %}
