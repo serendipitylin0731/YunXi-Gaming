@@ -172,6 +172,35 @@ def render_draft(week=None):
     )
 
 
+def save_entry(week, uid):
+    key = week["id"]
+    if "submitted_map" in request.form and request.form[
+        "submitted_map"
+    ] != str(week["map"]):
+        raise Invalid("作业赛道已变更，请核对新赛道后重新提交。")
+    value, ticks = timing("time")
+    previous = one(
+        "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)
+    )
+    code = field("passcode", "口令码", 512, optional=True)
+    photo = upload(optional=True)
+    method = request.form.get("proof_type", "code" if code else "qr")
+    if not (
+        (method == "qr" and photo and not code)
+        or (method == "code" and code and not photo)
+    ):
+        raise Invalid("请上传二维码图片或填写口令码，二选一。")
+    if week["deadline"] <= now():
+        raise Invalid("本期提交已经截止。")
+    run(
+        """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode) VALUES(?,?,?,?,?,?,?) ON CONFLICT(week,user) DO UPDATE SET
+           time=excluded.time,ticks=excluded.ticks,photo=excluded.photo,updated=excluded.updated,passcode=excluded.passcode""",
+        (key, uid, value, ticks, photo, now(), code or None),
+    )
+    if previous and previous["photo"]:
+        run("DELETE FROM media WHERE id=?", (previous["photo"],))
+
+
 def routes(app):
     app.add_template_filter(announcement_version)
 
@@ -318,6 +347,30 @@ def routes(app):
             direct_maps=maps,
             track=track,
         )
+
+    @app.post("/weeks/<int:key>/submit-for")
+    def submit_for_member(key):
+        require_admin()
+        week = get("weeks", key)
+        if week["state"] == "deleted":
+            abort(404)
+        try:
+            if effective(week) != "open":
+                raise Invalid("本期作业未开放提交。")
+            uid = num(request.form.get("submit_for"), "作业成员")
+            target = one(
+                """SELECT nick FROM visible_users
+                   WHERE id=? AND status='approved' AND team=? AND id!=?""",
+                (uid, week["team"], g.user["id"]),
+            )
+            if not target:
+                abort(403, "只能为本期作业所属队伍的其他已审核成员代录成绩。")
+            save_entry(week, uid)
+            flash(f"已为「{target['nick']}」代录成绩。")
+        except Invalid as error:
+            g.db.rollback()
+            flash(str(error), "error")
+        return redirect(url_for("week_page", key=key), code=303)
 
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):
@@ -477,43 +530,9 @@ def routes(app):
                 run("INSERT INTO voters VALUES(?,?)", (key, user["id"]))
                 flash("匿名投票已计入。")
             elif action == "submit" and state == "open":
-                uid = member()["id"]
                 if "submit_for" in request.form:
-                    require_admin()
-                    target = request.form["submit_for"]
-                    if target != "self":
-                        uid = num(target, "作业成员")
-                        if not one(
-                            """SELECT 1 FROM visible_users
-                               WHERE id=? AND status='approved' AND team=?""",
-                            (uid, week["team"]),
-                        ):
-                            abort(403, "只能为本期作业所属队伍的已审核成员代录成绩。")
-                if "submitted_map" in request.form and request.form[
-                    "submitted_map"
-                ] != str(week["map"]):
-                    raise Invalid("作业赛道已变更，请核对新赛道后重新提交。")
-                value, ticks = timing("time")
-                previous = one(
-                    "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)
-                )
-                code = field("passcode", "口令码", 512, optional=True)
-                photo = upload(optional=True)
-                method = request.form.get("proof_type", "code" if code else "qr")
-                if not (
-                    (method == "qr" and photo and not code)
-                    or (method == "code" and code and not photo)
-                ):
-                    raise Invalid("请上传二维码图片或填写口令码，二选一。")
-                if week["deadline"] <= now():
-                    raise Invalid("本期提交已经截止。")
-                run(
-                    """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode) VALUES(?,?,?,?,?,?,?) ON CONFLICT(week,user) DO UPDATE SET
-                       time=excluded.time,ticks=excluded.ticks,photo=excluded.photo,updated=excluded.updated,passcode=excluded.passcode""",
-                    (key, uid, value, ticks, photo, now(), code or None),
-                )
-                if previous and previous["photo"]:
-                    run("DELETE FROM media WHERE id=?", (previous["photo"],))
+                    abort(403)
+                save_entry(week, member()["id"])
                 flash("成绩和凭证已保存。")
             elif action == "raffle" and state == "closed":
                 board = leaderboard(key)

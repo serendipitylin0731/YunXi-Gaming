@@ -565,8 +565,7 @@ for (const form of document.querySelectorAll(".game-form")) {
   });
 }
 
-const proofType = byId("proof-type");
-if (proofType) {
+for (const proofType of document.querySelectorAll("[data-proof-type]")) {
   const { photo, passcode } = proofType.form.elements;
   function syncProofType() {
     for (const input of [photo, passcode]) {
@@ -577,6 +576,7 @@ if (proofType) {
     }
   }
   proofType.addEventListener("change", syncProofType);
+  proofType.form.addEventListener("reset", () => queueMicrotask(syncProofType));
   syncProofType();
 }
 for (const code of document.querySelectorAll("[data-share-code]")) {

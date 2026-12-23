@@ -4,6 +4,20 @@
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=6) }}">{% endblock %}
+{% macro result_fields(map_id) %}
+  {{ token() }}
+  <input type="hidden" name="submitted_map" value="{{ map_id }}">
+  <label>成绩{{ timeinput("time") }}</label>
+  <label>提交凭证
+    <select name="proof_type" data-proof-type>
+      <option value="qr">二维码图片</option>
+      <option value="code">口令码</option>
+    </select>
+  </label>
+  <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+  <label>口令码<input name="passcode" maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
+  <small>凭证可在作业榜单中查看。重复提交会替换此前的成绩和凭证。</small>
+{% endmacro %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
@@ -86,47 +100,47 @@
           </div>
         </div>
       {% endif %}
-      {% set submit_label = '提交或代录成绩' if is_admin else '提交成绩' %}
       <div class="panel-head">
         <h2>本期排名</h2>
         {% if state=="open" %}
           {% if g.user and g.user.city %}
-            {{ dialog_button('submit-week-result', submit_label, 'small') }}
+            <div class="inline">
+              {{ dialog_button('submit-week-result', '提交成绩', 'small') }}
+              {% if is_admin %}{{ dialog_button('record-week-result', '代录成绩') }}{% endif %}
+            </div>
           {% else %}
             <a class="week-sign-in" href="{{ url_for('account' if g.user else 'login') }}">登录并登记后提交成绩</a>
           {% endif %}
         {% endif %}
       </div>
       {% if state=="open" and g.user and g.user.city %}
-        {% call form_dialog('submit-week-result', submit_label) %}
+        {% call form_dialog('submit-week-result', '提交成绩') %}
           <form method="post" enctype="multipart/form-data" class="stack">
-            {{ token() }}
             {{ act("submit") }}
-            <input type="hidden" name="submitted_map" value="{{ w.map }}">
-            {% if is_admin %}
-              <label>成绩归属 · {{ teams[w.team] }}
-                <select name="submit_for" required>
-                  <option value="" disabled selected>请选择本人或代录成员</option>
-                  <option value="self">本人 · {{ g.user.nick }}（UID {{ g.user.uid }}）</option>
-                  {% for person in submit_members %}
-                    <option value="{{ person.id }}">{{ person.nick }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
-                  {% endfor %}
-                </select>
-              </label>
-            {% endif %}
-            <label>成绩{{ timeinput("time") }}</label>
-            <label>提交凭证
-              <select name="proof_type" id="proof-type">
-                <option value="qr">二维码图片</option>
-                <option value="code">口令码</option>
-              </select>
-            </label>
-            <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
-            <label>口令码<input name="passcode" maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
-            <small>凭证可在作业榜单中查看。重复提交会替换此前的成绩和凭证。</small>
+            {{ result_fields(w.map) }}
             <button>提交成绩</button>
           </form>
         {% endcall %}
+        {% if is_admin %}
+          {% call member_dialog('record-week-result', '代录成绩 · ' ~ teams[w.team]) %}
+            {% if submit_members %}
+              <form method="post" action="{{ url_for('submit_for_member',key=w.id) }}" enctype="multipart/form-data" class="stack">
+                <label>选择成员
+                  <select name="submit_for" required>
+                    <option value="" disabled selected>请选择代录成员</option>
+                    {% for person in submit_members %}
+                      <option value="{{ person.id }}">{{ person.nick }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                {{ result_fields(w.map) }}
+                <button>确认代录</button>
+              </form>
+            {% else %}
+              <p>本队暂无其他可代录的成员。</p>
+            {% endif %}
+          {% endcall %}
+        {% endif %}
       {% endif %}
       {{ leaderboard(board,true) }}
       {% call member_dialog('week-proof', '成绩凭证') %}
