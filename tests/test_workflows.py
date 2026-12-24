@@ -1905,6 +1905,32 @@ class Workflows(unittest.TestCase):
         self.assertIn("1.00.02", self.admin.get("/team?team=4").get_data(as_text=True))
         self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))
 
+    def test_duel_first_set_after_match_creation(self):
+        _, viewer = self.person("12341002", "观众", team=1)
+        result = self.post(
+            self.admin, "/matches", kind="duel", name="先建比赛", target=2,
+            start="2099-01-01T20:00", pool_mode="custom", pool=[1, 2],
+            roster0="甲、乙", roster1="丙、丁",
+        )
+        path = "/matches/1"
+        self.assertEqual(result.location, path)
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 0)
+        page = self.admin.get(path).get_data(as_text=True)
+        self.assertIn('data-open-dialog="add-stage"', page)
+        self.assertIn("设置第 1 大局", page)
+        self.assertNotIn("累计小分", page)
+        self.assertNotIn('id="finish-match"', page)
+        self.assertNotIn('id="add-stage"', viewer.get(path).get_data(as_text=True))
+        fields = dict(action="add_set", mode="竞速", category="个人竞速", lineup0=[1])
+        self.assertEqual(self.post(viewer, path, **fields, lineup1=[0]).status_code, 403)
+        self.post(self.admin, path, **fields)
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 0)
+        self.post(self.admin, path, **fields, lineup1=[0])
+        self.post(self.admin, path, **fields, lineup1=[1])
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 1)
+        self.assertEqual(json.loads(self.scalar("SELECT lineup FROM sets")), [["乙"], ["丙"]])
+        self.assertEqual(self.scalar("SELECT category FROM sets"), "个人竞速")
+
     def test_duel_disallows_shared_drivers(self):
         for rosters in (
             dict(roster0_ids=[1], roster1_ids=[1]),
@@ -1932,8 +1958,9 @@ class Workflows(unittest.TestCase):
         self.post(
             self.admin,
             path,
-            action="lineup",
-            stage=1,
+            action="add_set",
+            mode="竞速",
+            category="组队竞速",
             lineup0=[0, 1, 2, 3],
             lineup1=[0, 1, 2],
         )
@@ -2011,7 +2038,7 @@ class Workflows(unittest.TestCase):
             time1="未完成",
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
-        self.post(host, p, action="lineup", stage=1, lineup0=[0], lineup1=[0])
+        self.post(host, p, action="add_set", mode="竞速", lineup0=[0], lineup1=[0])
         self.assertEqual(
             json.loads(self.scalar("SELECT lineup FROM sets")), [["队务"], ["外援乙"]]
         )

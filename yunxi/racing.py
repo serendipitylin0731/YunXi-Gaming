@@ -213,7 +213,7 @@ def routes(app):
             if kind not in ("duel", "ffa"):
                 abort(400)
             title, start = field("name", "比赛名称"), date_input("start")
-            mode = field("mode", "模式名称")
+            mode = field("mode", "模式名称") if kind == "ffa" else ""
             registered_ids = {}
             sides = []
             if kind == "duel":
@@ -269,11 +269,14 @@ def routes(app):
                 "INSERT INTO match_drivers VALUES(?,?,?)",
                 [(mid, name, registered_ids.get(name)) for name in all_names],
             )
-            run(
-                "INSERT INTO sets(match,mode,category) VALUES(?,?,?)",
-                (mid, mode, category(mode)),
-            )
-            flash("比赛已发起，可以开始记分。")
+            if kind == "ffa":
+                run(
+                    "INSERT INTO sets(match,mode,category) VALUES(?,?,?)",
+                    (mid, mode, category(mode)),
+                )
+                flash("比赛已发起，可以开始记分。")
+            else:
+                flash("比赛已发起。请点击「新增大局」设置第一大局。")
             return redirect(url_for("match_page", key=mid))
         uid = g.user["id"] if g.user else 0
         races = rows(

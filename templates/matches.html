@@ -34,19 +34,14 @@
             开始时间<input type="datetime-local" name="start" required>
           </label>
         </div>
-        <div class="fields">
-          <label>
-            比赛类型<select name="kind" id="kind">
+        <label>
+          比赛类型<select name="kind" id="kind">
             <option value="duel">双方对战</option>
             <option value="ffa">多人混战</option>
-            </select>
-          </label>
-          <label>
-            模式名称（首局）<input name="mode" placeholder="例如：个人竞速" required>
-          </label>
-        </div>
-        {{ result_category() }}
+          </select>
+        </label>
         <div data-kind="duel">
+          <p class="muted">发起比赛后，在比赛详情中新增大局，选择模式、成绩类型和上场选手。</p>
           <div class="fields">
             {% for n in (0,1) %}
               <div class="stack">
@@ -61,7 +56,13 @@
             大分抢几<input name="target" type="number" min="1" max="99" value="2" required>
           </label>
         </div>
-        <div data-kind="ffa" class="stack">{{ roster('players') }}</div>
+        <div data-kind="ffa" class="stack" hidden>
+          <div class="fields">
+            <label>模式名称<input name="mode" placeholder="例如：个人竞速" required disabled></label>
+            {{ result_category() }}
+          </div>
+          {{ roster('players') }}
+        </div>
         <label>
           比赛图池<select name="pool_mode" id="pool-mode">
           <option value="all">全部赛道</option>
