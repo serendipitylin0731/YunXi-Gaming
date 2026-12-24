@@ -28,9 +28,14 @@ from .core import (
 from .records import RESULTS
 
 
+def validate_uid(uid):
+    if not re.fullmatch(r"[0-9]{8}", uid):
+        raise Invalid("游戏 UID 必须为 8 位数字（0–9）。")
+    return uid
+
+
 def validate_account(uid, nick, password):
-    if not re.fullmatch(r"[0-9]{1,20}", uid):
-        raise Invalid("UID 需为 1 至 20 位数字。")
+    validate_uid(uid)
     if not 1 <= len(nick.strip()) <= 30 or not 8 <= len(password) <= 128:
         raise Invalid("昵称限 1 至 30 个字符，密码限 8 至 128 个字符。")
 
@@ -172,7 +177,7 @@ def manage_member(action, me):
             abort(403)
         target = one(
             "SELECT * FROM users WHERE uid=? AND system_only=0",
-            (field("member_uid", "成员 UID", 20),),
+            (validate_uid(request.form.get("member_uid", "")),),
         )
         if not target or not can_add(target, dest):
             raise Invalid("无法添加该成员，请核对 UID 和入队权限。")
@@ -285,7 +290,7 @@ def routes(app):
     def register():
         if request.method == "POST":
             uid, nick, password = (
-                field("uid", "UID", 20),
+                request.form.get("uid", ""),
                 field("nick", "昵称", 30),
                 request.form.get("password", ""),
             )
@@ -309,7 +314,7 @@ def routes(app):
         if request.method == "POST":
             user = one(
                 "SELECT * FROM users WHERE uid=? AND status!='deleted'",
-                (request.form.get("uid", "").strip(),),
+                (validate_uid(request.form.get("uid", "")),),
             )
             if not user or not check_password_hash(
                 user["password"], request.form.get("password", "")

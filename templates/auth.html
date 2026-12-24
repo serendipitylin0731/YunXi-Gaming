@@ -14,8 +14,9 @@
         游戏 UID<input name="uid"
                      required
                      inputmode="numeric"
-                     maxlength="20"
-                     pattern="[0-9]{1,20}"
+                     pattern="[0-9]{8}"
+                     placeholder="请输入 8 位数字 UID"
+                     title="游戏 UID 必须为 8 位数字（0–9）"
                      autocomplete="username">
       </label>
       {% if signup %}

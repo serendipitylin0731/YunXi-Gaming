@@ -30,11 +30,11 @@ class Workflows(unittest.TestCase):
         self.addCleanup(self.db.close)
         runner = self.app.test_cli_runner()
         result = runner.invoke(
-            args=["create-admin", "--uid", "1001", "--nick", "队务"],
-            input="club-test-1001\nclub-test-1001\n",
+            args=["create-admin", "--uid", "12341001", "--nick", "队务"],
+            input="club-test-12341001\nclub-test-12341001\n",
         )
         self.assertEqual(result.exit_code, 0, result.output)
-        self.admin = self.login("1001")
+        self.admin = self.login("12341001")
 
     def login(self, uid):
         client = self.app.test_client()
@@ -59,24 +59,46 @@ class Workflows(unittest.TestCase):
     def scalar(self, sql, *args):
         return self.db.execute(sql, args).fetchone()[0]
 
+    def test_uid_requires_eight_ascii_digits(self):
+        client = self.app.test_client()
+        for path in ("/register", "/login"):
+            self.assertIn('pattern="[0-9]{8}"', client.get(path).get_data(as_text=True))
+        fields = dict(nick="新车手", city="1.32.00", password="club-test-00001234", team=1)
+        for uid in ("", "1234567", "123456789", "a2345678", "１２３４５６７８",
+                    "1234 567", " 12345678", "12345678 ", "12345678\n"):
+            self.post(client, "/register", uid=uid, **fields)
+            self.assertEqual(self.scalar("SELECT count(*) FROM users"), 1)
+        self.post(client, "/register", uid="00001234", **fields)
+        self.assertEqual(self.scalar("SELECT uid FROM users WHERE nick='新车手'"), "00001234")
+        self.post(self.admin, "/reviews/registration", action="approve_user",
+                  user=self.scalar("SELECT id FROM users WHERE uid='00001234'"))
+        self.assertEqual(self.post(client, "/login", uid=" 00001234", **fields).location, "/login")
+        self.assertEqual(self.post(client, "/login", uid="00001234", **fields).location, "/login/city")
+        result = self.app.test_cli_runner().invoke(
+            args=["create-admin", "--uid", "1234567", "--nick", "管理员"],
+            input="club-test-invalid\nclub-test-invalid\n",
+        )
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("8 位数字", result.output)
+
     def test_registration_requires_team_and_city(self):
         client = self.app.test_client()
         page = client.get("/register").get_data(as_text=True)
         self.assertRegex(page, r'name="city"\s+placeholder="2\.11\.52"')
-        data = dict(uid="1002", nick="新车手", password="club-test-1002")
+        data = dict(uid="12341002", nick="新车手", password="club-test-12341002")
         self.assertIn('name="team" required', page)
         self.assertNotIn('value="4"', page)
         for selection in ({}, {"team": ""}, {"team": 0}, {"team": 4}, {"team": "admin"}):
             self.post(client, "/register", **data, **selection, city="1.32.00")
-            self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='1002'"), 0)
+            self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='12341002'"), 0)
         data["team"] = 3
         for value in ("", "invalid", "0.00.00", "1.60.00"):
             self.post(client, "/register", **data, city=value)
             self.assertEqual(
-                self.scalar("SELECT count(*) FROM users WHERE uid='1002'"), 0
+                self.scalar("SELECT count(*) FROM users WHERE uid='12341002'"), 0
             )
         self.post(client, "/register", **data, city="1.32.00")
-        uid = self.scalar("SELECT id FROM users WHERE uid='1002'")
+        uid = self.scalar("SELECT id FROM users WHERE uid='12341002'")
         self.assertEqual(
             self.scalar("SELECT count(*) FROM personal_times WHERE user_id=?", uid), 0
         )
@@ -110,7 +132,7 @@ class Workflows(unittest.TestCase):
         client = self.admin
         self.assertEqual(client.get("/account").location, "/login")
         client.get("/login")
-        credentials = dict(uid="1001", password="club-test-1001")
+        credentials = dict(uid="12341001", password="club-test-12341001")
         self.post(client, "/login", **credentials)
         client.get("/login/city")
         self.post(client, "/login/city", city="1.31.00")
@@ -124,12 +146,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.post(fresh, "/login", **credentials).location, "/")
 
     def test_legacy_city_required_before_session(self):
-        uid, client = self.person("1002", "原成员", team=1)
+        uid, client = self.person("12341002", "原成员", team=1)
         self.db.execute("UPDATE users SET city=NULL WHERE id=?", (uid,))
         self.assertEqual(client.get("/account").location, "/login")
         client.get("/login")
         self.assertEqual(client.get("/login/city").location, "/login")
-        credentials = dict(uid="1002", password="club-test-1002")
+        credentials = dict(uid="12341002", password="club-test-12341002")
         self.assertEqual(
             self.post(client, "/login", **credentials).location, "/login/city"
         )
@@ -152,7 +174,7 @@ class Workflows(unittest.TestCase):
         client = self.app.test_client()
         for expire in (True, False):
             client.get("/login")
-            self.post(client, "/login", uid="1001", password="club-test-1001")
+            self.post(client, "/login", uid="12341001", password="club-test-12341001")
             client.get("/login/city")
             if expire:
                 with client.session_transaction() as session:
@@ -248,12 +270,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM media"), 1)
 
     def test_personal_password(self):
-        other = self.login("1001")
+        other = self.login("12341001")
         change = {
             "action": "password",
-            "current_password": "club-test-1001",
-            "new_password": "replacement-1001",
-            "confirm_password": "replacement-1001",
+            "current_password": "club-test-12341001",
+            "new_password": "replacement-12341001",
+            "confirm_password": "replacement-12341001",
         }
         for invalid in (
             {"current_password": "incorrect"},
@@ -263,9 +285,9 @@ class Workflows(unittest.TestCase):
             self.assertEqual(self.scalar("SELECT session_version FROM users"), 0)
         self.assertEqual(self.post(self.admin, "/account", **change).location, "/login")
         self.assertEqual(other.get("/account").location, "/login")
-        old = self.login("1001")
+        old = self.login("12341001")
         self.assertEqual(old.get("/account").location, "/login")
-        self.post(old, "/login", uid="1001", password=change["new_password"])
+        self.post(old, "/login", uid="12341001", password=change["new_password"])
         self.assertEqual(old.get("/account").status_code, 200)
 
     def register(self, uid, nick, team=1):
@@ -307,7 +329,7 @@ class Workflows(unittest.TestCase):
         )  # Direct selection and history still include the track.
 
     def test_manual_week_selection_can_use_water_tracks(self):
-        _, member = self.person("1002", "组员")
+        _, member = self.person("12341002", "组员")
         self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "水图"])
         fields = {"title": "指定地图", "deadline": "2099-12-15T20:00"}
         self.post(self.admin, "/weeks", **fields, map=2)
@@ -325,14 +347,14 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT votes FROM options WHERE week=2"), 1)
 
     def test_review_center_separates_requests_and_permissions(self):
-        uid = self.register("1002", "待审核车手")
+        uid = self.register("12341002", "待审核车手")
         regs = self.admin.get("/reviews/registration").get_data(as_text=True)
         self.assertIn("待审核车手", regs)
         self.assertIn('href="/reviews/registration"', self.admin.get("/team").get_data(as_text=True))
         self.assertNotIn('href="/reviews"', self.admin.get("/").get_data(as_text=True))
         self.assertNotIn("待审核车手", self.admin.get("/team").get_data(as_text=True))
         self.post(self.admin, "/reviews/registration", action="approve_user", user=uid)
-        racer = self.login("1002")
+        racer = self.login("12341002")
         self.assertEqual(racer.get("/reviews/registration").status_code, 403)
         self.assertEqual(racer.get("/reviews/matches").status_code, 404)
 
@@ -348,7 +370,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get("/reviews/matches").status_code, 404)
 
     def test_admin_match_starts_immediately(self):
-        uid, racer = self.person("1002", "参赛车手", team=1)
+        uid, racer = self.person("12341002", "参赛车手", team=1)
         data = dict(
             kind="ffa",
             name="直接开赛",
@@ -386,7 +408,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("联赛", self.scalar("SELECT tag FROM maps WHERE id=2").split(","))
 
     def test_track_card_tag_editor_checks_permissions_and_preserves_newer_edits(self):
-        _, member = self.person("1002", "组员")
+        _, member = self.person("12341002", "组员")
         editor = 'data-open-dialog="edit-track-tags"'
         self.assertIn(editor, self.admin.get("/maps").get_data(as_text=True))
         self.assertNotIn(editor, member.get("/maps").get_data(as_text=True))
@@ -446,7 +468,7 @@ class Workflows(unittest.TestCase):
                 r'class="map-card"\s+data-id="\d+"\s+data-name="([^"]+)"', html
             )
 
-        _, viewer = self.person("2003", "图鉴查阅")
+        _, viewer = self.person("12342003", "图鉴查阅")
         catalog = cards(viewer, "/maps")
         self.assertEqual(catalog[:4], ["大坝", "滨海沙滩", "中国城", "老街管道"])
         self.assertEqual(cards(self.admin, "/matches"), catalog)
@@ -563,16 +585,16 @@ class Workflows(unittest.TestCase):
         self.assertIn('href="/weeks" data-page-back', week)
 
     def test_access_and_team_transfers(self):
-        key = self.register("1002", "新车手")
-        waiting = self.login("1002")
+        key = self.register("12341002", "新车手")
+        waiting = self.login("12341002")
         self.assertEqual(waiting.get("/account").location, "/login")
         self.post(self.admin, "/team", action="approve_user", user=key)
-        waiting = self.login("1002")
+        waiting = self.login("12341002")
         self.post(self.admin, "/team", action="remove", user=key)
         self.assertEqual(
             self.post(waiting, "/team", action="add", user=key, team=2).status_code, 403
         )
-        examiner_id, examiner = self.person("1003", "副队长")
+        examiner_id, examiner = self.person("12341003", "副队长")
         self.post(
             self.admin,
             "/team",
@@ -581,12 +603,12 @@ class Workflows(unittest.TestCase):
             role="examiner",
             team=1,
         )
-        self.post(examiner, "/team", action="add", member_uid="1002", team=2)
+        self.post(examiner, "/team", action="add", member_uid="12341002", team=2)
         self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", key), 2)
         self.assertEqual(
             self.post(examiner, "/team", action="remove", user=key).status_code, 403
         )
-        captain_id, captain = self.person("1004", "一队队长")
+        captain_id, captain = self.person("12341004", "一队队长")
         self.post(
             self.admin,
             "/team",
@@ -605,9 +627,9 @@ class Workflows(unittest.TestCase):
 
     def test_restore_rejected_registration(self):
         path = "/reviews/registration"
-        manager, officer = self.person("1002", "管理")
+        manager, officer = self.person("12341002", "管理")
         self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
-        key = self.register("1003", "待复审", team=3)
+        key = self.register("12341003", "待复审", team=3)
         sql = "SELECT * FROM users WHERE id=?"
         original = dict(self.db.execute(sql, (key,)).fetchone())
         self.post(officer, path, action="reject_user", user=key)
@@ -620,16 +642,16 @@ class Workflows(unittest.TestCase):
         self.assertEqual(dict(self.db.execute(sql, (key,)).fetchone()), original)
         self.assertNotIn("恢复审核", self.admin.get(path).get_data(as_text=True))
         self.assertIn("待复审", officer.get(path).get_data(as_text=True))
-        self.assertEqual(self.login("1003").get("/account").location, "/login")
+        self.assertEqual(self.login("12341003").get("/account").location, "/login")
         self.post(officer, path, action="approve_user", user=key)
         self.post(self.admin, path, **restore)
-        self.assertEqual(self.login("1003").get("/account").status_code, 200)
+        self.assertEqual(self.login("12341003").get("/account").status_code, 200)
 
     def test_delete_account_permissions_and_registration(self):
         path = "/reviews/registration"
-        uid, officer = self.person("1002", "普通管理")
+        uid, officer = self.person("12341002", "普通管理")
         self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
-        pending = self.register("1003", "待审")
+        pending = self.register("12341003", "待审")
         for url, target in (("/team?team=4", uid), (path, pending)):
             self.assertNotIn("删除账号", officer.get(url).get_data(as_text=True))
             self.assertEqual(
@@ -645,13 +667,13 @@ class Workflows(unittest.TestCase):
         )
         self.post(self.admin, path, action="reject_user", user=pending)
         self.post(self.admin, path, action="delete_account", user=pending)
-        fresh = self.register("1003", "再注册")
+        fresh = self.register("12341003", "再注册")
         self.assertNotEqual(fresh, pending)
         self.post(self.admin, path, action="delete_account", user=fresh)
-        self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='1003'"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM users WHERE uid='12341003'"), 0)
 
     def test_delete_account_history_and_sessions(self):
-        uid, racer = self.person("1002", "老车手", team=1)
+        uid, racer = self.person("12341002", "老车手", team=1)
         self.post(racer, "/account", action="avatar", avatar=photo())
         self.post(
             self.admin, "/weeks", title="练习", deadline="2099-12-12T20:00", map=3
@@ -700,7 +722,7 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("1.11.11", board)
         self.assertIn("1.22.22", board)
         self.assertIn("旧公告", self.admin.get("/announcements").get_data(as_text=True))
-        new = self.register("1002", "新车手")
+        new = self.register("12341002", "新车手")
         self.assertNotEqual(new, uid)
         self.assertEqual(racer.get("/team").location, "/login")
         self.post(self.admin, "/team", action="delete_account", user=uid)
@@ -709,9 +731,9 @@ class Workflows(unittest.TestCase):
         )
 
     def test_system_password_reset(self):
-        uid, racer = self.person("1002", "车手")
-        second = self.login("1002")
-        new = "replacement-test-1002"
+        uid, racer = self.person("12341002", "车手")
+        second = self.login("12341002")
+        new = "replacement-test-12341002"
         data = {
             "action": "reset_password",
             "user": uid,
@@ -723,7 +745,7 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
         self.assertEqual(self.post(racer, "/team", **data).status_code, 403)
         self.assertNotIn("重置密码", racer.get("/team").get_data(as_text=True))
-        for invalid in ("short", "club-test-1002", "         "):
+        for invalid in ("short", "club-test-12341002", "         "):
             self.post(
                 self.admin,
                 "/team",
@@ -739,9 +761,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual(
             self.post(second, "/team", action="assign", user=1).location, "/login"
         )
-        old = self.login("1002")
+        old = self.login("12341002")
         self.assertEqual(old.get("/team").location, "/login")
-        self.post(old, "/login", uid="1002", password=new)
+        self.post(old, "/login", uid="12341002", password=new)
         self.assertEqual(old.get("/team").status_code, 200)
         self.assertEqual(
             self.post(self.admin, "/team", **dict(data, user=1)).location, "/login"
@@ -749,9 +771,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get("/team").location, "/login")
 
     def test_system_only_account_visibility(self):
-        key, hidden = self.person("1002", "内部车手", team=1)
-        officer_id, officer = self.person("1003", "管理车手", team=1)
-        _, viewer = self.person("1004", "公开车手", team=1)
+        key, hidden = self.person("12341002", "内部车手", team=1)
+        officer_id, officer = self.person("12341003", "管理车手", team=1)
+        _, viewer = self.person("12341004", "公开车手", team=1)
         self.post(
             self.admin, "/team", action="set_admin", user=officer_id, admin_role="admin"
         )
@@ -796,11 +818,11 @@ class Workflows(unittest.TestCase):
         self.assertIn(
             "<b>4</b><span>已审核成员", self.admin.get("/").get_data(as_text=True)
         )
-        self.assertEqual(self.login("1002").get("/account").status_code, 200)
+        self.assertEqual(self.login("12341002").get("/account").status_code, 200)
 
     def test_combined_member_settings(self):
-        key, officer = self.person("1002", "管理车手")
-        second, _ = self.person("1003", "成员乙")
+        key, officer = self.person("12341002", "管理车手")
+        second, _ = self.person("12341003", "成员乙")
         data = {
             "action": "save_settings",
             "user": key,
@@ -825,7 +847,7 @@ class Workflows(unittest.TestCase):
         )
 
     def test_independent_admin_membership(self):
-        uid, officer = self.person("1002", "兼任车手")
+        uid, officer = self.person("12341002", "兼任车手")
         self.post(
             self.admin, "/team", action="assign", user=uid, team=1, role="captain"
         )
@@ -902,12 +924,12 @@ class Workflows(unittest.TestCase):
                 )
 
     def test_team_priority_and_badges(self):
-        _, viewer = self.person("1002", "A普通", team=1)
+        _, viewer = self.person("12341002", "A普通", team=1)
         for uid, nick, role, level in [
-            ("1003", "B管理", "member", "admin"),
-            ("1004", "C副队", "examiner", ""),
-            ("1005", "D队长", "captain", "admin"),
-            ("1006", "E系统", "member", "system"),
+            ("12341003", "B管理", "member", "admin"),
+            ("12341004", "C副队", "examiner", ""),
+            ("12341005", "D队长", "captain", "admin"),
+            ("12341006", "E系统", "member", "system"),
         ]:
             key, _ = self.person(uid, nick)
             self.post(
@@ -935,9 +957,9 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("未分队", page)
 
     def test_team_tabs_and_third_team_permissions(self):
-        captain_id, captain = self.person("1002", "休闲队长", team=3)
-        other_id, other = self.person("1003", "竞速成员", team=1)
-        uid, racer = self.person("1004", "新人")
+        captain_id, captain = self.person("12341002", "休闲队长", team=3)
+        other_id, other = self.person("12341003", "竞速成员", team=1)
+        uid, racer = self.person("12341004", "新人")
         self.post(
             self.admin,
             "/team",
@@ -973,7 +995,7 @@ class Workflows(unittest.TestCase):
             403,
         )
         result = self.post(
-            captain, "/team?team=3", action="add", member_uid="1004", team=3
+            captain, "/team?team=3", action="add", member_uid="12341004", team=3
         )
         self.assertEqual(result.location, "/team?team=3")
         self.assertIn("任命副队长", captain.get("/team").get_data(as_text=True))
@@ -1024,10 +1046,10 @@ class Workflows(unittest.TestCase):
                 self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_week_team_access(self):
-        _, one = self.person("1002", "一队成员", team=1)
-        _, two = self.person("1003", "二队成员", team=2)
-        _, three = self.person("1005", "三队成员", team=3)
-        _, waiting = self.person("1004", "待分队")
+        _, one = self.person("12341002", "一队成员", team=1)
+        _, two = self.person("12341003", "二队成员", team=2)
+        _, three = self.person("12341005", "三队成员", team=3)
+        _, waiting = self.person("12341004", "待分队")
         fields = dict(deadline="2099-12-01T20:00", map=3)
         for team in (1, 2, 3):
             self.post(
@@ -1061,7 +1083,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get(proof).status_code, 200)
 
     def test_edit_published_week_permissions_and_results(self):
-        uid, client = self.person("1002", "成员", team=2)
+        uid, client = self.person("12341002", "成员", team=2)
         self.post(
             self.admin,
             "/weeks/new",
@@ -1143,7 +1165,7 @@ class Workflows(unittest.TestCase):
         self.assertIn('name="title"', page)
         self.assertNotIn('id="choose-week-map"', page)
         self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
-        _, racer = self.person("1002", "车手")
+        _, racer = self.person("12341002", "车手")
         self.assertEqual(racer.get("/weeks/new").status_code, 403)
         result = self.post(
             self.admin, "/weeks/new", title="独立设置", deadline="2099-12-01T20:00"
@@ -1153,7 +1175,7 @@ class Workflows(unittest.TestCase):
 
     def test_publish_all_teams_separate_rankings(self):
         members = {
-            t: self.person(f"200{t}", f"车手{t}", team=t)[1] for t in (1, 2, 3)
+            t: self.person(f"1234200{t}", f"车手{t}", team=t)[1] for t in (1, 2, 3)
         }
         fields = dict(title="三队练习", deadline="2099-12-01T20:00", map=2,
                       action="select_all", team=2)
@@ -1236,8 +1258,8 @@ class Workflows(unittest.TestCase):
         self.assertNotIn('name="title"', page)
 
     def test_week_notice_is_private_and_separate_from_club_news(self):
-        _, racer = self.person("1002", "车手", team=2)
-        _, other = self.person("1003", "其他队员", team=1)
+        _, racer = self.person("12341002", "车手", team=2)
+        _, other = self.person("12341003", "其他队员", team=1)
         self.post(self.admin, "/announcements", title="全队通知", body="车队活动")
         self.post(
             self.admin,
@@ -1307,7 +1329,7 @@ class Workflows(unittest.TestCase):
         path = "/announcements/preview"
         guest = self.app.test_client()
         guest.get("/login")
-        _, member = self.person("2001", "队员")
+        _, member = self.person("12342001", "队员")
         self.assertEqual(self.post(guest, path, body=draft).location, "/login")
         self.assertEqual(self.post(member, path, body=draft).status_code, 403)
         self.assertEqual(self.admin.post(path, data={"body": draft}).status_code, 400)
@@ -1350,7 +1372,7 @@ class Workflows(unittest.TestCase):
         path = "/announcements/2/edit"
         guest = self.app.test_client()
         self.assertEqual(guest.get(path).location, "/login")
-        _, member = self.person("2002", "车手")
+        _, member = self.person("12342002", "车手")
         self.assertEqual(
             self.post(member, path, title="越权", body="测试").status_code, 403
         )
@@ -1493,7 +1515,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM draws WHERE week=1"), 2)
 
     def test_week_vote_replacement_ranking_and_raffle(self):
-        _, member = self.person("1002", "云曦", team=1)
+        _, member = self.person("12341002", "云曦", team=1)
         self.post(self.admin, "/weeks", title="周末计时", deadline="2099-12-15T20:00")
         path = "/weeks/1"
         for idx in (0, 1, 1):
@@ -1557,7 +1579,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT max(round) FROM prizes"), 2)
 
     def test_delete_week_cleans_records_and_reserves_old_url(self):
-        user, member = self.person("1002", "参赛成员", team=1)
+        user, member = self.person("12341002", "参赛成员", team=1)
         self.post(self.admin, "/weeks", title="待删除作业", deadline="2099-12-15T20:00")
         self.db.execute("UPDATE weeks SET state='open',map=1 WHERE id=1")
         self.db.execute("INSERT INTO draws(week,map) VALUES(1,1)")
@@ -1658,8 +1680,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
     def test_match_recorder_permissions(self):
-        _, host = self.person("1002", "记分车手")
-        uid, recorder = self.person("1003", "记分员")
+        _, host = self.person("12341002", "记分车手")
+        uid, recorder = self.person("12341003", "记分员")
         for n in (1, 2):
             self.post(
                 self.admin,
@@ -1694,9 +1716,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM match_recorders"), 0)
 
     def test_admin_delete_match(self):
-        host_id, host = self.person("1002", "记分车手")
-        _, moderator = self.person("1003", "赛事管理")
-        self.db.execute("UPDATE users SET admin_role='admin' WHERE uid='1003'")
+        host_id, host = self.person("12341002", "记分车手")
+        _, moderator = self.person("12341003", "赛事管理")
+        self.db.execute("UPDATE users SET admin_role='admin' WHERE uid='12341003'")
         data = dict(
             kind="ffa",
             name="测试删除",
@@ -1800,15 +1822,15 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("1.09.00", self.admin.get("/maps/3").get_data(as_text=True))
 
     def test_admin_week_entry_for_team_member(self):
-        target, driver = self.person("1002", "一队车手", team=1)
-        other, _ = self.person("1003", "二队车手", team=2)
-        pending = self.register("1004", "待审核", team=1)
-        manager, officer = self.person("1005", "管理员", team=2)
+        target, driver = self.person("12341002", "一队车手", team=1)
+        other, _ = self.person("12341003", "二队车手", team=2)
+        pending = self.register("12341004", "待审核", team=1)
+        manager, officer = self.person("12341005", "管理员", team=2)
         self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
         self.post(self.admin, "/weeks/new", team=1, title="代录", deadline="2099-12-15T20:00", map=3)
         path = "/weeks/1"
         page = officer.get(path).get_data(as_text=True)
-        self.assertIn("一队车手（UID 1002）", page)
+        self.assertIn("一队车手（UID 12341002）", page)
         self.assertNotIn("二队车手", page)
         self.assertNotIn("待审核", page)
         self.assertNotIn('name="submit_for"', driver.get(path).get_data(as_text=True))
@@ -1948,7 +1970,7 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("<b>-3</b>", page)
 
     def test_duel_corrections_and_posters(self):
-        host_id, host = self.person("1002", "记分车手")
+        host_id, host = self.person("12341002", "记分车手")
         self.post(
             self.admin,
             "/matches",

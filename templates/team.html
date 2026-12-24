@@ -161,7 +161,7 @@
             <small>确认后直接加入{{ teams[number] }}。转队会解除原队内职务，管理员身份保留。</small>
           {% else %}
             <label>成员 UID
-              <input name="member_uid" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" required placeholder="请输入完整 UID">
+              <input name="member_uid" inputmode="numeric" pattern="[0-9]{8}" required placeholder="请输入 8 位数字 UID" title="游戏 UID 必须为 8 位数字（0–9）">
             </label>
             <small>请核对 UID，确认后将直接加入{{ teams[number] }}。</small>
           {% endif %}
