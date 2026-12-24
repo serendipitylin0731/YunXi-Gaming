@@ -178,7 +178,10 @@ def setup(path):
                 db.execute(
                     "UPDATE requests SET state='cancelled' WHERE state='pending'"
                 )
-        for table, column in (("sets", "lineup"), ("games", "times")):
+        for table, column in (
+            ("sets", "lineup"), ("games", "times"),
+            ("sets", "initial_hp"), ("games", "damage"),
+        ):
             if column not in {
                 r["name"] for r in db.execute(f"PRAGMA table_info({table})")
             }:

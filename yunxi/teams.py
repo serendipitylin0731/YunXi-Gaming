@@ -336,6 +336,8 @@ def routes(app):
                 )
                 return redirect(url_for("login_city"), code=303)
             return start_session(user)
+        if g.user:
+            return redirect(url_for("home"))
         return render_template("auth.html", signup=False)
 
     @app.route("/login/city", methods=["GET", "POST"])

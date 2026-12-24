@@ -1707,3 +1707,61 @@ button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white
   .member-tabs a:nth-child(n+4) { grid-column: span 3; }
   .week-tabs strong { grid-column: 1 / -1; }
 }
+
+.roster-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.roster-summary {
+  max-height: 5rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  color: var(--muted);
+}
+dialog#roster-picker {
+  width: min(760px, calc(100vw - 24px));
+}
+#roster-picker .form-dialog-body {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.roster-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.roster-tabs [aria-pressed="true"] {
+  background: var(--deep);
+  color: white;
+}
+#roster-picker .roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-content: start;
+  margin: 0;
+  height: clamp(120px, 100dvh - 340px, 420px);
+  max-height: none;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#roster-picker .roster-list small { display: block; font-size: .75rem; }
+#roster-picker .roster-list input { flex: none; }
+#roster-picker .inline { justify-content: space-between; }
+@media (max-width: 540px) {
+  .roster-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .roster-tabs button { padding-inline: 4px; }
+}
+
+.lineup-pick, .driver-health {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lineup-pick input[data-driver-hp] { width: 5rem; padding: 6px; }
+.driver-health { justify-content: space-between; flex-wrap: wrap; margin-top: 6px; }
+.driver-health b { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.damage-field { margin-bottom: 6px; }

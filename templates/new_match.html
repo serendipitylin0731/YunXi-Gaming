@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from 'ui.html' import member_dialog,head,token,result_category with context %}
+{% from 'track_picker.html' import mapselect, dialog %}
+{% block title %}发起比赛{% endblock %}
+{% macro roster(key) %}
+  <div class="roster-field">
+    <button type="button" class="light" data-roster="{{ key }}" aria-haspopup="dialog"
+            aria-controls="roster-picker" aria-expanded="false">选择注册车手</button>
+    <select multiple hidden name="{{ key }}_ids"></select>
+    <div class="roster-summary" aria-live="polite">尚未选择</div>
+  </div>
+  <label>外部车手
+    <textarea name="{{ key }}" rows="2" placeholder="每行一个昵称，也可用逗号分隔"></textarea>
+  </label>
+{% endmacro %}
+{% block content %}
+  {% call head('发起比赛', '设置赛程、参赛车手和比赛图池。') %}{% endcall %}
+  <form method="post" class="panel stack">
+    {{ token() }}
+    <div class="fields">
+      <label>
+        比赛名称<input name="name" required maxlength="80">
+      </label>
+      <label>
+        开始时间<input type="datetime-local" name="start" required>
+      </label>
+    </div>
+    <label>
+      比赛类型<select name="kind" id="kind">
+        <option value="duel">双方对战</option>
+        <option value="ffa">多人混战</option>
+      </select>
+    </label>
+    <div data-kind="duel">
+      <p class="muted">发起比赛后，在比赛详情中新增大局，选择模式、成绩类型和上场选手。</p>
+      <div class="fields">
+        {% for n in (0,1) %}
+          <div class="stack">
+            <label>
+              {{'A' if n==0 else 'B'}} 队名称（可选）<input name="side{{ n }}" maxlength="30">
+            </label>
+            {{ roster('roster'~n) }}
+          </div>
+        {% endfor %}
+      </div>
+      <label>
+        大分抢几<input name="target" type="number" min="1" max="99" value="2" required>
+      </label>
+    </div>
+    <div data-kind="ffa" class="stack" hidden>
+      <div class="fields">
+        <label>模式名称<input name="mode" placeholder="例如：个人竞速" required disabled></label>
+        {{ result_category() }}
+      </div>
+      {{ roster('players') }}
+    </div>
+    <label>
+      比赛图池<select name="pool_mode" id="pool-mode">
+      <option value="all">全部赛道</option>
+      <option value="custom">自定义图池</option>
+      </select>
+    </label>
+    <div id="choose-pool">
+      {{ mapselect(maps, 'pool', '按赛道或标签选择比赛图池', multiple=true) }}
+    </div>
+    <p class="notice error" id="roster-error" hidden role="alert"></p>
+    <button>确认发起</button>
+  </form>
+  {% call member_dialog('roster-picker', '选择注册车手') %}
+    <input type="search" class="roster-search" placeholder="搜索昵称或 UID" aria-label="搜索昵称或 UID">
+    <div class="roster-tabs" role="group" aria-label="按队伍筛选">
+      <button type="button" class="small light" data-team="" aria-pressed="true">全部</button>
+      {% for team in team_ids %}
+        <button type="button" class="small light" data-team="{{ team }}" aria-pressed="false">{{ teams[team] }}</button>
+      {% endfor %}
+    </div>
+    <div class="roster-list">
+      {% for n in nicks %}
+        <label data-team="{{ n.team }}" data-nick="{{ n.nick }}" data-uid="{{ n.uid }}">
+          <input type="checkbox" value="{{ n.id }}">
+          <span>{{ n.nick }}<small>UID {{ n.uid }} · {{ teams[n.team] }}</small></span>
+        </label>
+      {% endfor %}
+      <p class="muted" hidden>没有符合条件的车手</p>
+    </div>
+    <div class="inline">
+      <strong aria-live="polite" data-count></strong>
+      <button type="button" data-apply>确认选择</button>
+    </div>
+  {% endcall %}
+  {{ dialog(maps,tags) }}
+{% endblock %}

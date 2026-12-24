@@ -305,7 +305,7 @@ class Workflows(unittest.TestCase):
         return key, client
 
     def test_shared_track_dialog(self):
-        for path in ("/weeks/new", "/matches", "/maps"):
+        for path in ("/weeks/new", "/matches/new", "/maps"):
             with self.subTest(path=path):
                 page = self.admin.get(path).get_data(as_text=True)
                 self.assertEqual(page.count('<dialog id="track-dialog"'), 1)
@@ -369,6 +369,12 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("赛事审核", regs)
         self.assertEqual(self.admin.get("/reviews/matches").status_code, 404)
 
+    def test_login_redirects_only_valid_sessions(self):
+        self.assertEqual(self.admin.get("/login").location, "/")
+        self.assertEqual(self.app.test_client().get("/login").status_code, 200)
+        self.db.execute("UPDATE users SET session_version=session_version+1")
+        self.assertEqual(self.admin.get("/login").status_code, 200)
+
     def test_admin_match_starts_immediately(self):
         uid, racer = self.person("12341002", "参赛车手", team=1)
         data = dict(
@@ -384,11 +390,15 @@ class Workflows(unittest.TestCase):
             self.assertNotIn(
                 'id="create-match"', racer.get("/matches").get_data(as_text=True)
             )
+            self.assertEqual(racer.get("/matches/new").status_code, 403)
             self.assertEqual(self.post(racer, "/matches", **data).status_code, 403)
         self.assertEqual(self.scalar("SELECT count(*) FROM matches"), 0)
         self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
-        self.assertIn('id="create-match"', racer.get("/matches").get_data(as_text=True))
-        response = self.post(racer, "/matches", **data)
+        listing = racer.get("/matches").get_data(as_text=True)
+        self.assertIn('href="/matches/new"', listing)
+        self.assertNotIn('id="roster-picker"', listing)
+        self.assertIn('id="roster-picker"', racer.get("/matches/new").get_data(as_text=True))
+        response = self.post(racer, "/matches/new", **data)
         self.assertEqual(response.location, "/matches/1")
         self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
         self.assertEqual(self.scalar("SELECT owner FROM matches"), uid)
@@ -471,7 +481,7 @@ class Workflows(unittest.TestCase):
         _, viewer = self.person("12342003", "图鉴查阅")
         catalog = cards(viewer, "/maps")
         self.assertEqual(catalog[:4], ["大坝", "滨海沙滩", "中国城", "老街管道"])
-        self.assertEqual(cards(self.admin, "/matches"), catalog)
+        self.assertEqual(cards(self.admin, "/matches/new"), catalog)
         self.assertLess(catalog.index("11城"), catalog.index("八闽山海"))
         self.assertLess(catalog.index("八闽山海"), catalog.index("荒墟日月"))
         # The catalogue lists Los Angeles first, but the ice track launched two months earlier.
@@ -1904,6 +1914,44 @@ class Workflows(unittest.TestCase):
         )
         self.assertIn("1.00.02", self.admin.get("/team?team=4").get_data(as_text=True))
         self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))
+
+    def test_duel_health_and_points(self):
+        self.post(
+            self.admin, "/matches", kind="duel", name="滴血测试", target=2,
+            start="2099-01-01T20:00", pool_mode="all", roster0="甲、乙", roster1="丙",
+        )
+        path = "/matches/1"
+
+        def record(action, **data):
+            self.post(self.admin, path, action=action, stage=1, **data)
+            return self.admin.get(path).get_data(as_text=True)
+
+        lineup = dict(lineup0=[0, 1], lineup1=[0], category="个人竞速")
+        health = dict(scoring="hp", hp0_0=3, hp0_1=4, hp1_0=5)
+        record("add_set", **lineup, scoring="hp")
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 0)
+        page = record("add_set", **lineup, **health)
+        self.assertIn("血量 4 / 4", page)
+        game = dict(map=1, time0="1.10.00", time2="未完成", damage2=1)
+        record("add_game", **game, damage1=1)
+        record("add_game", **game, damage0=-1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
+        page = record("add_game", **game, damage0=5)
+        self.assertIn("血量 0 / 3", page)
+        self.assertIsNone(self.scalar("SELECT winner FROM sets"))
+        record("lineup", scoring="points", **lineup)
+        page = record("add_game", **game, damage0=1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
+        self.assertIn("血量 3 / 5", page)
+        page = record("edit_game", **game, game=1, damage0=1)
+        self.assertIn("血量 1 / 3", page)
+        page = record("remove_game", game=1)
+        self.assertIn("血量 2 / 3", page)
+        record("set_winner", winner=0)
+        page = record("add_set", scoring="points", **lineup)
+        self.assertIn("第 2 大局 · 累计小分", page)
+        self.assertIn("剩余总血量 6", page)
+        self.assertIsNone(self.scalar("SELECT initial_hp FROM sets WHERE id=2"))
 
     def test_duel_first_set_after_match_creation(self):
         _, viewer = self.person("12341002", "观众", team=1)

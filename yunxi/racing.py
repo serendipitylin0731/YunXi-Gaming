@@ -46,7 +46,11 @@ def names(key, registered_ids):
     ]
 
 
-def read_lineup(match):
+def read_lineup(match, default="points"):
+    scoring = request.form.get("scoring", default)
+    if scoring not in ("points", "hp"):
+        raise Invalid("请选择积分或滴血模式。")
+    hp = []
     lineup = []
     for side, roster in enumerate(match["players"]):
         indices = [
@@ -56,7 +60,36 @@ def read_lineup(match):
         if not indices or len(indices) != len(set(indices)):
             raise Invalid("请为双方各选至少一名上场选手，不能重复。")
         lineup.append([roster[i] for i in indices])
-    return json.dumps(lineup)
+        if scoring == "hp":
+            hp.extend(
+                num(request.form.get(f"hp{side}_{i}"), "初始血量", 1, 9999)
+                for i in indices
+            )
+    return json.dumps(lineup), json.dumps(hp) if hp else None
+
+
+def read_damage(results):
+    losses = []
+    for i, result in enumerate(results):
+        loss = num(request.form.get(f"damage{i}") or 0, "扣血量", 0, 9999)
+        if loss and not result:
+            raise Invalid("未上场的车手不能扣血，请先填写成绩或未完成。")
+        losses.append(loss)
+    return json.dumps(losses)
+
+
+def apply_health(stage):
+    # Replaying the rounds also handles corrections and deleted games.
+    hp = stage["initial_hp"].copy()
+    split = len(stage["lineup"][0])
+    for game in stage["games"]:
+        game["before_hp"] = hp.copy()
+        game["damage"] = json.loads(game["damage"])
+        hp = [max(0, left - loss) for left, loss in zip(hp, game["damage"])]
+        game["remaining_hp"] = hp.copy()
+        game["team_hp"] = [sum(hp[:split]), sum(hp[split:])]
+    stage["remaining_hp"] = hp
+    stage["totals"] = [sum(hp[:split]), sum(hp[split:])]
 
 
 def read_times(drivers):
@@ -134,7 +167,11 @@ def snapshot(mid):
             s["drivers"] = [name for side in s["lineup"] for name in side]
         else:
             s["drivers"] = m["players"]
-        s["totals"] = [sum(r["scores"][i] for r in s["games"]) for i in range(width)]
+        if s["initial_hp"]:
+            s["initial_hp"] = json.loads(s["initial_hp"])
+            apply_health(s)
+        else:
+            s["totals"] = [sum(r["scores"][i] for r in s["games"]) for i in range(width)]
         if m["kind"] == "duel" and s["winner"] is not None:
             overall[s["winner"]] += 1
         elif m["kind"] == "ffa":
@@ -205,10 +242,20 @@ def update_recorder(match, action):
 
 
 def routes(app):
-    @app.route("/matches", methods=["GET", "POST"])
+    @app.get("/matches")
     def matches_page():
+        uid = g.user["id"] if g.user else 0
+        races = rows(
+            """SELECT m.*,coalesce(u.nick,'匿名车手') nick FROM matches m LEFT JOIN visible_users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
+            (uid, admin()),
+        )
+        return render_template("matches.html", races=races)
+
+    @app.post("/matches")
+    @app.route("/matches/new", methods=["GET", "POST"])
+    def new_match():
+        require_admin()
         if request.method == "POST":
-            require_admin()
             kind = request.form.get("kind")
             if kind not in ("duel", "ffa"):
                 abort(400)
@@ -278,20 +325,12 @@ def routes(app):
             else:
                 flash("比赛已发起。请点击「新增大局」设置第一大局。")
             return redirect(url_for("match_page", key=mid))
-        uid = g.user["id"] if g.user else 0
-        races = rows(
-            """SELECT m.*,coalesce(u.nick,'匿名车手') nick FROM matches m LEFT JOIN visible_users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
-            (uid, admin()),
-        )
         return render_template(
-            "matches.html",
-            races=races,
-            maps=ordered_maps() if admin() else [],
+            "new_match.html",
+            maps=ordered_maps(),
             nicks=rows(
-                "SELECT id,nick FROM visible_users WHERE status='approved' ORDER BY nick,id"
-            )
-            if admin()
-            else [],
+                "SELECT id,uid,nick,team FROM visible_users WHERE status='approved' ORDER BY nick,id"
+            ),
         )
 
     @app.route("/matches/<int:key>", methods=["GET", "POST"])
@@ -381,10 +420,11 @@ def routes(app):
                         or max(overall) >= m["target"]
                     ):
                         raise Invalid("请先判定已记录大局的胜方，并检查目标大分。")
-                    mode = field("mode", "模式名称")
+                    lineup, hp = read_lineup(m)
+                    mode = field("mode", "大局名称", optional=True) or f"第 {len(stages) + 1} 大局"
                     run(
-                        "INSERT INTO sets(match,mode,lineup,category) VALUES(?,?,?,?)",
-                        (key, mode, read_lineup(m), category(mode)),
+                        "INSERT INTO sets(match,mode,lineup,category,initial_hp) VALUES(?,?,?,?,?)",
+                        (key, mode, lineup, category(mode), hp),
                     )
                 else:
                     sid = num(request.form.get("stage"), "大局")
@@ -394,8 +434,10 @@ def routes(app):
                     if action == "lineup" and m["kind"] == "duel":
                         if stage["games"]:
                             raise Invalid("已有小局记录，不能更换本大局的上场选手。")
+                        lineup, hp = read_lineup(m, "hp" if stage["initial_hp"] else "points")
                         run(
-                            "UPDATE sets SET lineup=? WHERE id=?", (read_lineup(m), sid)
+                            "UPDATE sets SET lineup=?,initial_hp=? WHERE id=?",
+                            (lineup, hp, sid),
                         )
                     elif action in ("add_game", "edit_game", "remove_game"):
                         if action == "add_game" and stage["winner"] is not None:
@@ -412,7 +454,8 @@ def routes(app):
                                 raise Invalid("该赛道不在本场图池内。")
                             results = read_times(stage["drivers"])
                             times = json.dumps(results)
-                            scores = json.dumps(
+                            damage = read_damage(results) if stage["initial_hp"] else None
+                            scores = json.dumps([0, 0]) if damage else json.dumps(
                                 [
                                     num(
                                         request.form.get(f"score{i}") or 0,
@@ -427,13 +470,13 @@ def routes(app):
                             )
                             if action == "add_game":
                                 gid = run(
-                                    "INSERT INTO games(stage,map,scores,times) VALUES(?,?,?,?)",
-                                    (sid, map_id, scores, times),
+                                    "INSERT INTO games(stage,map,scores,times,damage) VALUES(?,?,?,?,?)",
+                                    (sid, map_id, scores, times, damage),
                                 ).lastrowid
                             else:
                                 run(
-                                    "UPDATE games SET map=?,scores=?,times=? WHERE id=?",
-                                    (map_id, scores, times, gid),
+                                    "UPDATE games SET map=?,scores=?,times=?,damage=? WHERE id=?",
+                                    (map_id, scores, times, damage, gid),
                                 )
                             sync_times(g.db, gid, stage["drivers"], results)
                         if action == "remove_game" and len(stage["games"]) == 1:

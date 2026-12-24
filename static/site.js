@@ -111,24 +111,13 @@ if (byId("kind")) {
   const raceError = byId("roster-error");
   const normalizeDriver = (name) => name.trim().normalize("NFKC").toLowerCase();
   function rosterNames(key) {
-    const selected = Array.from(raceForm.querySelectorAll(`[name="${key}_ids"]:checked`),
-      (box) => box.closest("label").textContent);
+    const selected = Array.from(raceForm.elements[key + "_ids"].selectedOptions, (o) => o.text);
     const guests = raceForm.elements[key].value.split(/[,，、\n]+/);
     return [...selected, ...guests].map(normalizeDriver).filter(Boolean);
   }
   function syncRosters(submitting = false) {
     const duel = byId("kind").value === "duel";
     const teams = duel ? [rosterNames("roster0"), rosterNames("roster1")] : [rosterNames("players")];
-    if (duel) {
-      for (const side of [0, 1]) {
-        const other = new Set(teams[1 - side]);
-        for (const box of raceForm.querySelectorAll(`[name="roster${side}_ids"]`)) {
-          const label = box.closest("label");
-          box.disabled = !box.checked && other.has(normalizeDriver(label.textContent));
-          label.title = box.disabled ? "已在对方名单中" : "";
-        }
-      }
-    }
     let message = "";
     const all = teams.flat();
     if (new Set(all).size !== all.length) message = "车手不能重复参赛，请检查注册及外部车手名单。";
@@ -138,8 +127,72 @@ if (byId("kind")) {
     raceError.hidden = !message;
     return !message;
   }
+  const picker = byId("roster-picker");
+  const list = picker.querySelector(".roster-list");
+  const entries = Array.from(list.querySelectorAll("label"), (label) => ({
+    label, box: label.querySelector("input"), name: normalizeDriver(label.dataset.nick),
+  }));
+  const search = picker.querySelector(".roster-search");
+  const query = bindTrackSearch(search, filterDrivers);
+  const tabs = picker.querySelectorAll(".roster-tabs button");
+  let trigger, target, teamFilter;
+  function filterDrivers() {
+    let shown = 0;
+    for (const { label, name } of entries) {
+      label.hidden = (teamFilter && label.dataset.team !== teamFilter) ||
+        !(name.includes(query.value) || label.dataset.uid.includes(query.value));
+      if (!label.hidden) shown++;
+    }
+    list.querySelector("p").hidden = shown > 0;
+    list.scrollTop = 0;
+  }
+  function selectTeam(tab) {
+    teamFilter = tab.dataset.team;
+    for (const button of tabs) button.setAttribute("aria-pressed", String(button === tab));
+    filterDrivers();
+  }
+  for (const tab of tabs) tab.addEventListener("click", () => selectTeam(tab));
+  function countDrivers() {
+    const count = list.querySelectorAll("input:checked").length;
+    picker.querySelector("[data-count]").textContent = "已选 " + count + " 人";
+  }
+  // Keep the list and its scroll position intact while toggling checkboxes.
+  list.addEventListener("change", countDrivers);
+  for (const button of raceForm.querySelectorAll("[data-roster]")) {
+    button.addEventListener("click", () => {
+      trigger = button;
+      const key = button.dataset.roster;
+      target = raceForm.elements[key + "_ids"];
+      const selected = new Set(Array.from(target.selectedOptions, (o) => o.value));
+      const other = new Set(key === "players" ? [] :
+        rosterNames(key === "roster0" ? "roster1" : "roster0"));
+      for (const { label, box, name } of entries) {
+        box.checked = selected.has(box.value);
+        box.disabled = !box.checked && other.has(name);
+        label.title = box.disabled ? "已在对方名单中" : "";
+      }
+      const side = key === "roster0" ? "A 队" : key === "roster1" ? "B 队" : "多人混战";
+      picker.querySelector("h2").textContent = side + " · 选择注册车手";
+      query.clear();
+      selectTeam(tabs[0]);
+      countDrivers();
+      button.setAttribute("aria-expanded", "true");
+      picker.showModal();
+    });
+  }
+  picker.querySelector("[data-apply]").addEventListener("click", () => {
+    const selected = entries.filter(({ box }) => box.checked);
+    target.replaceChildren(...selected.map(({ label, box }) =>
+      new Option(label.dataset.nick, box.value, true, true)));
+    trigger.closest(".roster-field").querySelector(".roster-summary").textContent =
+      selected.map(({ label }) => label.dataset.nick).join("、") || "尚未选择";
+    trigger.textContent = selected.length ? "已选 " + selected.length + " 人 · 修改" : "选择注册车手";
+    syncRosters();
+    picker.close();
+  });
+  picker.addEventListener("close", () => trigger.setAttribute("aria-expanded", "false"));
   raceForm.addEventListener("input", (event) => {
-    if (event.target.matches("textarea, .roster-list input") && !event.isComposing) syncRosters();
+    if (event.target.matches("textarea") && !event.isComposing) syncRosters();
   });
   raceForm.addEventListener("compositionend", () => syncRosters());
   raceForm.addEventListener("submit", (event) => {
@@ -501,19 +554,6 @@ if (voteDeadline) {
   checkVoteDeadline();
 }
 
-for (const input of document.querySelectorAll(".roster-search")) {
-  const entries = input.parentElement.querySelectorAll(".roster-list label");
-  const search = bindTrackSearch(input, () => {
-    for (const label of entries) {
-      const selected = label.querySelector("input").checked;
-      label.hidden = !selected && !label.textContent.normalize("NFKC").toLowerCase().includes(search.value);
-    }
-  });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.isComposing) event.preventDefault();
-  });
-}
-
 for (const editor of document.querySelectorAll(".round-editor")) {
   editor.addEventListener("toggle", () => {
     if (editor.open) {
@@ -528,8 +568,29 @@ for (const editor of document.querySelectorAll(".round-editor")) {
   });
 }
 
+for (const settings of document.querySelectorAll(".stage-settings")) {
+  const mode = settings.querySelector("[name=scoring]");
+  const tools = settings.querySelector("[data-hp-tools]");
+  const bulk = tools.querySelector("[data-all-hp]");
+  const fields = settings.querySelectorAll("[data-driver-hp]");
+  function syncHealth() {
+    const health = mode.value === "hp";
+    settings.querySelector("[data-points]").hidden = health;
+    toggleFields(tools, health);
+    for (const field of fields) {
+      const selected = field.parentElement.querySelector("[type=checkbox]").checked;
+      field.hidden = field.disabled = !health || !selected;
+    }
+  }
+  settings.addEventListener("change", syncHealth);
+  tools.querySelector("[data-fill-hp]").addEventListener("click", () => {
+    if (bulk.reportValidity()) for (const field of fields) field.value = bulk.value;
+  });
+  syncHealth();
+}
+
 for (const form of document.querySelectorAll(".game-form")) {
-  const inputs = Array.from(form.querySelectorAll(".round-times input"));
+  const inputs = Array.from(form.querySelectorAll('.round-times input[name^="time"]'));
   const error = form.querySelector("[data-race-error]");
   function updatePlaces() {
     const results = [];

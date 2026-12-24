@@ -72,8 +72,12 @@ def poster(m, stages, scores, stage):
         label(draw, (1144, 229), m["sides"][1], 34, "white", 380, "rm")
     else:
         label(draw, (56, 220), stages[0]["mode"], 36, "white", 850)
+    def stage_label(item):
+        scoring = "滴血 · 剩余血量" if item["initial_hp"] else "积分"
+        return f"{item['mode']} · {scoring}"
+
     title = (
-        f"第 {stages.index(stage) + 1} 大局  /  {stage['mode']}  ·  {m['sides'][stage['winner']]} 胜"
+        f"{stage_label(stage)}  ·  {m['sides'][stage['winner']]} 胜"
         if stage
         else ("大分总览" if duel else "最终排名")
     )
@@ -92,7 +96,7 @@ def poster(m, stages, scores, stage):
             img.paste(Image.alpha_composite(art, overlay).convert("RGB"), (x, y))
             label(draw, (x + 14, y + 119), item["name"], 29, "white", 320)
             draw.rectangle((x, y + 150, x + 353, y + 202), fill="white")
-            a, b = item["scores"]
+            a, b = item["team_hp"] if stage["initial_hp"] else item["scores"]
             label(draw, (x + 14, y + 177), f"小局 {i + 1:02}", 20, MUTED, 120)
             label(draw, (x + 340, y + 177), f"{a}  :  {b}", 28, INK, 195, "rm")
         else:
@@ -100,7 +104,7 @@ def poster(m, stages, scores, stage):
             draw.rectangle((56, y, 1144, y + 65), fill="white")
             label(draw, (75, y + 32), f"{i + 1:02}", 23, MUTED, 65)
             if duel:
-                label(draw, (166, y + 32), item["mode"], 26, INK, 535)
+                label(draw, (166, y + 32), stage_label(item), 26, INK, 535)
                 label(
                     draw,
                     (760, y + 32),
