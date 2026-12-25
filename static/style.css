@@ -1765,3 +1765,22 @@ dialog#roster-picker {
 .driver-health { justify-content: space-between; flex-wrap: wrap; margin-top: 6px; }
 .driver-health b { font-size: .85rem; font-variant-numeric: tabular-nums; }
 .damage-field { margin-bottom: 6px; }
+
+#map-stars .chips > label {
+  padding-inline: 7px;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#track-tag-feedback {
+  position: fixed;
+  inset: auto 50% 24px auto;
+  transform: translateX(50%);
+  z-index: 10;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 16px;
+  pointer-events: none;
+}

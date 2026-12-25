@@ -9,17 +9,17 @@
     <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static',filename='yunxi-icon.png') }}">
     <script src="{{ url_for('static',filename='navigation.js') }}"></script>
     <script src="{{ url_for('static',filename='theme.js') }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=28) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=29) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=3) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css',v=2) }}">
     {% block page_styles %}{% endblock %}
     <script defer src="{{ url_for('static',filename='background-motion.js') }}"></script>
-    <script defer src="{{ url_for('static',filename='track-picker.js',v=6) }}"></script>
+    <script defer src="{{ url_for('static',filename='track-picker.js',v=7) }}"></script>
     {% if request.endpoint in ('maps_page', 'week_page', 'new_week') %}
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=3) }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=5) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=21)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=22)}}"></script>
   </head>
   <body>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

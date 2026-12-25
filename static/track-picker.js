@@ -41,7 +41,10 @@ function bindTrackSearch(input, refresh) {
 function trackFilter(prefix, query) {
   const value = (suffix) =>
     document.getElementById(prefix + "-" + suffix).value;
-  const stars = value("stars");
+  const stars = new Set(Array.from(
+    document.querySelectorAll(`#${prefix}-stars input:checked, #${prefix}-stars option:checked`),
+    (input) => input.value,
+  ).filter(Boolean));
   const mode = value("tag-mode");
   const selected = Array.from(
     document.querySelectorAll(`input[name="${prefix}-tags"]:checked`),
@@ -50,7 +53,7 @@ function trackFilter(prefix, query) {
   return ({ name, stars: rating, tag: category }) => {
     if (
       !name.normalize("NFKC").toLowerCase().includes(query) ||
-      (stars && stars !== rating)
+      (stars.size && !stars.has(rating))
     )
       return false;
     if (mode === "untagged") return !category;
@@ -201,6 +204,7 @@ function setupTrackPicker(dialog) {
     renderTrigger(container);
     button.addEventListener("click", () => open(container));
     select.addEventListener("change", () => renderTrigger(container));
+    select.form.addEventListener("reset", () => queueMicrotask(() => renderTrigger(container)));
     select.addEventListener("invalid", (event) => {
       event.preventDefault();
       if (!dialog.open && select.form.querySelector(":invalid") === select)

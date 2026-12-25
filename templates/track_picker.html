@@ -30,10 +30,21 @@
 {% macro filters(prefix, tags) %}
   <div class="filters" id="{{ prefix }}-filters">
     <label>搜索赛道<input type="search" id="{{ prefix }}-search" placeholder="输入地图名称" autocomplete="off"></label>
+    {% if prefix == 'map' %}
+      <fieldset class="tag-options" id="map-stars">
+        <legend>星级（可多选，不选则不限）</legend>
+        <div class="chips">
+          {% for n in range(1,8) %}
+            <label><input type="checkbox" name="map-stars" value="{{ n }}">{{ n }} 星</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% else %}
     <label>星级<select id="{{ prefix }}-stars">
       <option value="">全部星级</option>
       {% for n in range(1,8) %}<option value="{{ n }}">{{ n }} 星</option>{% endfor %}
     </select></label>
+    {% endif %}
     {{ tag_checkboxes(tags, prefix~'-tags', prefix~'-tag') }}
     <label>标签匹配<select id="{{ prefix }}-tag-mode">
       <option value="any">符合任一标签</option>
@@ -66,7 +77,7 @@
         </span>
       </{{ "div" if catalog else "label" }}>
       {% if edit_tags %}
-        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-label="编辑{{ m.name }}的标签">编辑标签</button>
+        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-haspopup="dialog" aria-label="修改{{ m.name }}的赛道属性">修改赛道属性</button>
         </div>
       {% endif %}
     {% endfor %}

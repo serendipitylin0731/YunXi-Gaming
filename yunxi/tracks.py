@@ -5,6 +5,7 @@ from datetime import date
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .core import (
+    MAP_ORDER,
     TAGS,
     Invalid,
     field,
@@ -70,6 +71,15 @@ def selected_tags():
     return track_tags(values)
 
 
+def track_attributes(key, tag, stars):
+    # Use the catalog's exact sort order to reposition just this card.
+    following = one(
+        f"SELECT next_id FROM (SELECT id, lead(id) OVER (ORDER BY {MAP_ORDER}) next_id FROM maps m) WHERE id=?",
+        (key,),
+    )
+    return {"tag": tag, "stars": stars, "next_id": following["next_id"]}
+
+
 def routes(app):
     app.add_template_filter(announcement_markdown)
 
@@ -110,22 +120,26 @@ def routes(app):
                 track = get("maps", k)
                 as_json = request.accept_mimetypes.best == "application/json"
                 original = request.form.get("original_tags")
-                if original is not None and original != track["tag"]:
-                    message = "标签已更新，请核对当前标签后再保存。"
+                original_stars = request.form.get("original_stars")
+                if (original is not None and original != track["tag"]) or (
+                    original_stars is not None and original_stars != str(track["stars"])
+                ):
+                    message = "赛道属性已更新，请核对最新星级和标签后再保存。"
                     if as_json:
-                        return {"error": message, "tag": track["tag"]}, 409
+                        return {"error": message, **track_attributes(k, track["tag"], track["stars"])}, 409
                     flash(message, "error")
                     return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
                 try:
                     tags = selected_tags()
+                    stars = num(request.form.get("stars", track["stars"]), "星级", 1, 7)
                 except Invalid as error:
                     if as_json:
                         return {"error": str(error)}, 400
                     raise
-                run("UPDATE maps SET tag=? WHERE id=?", (tags, k))
+                run("UPDATE maps SET tag=?,stars=? WHERE id=?", (tags, stars, k))
                 if as_json:
-                    return {"tag": tags}
-                flash("赛道标签已保存。")
+                    return track_attributes(k, tags, stars) if "stars" in request.form else {"tag": tags}
+                flash("赛道属性已保存。")
                 return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
             elif action == "add":
                 name = field("name", "赛道名称")

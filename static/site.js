@@ -240,24 +240,34 @@ if (byId("map-reel")) {
       stars: Number(card.dataset.stars),
     },
   ]));
-  const tagEditor = byId("edit-track-tags");
-  if (tagEditor) {
-    const form = tagEditor.querySelector("form");
+  const trackEditor = byId("edit-track-tags");
+  if (trackEditor) {
+    const form = trackEditor.querySelector("form");
     const save = form.querySelector("button");
-    const close = tagEditor.querySelector("[data-close-dialog]");
+    const close = trackEditor.querySelector("[data-close-dialog]");
     const message = byId("track-tag-error");
     const feedback = byId("track-tag-feedback");
     let editing;
     let feedbackTimer;
-    function prefill(tag) {
+    function prefill({ tag, stars }) {
+      form.elements.stars.value = stars;
+      form.elements.original_stars.value = stars;
       form.elements.original_tags.value = tag;
       const labels = tag.split(",");
       for (const input of form.querySelectorAll('input[name="tags"]')) {
         input.checked = labels.includes(input.value);
       }
     }
-    function updateCard(card, tag) {
+    function updateCard(card, { tag, stars, next_id }) {
       if (!card) return;
+      if (Number(card.dataset.stars) !== stars) {
+        card.dataset.stars = stars;
+        card.querySelector(".map-stars").textContent = stars + " 星";
+        const entry = card.closest(".map-card-entry") || card;
+        const grid = entry.parentElement;
+        const next = grid.querySelector(`.map-card[data-id="${next_id}"]`);
+        grid.insertBefore(entry, next?.closest(".map-card-entry") || next);
+      }
       card.dataset.tag = tag;
       const chips = (tag ? tag.split(",") : []).map((label) => {
         const chip = document.createElement("span");
@@ -273,11 +283,11 @@ if (byId("map-reel")) {
       editing = button.previousElementSibling;
       const track = editing.dataset;
       form.elements.map.value = track.id;
-      tagEditor.querySelector("h2").textContent = "编辑标签 · " + track.name;
+      trackEditor.querySelector("h2").textContent = "修改赛道属性 · " + track.name;
       message.hidden = true;
-      prefill(track.tag);
+      prefill(track);
     });
-    tagEditor.addEventListener("cancel", (event) => {
+    trackEditor.addEventListener("cancel", (event) => {
       if (save.disabled) event.preventDefault();
     });
     form.addEventListener("submit", async (event) => {
@@ -285,7 +295,7 @@ if (byId("map-reel")) {
       if (save.disabled) return;
       close.disabled = save.disabled = true;
       message.hidden = true;
-      const position = tagEditor.returnY;
+      const position = window.scrollY;
       try {
         const response = await fetch(form.getAttribute("action") || location.pathname, {
           method: "POST",
@@ -295,21 +305,21 @@ if (byId("map-reel")) {
         });
         const result = await response.json();
         if (typeof result.tag === "string") {
-          updateCard(editing, result.tag);
-          updateCard(document.querySelector(`#track-dialog .map-card[data-id="${editing.dataset.id}"]`), result.tag);
-          prefill(result.tag);
+          tracks.get(editing.dataset.name).stars = result.stars;
+          updateCard(editing, result);
+          updateCard(document.querySelector(`#track-dialog .map-card[data-id="${editing.dataset.id}"]`), result);
+          prefill(result);
           refresh(!busy);
         }
         if (response.ok) {
-          closePanel(tagEditor);
+          trackEditor.close();
           window.scrollTo({ top: position, behavior: "instant" });
-          editing.parentElement.append(feedback);
           feedback.hidden = false;
-          feedback.textContent = "赛道标签已保存。";
+          feedback.textContent = "赛道属性已保存。";
           clearTimeout(feedbackTimer);
           feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 3000);
         } else {
-          message.textContent = result.error || "标签未保存，请重试。";
+          message.textContent = result.error || "赛道属性未保存，请重试。";
           message.hidden = false;
         }
       } catch {
@@ -346,7 +356,7 @@ if (byId("map-reel")) {
     for (const card of cards) {
       const d = card.dataset;
       card.hidden = !matches(d);
-      if (tagEditor) card.parentElement.hidden = card.hidden;
+      if (trackEditor) card.parentElement.hidden = card.hidden;
       if (!card.hidden) {
         shown++;
         if (

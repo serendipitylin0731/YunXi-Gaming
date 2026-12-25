@@ -446,6 +446,32 @@ class Workflows(unittest.TestCase):
         self.assertEqual(cleared.get_json(), {"tag": ""})
         self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "")
 
+    def test_track_star_edit_survives_restart_and_rejects_stale_updates(self):
+        key = self.scalar("SELECT id FROM maps WHERE name='桃源剑阁'")
+        _, member = self.person("12341002", "组员")
+        data = dict(action="edit", map=key, original_stars=4, stars=3, tags=["联赛"])
+        self.assertEqual(self.post(member, "/maps", **data).status_code, 403)
+        with self.admin.session_transaction() as session:
+            data["_csrf"] = session["csrf"]
+
+        def submit(**changes):
+            return self.admin.post(
+                "/maps", data=data | changes, headers={"Accept": "application/json"}
+            )
+
+        for stars in [0, 8, "2.5", ""]:
+            self.assertEqual(submit(stars=stars).status_code, 400)
+        saved = submit()
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json["stars"], 3)
+        self.assertEqual(saved.json["tag"], "联赛")
+        stale = submit(stars=5, tags=["道具"])
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json["stars"], 3)
+        setup(Path(self.db.execute("PRAGMA database_list").fetchone()[2]))
+        self.assertEqual(self.scalar("SELECT stars FROM maps WHERE id=?", key), 3)
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=?", key), "联赛")
+
     def test_weekly_assignments_exclude_item_tracks(self):
         self.post(self.admin, "/maps", action="edit", map=2, tags=["联赛", "道具"])
         fields = {"title": "周练习", "deadline": "2099-12-15T20:00"}
