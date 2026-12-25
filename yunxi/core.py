@@ -216,6 +216,7 @@ def setup(path):
             )
 
         db.execute("UPDATE maps SET stars=3 WHERE name='夜游潇湘' AND stars=4")
+        db.execute("UPDATE maps SET stars=4 WHERE name='桃源剑阁' AND stars=3")
         migrate(db)
 
 
