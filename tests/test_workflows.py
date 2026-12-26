@@ -635,7 +635,7 @@ class Workflows(unittest.TestCase):
                     any(h.startswith("session=") for h in response.headers.getlist("Set-Cookie"))
                 )
                 html = response.get_data(as_text=True)
-                car = re.search(r'class="hero-car" src="/static/report-cars/(\w+)\.webp"', html)[1]
+                car = re.search(r'class="hero-car" src="/static/report-cars/(\w+)\.webp\?v=\d+"', html)[1]
                 track = re.search(r'class="hero-track" src="([^"]+)"', html)[1]
                 self.assertIn(car, posters.REPORT_CARS)
                 self.assertRegex(track, r"^/static/tracks/[0-9]+\.webp$")
@@ -2188,6 +2188,13 @@ class Workflows(unittest.TestCase):
         self.assertIn("<b>+4</b>", page)
         self.assertIn("<strong>4</strong>", page)
         self.assertNotIn("<b>-3</b>", page)
+
+    def test_car_skins_have_transparent_backgrounds(self):
+        for model in posters.REPORT_CARS:
+            path = posters.ROOT / "static/report-cars" / f"{model}.webp"
+            with self.subTest(model=model), Image.open(path) as sprite:
+                self.assertEqual(sprite.getchannel("A").getextrema(), (0, 255))
+                self.assertGreater(sprite.width, sprite.height)
 
     def test_poster_random_artwork_and_pinned_downloads(self):
         a, b, c = self.db.execute("SELECT image FROM maps ORDER BY id LIMIT 3")
