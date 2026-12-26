@@ -4,15 +4,31 @@
 
 ## 战报赛车
 
-战报从对应大局的实际赛道中选取一张配图，总战报从整场比赛的赛道中选取。赛车取自腾讯《QQ 飞车手游》官方网站的透明展示图，保留车身图层并以无损 WebP 存放在 `static/report-cars`。导出时在本地合成，无需访问外部网站。赛车仅作装饰。
+每次生成战报时，系统从 8 辆 T 车和 11 辆 S 联赛车中等概率选取一辆。背景从对应大局实际跑过的不同赛道中随机选取，总战报使用整场比赛的赛道。赛车仅作装饰。
 
-| 车型 | 官方专题 | 原图 |
-| --- | --- | --- |
-| 恒星 | [萌宠来袭](https://speedm.qq.com/cp/a20180415aprilbb/) | [p5_car2.png](https://game.gtimg.cn/images/speedm/cp/a20180415aprilbb/p5_car2.png) |
-| SPEED86 | [萌宠来袭](https://speedm.qq.com/cp/a20180415aprilbb/) | [p5_car1.png](https://game.gtimg.cn/images/speedm/cp/a20180415aprilbb/p5_car1.png) |
-| 极光 | [周年七星赛道来袭](https://speedm.qq.com/cp/a20190111newtrack/) | [car.png](https://game.gtimg.cn/images/speedm/cp/a20190111newtrack/car.png) |
-| 双生战神 | [飞跃神州](https://speedm.qq.com/cp/a20190927newtrack/) | [s3_car1.png](https://game.gtimg.cn/images/speedm/cp/a20190927newtrack/s3_car1.png) |
-| 圣金狮王 | [飞跃神州](https://speedm.qq.com/cp/a20190927newtrack/) | [s3_car2.png](https://game.gtimg.cn/images/speedm/cp/a20190927newtrack/s3_car2.png) |
+车型编号取自[腾讯《QQ 飞车手游》赛车图鉴](https://speedm.qq.com/web201712/car_list.shtml)。透明车图来自 [《QQ 飞车手游》BWIKI 赛车图鉴](https://wiki.biligame.com/qqspeed/赛车图鉴)各车型页面的社区贡献者，转为无损 WebP 后按编号保存在 `static/report-cars`。图鉴注明社区内容适用 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/deed.zh)，游戏原始美术及商标权利归相应权利人所有。
+
+| 类别 | 编号 | 车型与图鉴页面 | 展示图 |
+| --- | --- | --- | --- |
+| T 车 | T1 | [源极之星EXA](https://wiki.biligame.com/qqspeed/源极之星EXA) | [PNG](https://patchwiki.biligame.com/images/qqspeed/c/c3/2u85hv0i2oy7n99tzkamh33q9sb705x.png) |
+| T 车 | T2 | [序列未来LYR](https://wiki.biligame.com/qqspeed/序列未来LYR) | [PNG](https://patchwiki.biligame.com/images/qqspeed/9/90/8athfhvswgvttgm94hn1fg6gplc8soz.png) |
+| T 车 | T10 | [孙悟空](https://wiki.biligame.com/qqspeed/孙悟空) | [PNG](https://patchwiki.biligame.com/images/qqspeed/3/37/6kyj6se97oklgok6w32agtixza81cwp.png) |
+| T 车 | T13 | [奥莉娜](https://wiki.biligame.com/qqspeed/奥莉娜) | [PNG](https://patchwiki.biligame.com/images/qqspeed/1/18/d8a7pzmlh9yf8mldglm9v5b4syku0z1.png) |
+| T 车 | T16 | [哈雷特](https://wiki.biligame.com/qqspeed/哈雷特) | [PNG](https://patchwiki.biligame.com/images/qqspeed/7/71/8ttjgzwojc5nflixinuvmk99brlu35z.png) |
+| T 车 | T20 | [墨影青龙](https://wiki.biligame.com/qqspeed/墨影青龙) | [PNG](https://patchwiki.biligame.com/images/qqspeed/f/f5/t6ue4nixas7bjmqq02ya1m3sd8btga4.png) |
+| T 车 | T29 | [云逍](https://wiki.biligame.com/qqspeed/云逍) | [PNG](https://patchwiki.biligame.com/images/qqspeed/c/c3/thkl4btbo0020v3g00s8vo0vn9o6cl0.png) |
+| T 车 | T37 | [神威泰坦RE](https://wiki.biligame.com/qqspeed/神威泰坦RE) | [PNG](https://patchwiki.biligame.com/images/qqspeed/2/24/toej24rskzkmy5n4ekwiu4conrxyf1a.png) |
+| S 联赛车 | A37 | [S-烈魂者](https://wiki.biligame.com/qqspeed/S-烈魂者) | [PNG](https://patchwiki.biligame.com/images/qqspeed/b/b5/qz4y4tdba71q5t7uc9a03zqiy1rmvzb.png) |
+| S 联赛车 | A66 | [S-擎天雷诺](https://wiki.biligame.com/qqspeed/S-擎天雷诺) | [PNG](https://patchwiki.biligame.com/images/qqspeed/7/78/e5t5djxb39un1p32t5ub39nyqi3doyt.png) |
+| S 联赛车 | A120 | [S-裁决者](https://wiki.biligame.com/qqspeed/S-裁决者) | [PNG](https://patchwiki.biligame.com/images/qqspeed/7/79/egenoo7dk36swz2dhh5abuarsdb2fhs.png) |
+| S 联赛车 | A154 | [S-天行者](https://wiki.biligame.com/qqspeed/S-天行者) | [PNG](https://patchwiki.biligame.com/images/qqspeed/c/ce/dswxj4ssynhnedc2xeoxva1x9cezwpm.png) |
+| S 联赛车 | A174 | [S-冰魄](https://wiki.biligame.com/qqspeed/S-冰魄) | [PNG](https://patchwiki.biligame.com/images/qqspeed/a/ae/i2pu1wnb8ris3bo1t8m1jk0h41nwglb.png) |
+| S 联赛车 | A197 | [S-星煌](https://wiki.biligame.com/qqspeed/S-星煌) | [PNG](https://patchwiki.biligame.com/images/qqspeed/a/aa/99kv90gpzesbh6n2qabnzhobqehfk5s.png) |
+| S 联赛车 | A230 | [S-时序使者](https://wiki.biligame.com/qqspeed/S-时序使者) | [PNG](https://patchwiki.biligame.com/images/qqspeed/d/d2/f9k9w6oi7h58a3vpsubvlkf08phanef.png) |
+| S 联赛车 | A258 | [S-流火](https://wiki.biligame.com/qqspeed/S-流火) | [PNG](https://patchwiki.biligame.com/images/qqspeed/e/e7/q56uia3d3vt2gtnv1pzvx516b17b49f.png) |
+| S 联赛车 | A298 | [S-月影](https://wiki.biligame.com/qqspeed/S-月影) | [PNG](https://patchwiki.biligame.com/images/qqspeed/c/c2/lqeex2ujho0xyb2wrtyomgds6hlc3ck.png) |
+| S 联赛车 | A337 | [S-幻星](https://wiki.biligame.com/qqspeed/S-幻星) | [PNG](https://patchwiki.biligame.com/images/qqspeed/d/d5/mmmkvykyungupf192whvr16575qzcc9.png) |
+| S 联赛车 | A376 | [S-霆光](https://wiki.biligame.com/qqspeed/S-霆光) | [PNG](https://patchwiki.biligame.com/images/qqspeed/1/11/em94lpczq4cd466oy8c9mc1tu4zf2rt.png) |
 
 ## 上线日期
 

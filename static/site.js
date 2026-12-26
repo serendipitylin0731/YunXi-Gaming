@@ -76,6 +76,38 @@ function randomIndex(length) {
   return sample[0] % length;
 }
 
+for (const button of document.querySelectorAll("[data-poster-refresh]")) {
+  const figure = button.closest(".poster");
+  const error = figure.querySelector('[role="status"]');
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    const current = figure.querySelector("img");
+    const url = new URL(current.src);
+    for (const key of ["car", "track"]) {
+      const count = Number(button.dataset[key + "s"]);
+      if (count <= 1) continue;
+      const previous = Number(url.searchParams.get(key));
+      url.searchParams.set(key, (previous + 1 + randomIndex(count - 1)) % count);
+    }
+    button.disabled = true;
+    button.textContent = "生成中…";
+    error.hidden = true;
+    try {
+      const next = new Image();
+      next.alt = current.alt;
+      next.src = url.href;
+      await next.decode();
+      current.replaceWith(next);
+      for (const link of figure.querySelectorAll("a")) link.href = next.src;
+    } catch {
+      error.hidden = false;
+    } finally {
+      button.textContent = "重新生成";
+      button.disabled = false;
+    }
+  });
+}
+
 function drawStatus(output, message, isError = false) {
   output.classList.toggle("error", isError);
   output.textContent = message;

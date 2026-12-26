@@ -5,6 +5,7 @@ import os
 from functools import lru_cache
 from math import ceil
 from pathlib import Path
+from random import choice
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -23,7 +24,11 @@ GAP = 22
 CARD_W = 300
 CARD_H = 480
 HEAD_W = 1804
-REPORT_CARS = ("shuangsheng", "hengxing", "jiguang", "shengjin", "speed86")
+# Official catalog IDs. Only T-class cars and S League racers belong in this pool.
+REPORT_CARS = (
+    "t1", "t2", "t10", "t13", "t16", "t20", "t29", "t37",
+    "a37", "a66", "a120", "a154", "a174", "a197", "a230", "a258", "a298", "a337", "a376",
+)
 
 
 @lru_cache(maxsize=64)
@@ -121,11 +126,17 @@ def track_image(path, size):
         return ImageOps.fit(img.convert("RGB"), size, method=Image.Resampling.LANCZOS)
 
 
-def race_scene(match_id, number, games):
-    # Rotate the artwork between reports, keeping repeat downloads identical.
-    track = games[(match_id + number) % len(games)]
-    model = REPORT_CARS[(match_id - number) % len(REPORT_CARS)]
-    image = track_image(track["image"], (HEAD_W, 448)).filter(ImageFilter.GaussianBlur(1.5))
+def poster_tracks(stages, stage=None):
+    """Give each distinct track in this report the same chance to appear."""
+    parts = [stage] if stage else stages
+    return list(dict.fromkeys(game["image"] for part in parts for game in part["games"]))
+
+
+def race_scene(tracks, car=None, track=None):
+    # The page pins both choices in the preview and download URLs.
+    model = REPORT_CARS[car] if car is not None and 0 <= car < len(REPORT_CARS) else choice(REPORT_CARS)
+    path = tracks[track] if track is not None and 0 <= track < len(tracks) else choice(tracks)
+    image = track_image(path, (HEAD_W, 448)).filter(ImageFilter.GaussianBlur(1.5))
     veil = Image.new("L", (8, 1))
     veil.putdata([232, 225, 213, 193, 111, 55, 45, 65])
     image.paste(NIGHT, (0, 0, *image.size), veil.resize(image.size, Image.Resampling.BILINEAR))
@@ -140,8 +151,7 @@ def race_scene(match_id, number, games):
     return image
 
 
-def header(match, title, detail, number, games):
-    image = race_scene(match["id"], number, games)
+def header(match, title, detail, image):
     with Image.open(ROOT / "static/yunxi-emblem.png") as emblem:
         mark = emblem.resize((134, 89), Image.Resampling.LANCZOS)
         image.paste(mark, (39, 26), mark)
@@ -324,8 +334,7 @@ def standings(match, points):
     return board
 
 
-def poster(m, stages, scores, stage):
-    number = 0
+def poster(m, stages, scores, stage, *, car=None, track=None):
     if stage:
         number = stages.index(stage) + 1
         title = f"第 {number} 大局"
@@ -349,8 +358,8 @@ def poster(m, stages, scores, stage):
         bar = standings(m, scores)
         body = stage_grid(stage, m["players"])
 
-    games = stage["games"] if stage else [g for s in stages for g in s["games"]]
-    top = header(m, title, detail, number, games)
+    scene = race_scene(poster_tracks(stages, stage), car, track)
+    top = header(m, title, detail, scene)
     width = body.width + 2 * GUTTER
     if width != HEAD_W:
         top = top.resize((width, round(top.height * width / HEAD_W)), Image.Resampling.LANCZOS)

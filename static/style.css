@@ -1023,6 +1023,11 @@ dialog#week-proof {
   font-size: .9rem;
 }
 .poster + .poster { margin-top: 28px; }
+@media (max-width: 620px) {
+  .poster-name { display: none; }
+  .poster figcaption { gap: 8px; font-size: .84rem; }
+  .poster .small { padding-inline: 8px; }
+}
 .game-form {
   padding-block: 12px;
 }

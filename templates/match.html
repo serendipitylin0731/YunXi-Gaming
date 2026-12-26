@@ -2,15 +2,22 @@
 {% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
-{% macro report(part, name) %}
-  {% set src = url_for('race_poster',key=m.id,part=part) %}
+{% macro report(part, name, stage=none) %}
+  {% set track_count = poster_tracks(stages, stage)|length %}
+  {% set src = url_for('race_poster', key=m.id, part=part,
+                       car=range(car_count)|random, track=range(track_count)|random) %}
   <figure class="poster">
     <a href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ name }}原图">
       <img loading="lazy" alt="{{ m.name }} · {{ name }}" src="{{ src }}">
     </a>
     <figcaption>
-      <a class="button light small" download="{{ name }}.png" href="{{ src }}">下载{{ name }} PNG</a>
+      <a class="button light small" download="{{ name }}.png" href="{{ src }}" aria-label="下载{{ name }} PNG">
+        <span>下载<span class="poster-name">{{ name }}</span> PNG</span>
+      </a>
+      <button type="button" class="light small" data-poster-refresh hidden
+              data-cars="{{ car_count }}" data-tracks="{{ track_count }}">重新生成</button>
       <a href="{{ src }}" target="_blank" rel="noopener">查看原图</a>
+      <span role="status" class="error" hidden>生成失败，请重试。</span>
     </figcaption>
   </figure>
 {% endmacro %}
@@ -421,7 +428,7 @@
       {% endif %}
       {% if m.kind=="duel" %}
         {% for s in stages %}
-          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报') }}
+          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报', s) }}
         {% endfor %}
       {% endif %}
     </section>

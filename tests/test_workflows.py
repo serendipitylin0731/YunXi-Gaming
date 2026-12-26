@@ -2135,13 +2135,19 @@ class Workflows(unittest.TestCase):
         self.assertIn("<strong>4</strong>", page)
         self.assertNotIn("<b>-3</b>", page)
 
-    def test_poster_reuses_race_track_and_rotates_cars(self):
-        track = self.db.execute("SELECT image FROM maps LIMIT 1").fetchone()
-        with patch.object(posters, "track_image", wraps=posters.track_image) as load_track:
-            first = posters.race_scene(1, 1, [track])
-            self.assertEqual(load_track.call_args.args[0], track["image"])
-        self.assertEqual(first, posters.race_scene(1, 1, [track]))
-        self.assertNotEqual(first, posters.race_scene(1, 2, [track]))
+    def test_poster_random_artwork_and_pinned_downloads(self):
+        a, b, c = self.db.execute("SELECT image FROM maps ORDER BY id LIMIT 3")
+        stages = [{"games": [a, b, a]}, {"games": [b, c]}]
+        tracks = posters.poster_tracks(stages, stages[0])
+        self.assertEqual(tracks, [a["image"], b["image"]])
+        self.assertEqual(posters.poster_tracks(stages), [*tracks, c["image"]])
+        cars = posters.REPORT_CARS
+        with patch.object(posters, "choice", side_effect=[cars[0], tracks[1], cars[-1], tracks[0]]):
+            first = posters.race_scene(tracks)
+            second = posters.race_scene(tracks)
+        self.assertNotEqual(first, second)
+        self.assertEqual(first, posters.race_scene(tracks, car=0, track=1))
+        self.assertEqual(second, posters.race_scene(tracks, car=len(cars) - 1, track=0))
 
     def test_duel_poster_row_sizes(self):
         for count, expected in [
@@ -2305,6 +2311,14 @@ class Workflows(unittest.TestCase):
         )
         self.post(host, p, action="finish")
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        page = host.get(p).get_data(as_text=True)
+        self.assertEqual(page.count("data-poster-refresh"), 3)
+        # Both stages used the same track, so even the overview has only one background.
+        self.assertEqual(page.count('data-tracks="1"'), 3)
+        src = re.search(r'src="([^"]+/posters/summary\.png\?car=\d+&amp;track=\d+)"', page)[1]
+        self.assertEqual(page.count(f'href="{src}"'), 3)
+        pinned = src.replace("&amp;", "&")
+        self.assertEqual(host.get(pinned).data, host.get(pinned).data)
         for part in ("1", "2", "summary"):
             response = host.get(f"{p}/posters/{part}.png")
             with Image.open(io.BytesIO(response.data)) as image:

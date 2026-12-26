@@ -20,7 +20,7 @@ from .core import (
     run,
     timing,
 )
-from .posters import poster
+from .posters import REPORT_CARS, poster, poster_tracks
 from .records import CATEGORIES, sync_times
 
 
@@ -560,6 +560,8 @@ def routes(app):
         return render_template(
             "match.html",
             m=m,
+            car_count=len(REPORT_CARS),
+            poster_tracks=poster_tracks,
             stages=stages,
             overall=overall,
             can=can,
@@ -588,6 +590,9 @@ def routes(app):
             if not stage or m["kind"] != "duel":
                 abort(404)
         mask_hidden_drivers(m, stages)
-        response = Response(poster(m, stages, overall, stage), mimetype="image/png")
-        response.headers["Cache-Control"] = "no-cache"
-        return response
+        image = poster(
+            m, stages, overall, stage,
+            car=request.args.get("car", type=int),
+            track=request.args.get("track", type=int),
+        )
+        return Response(image, mimetype="image/png")
