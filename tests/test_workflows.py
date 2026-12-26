@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from yunxi import create_app
+from yunxi import create_app, posters
 from yunxi.core import MAP_ORDER, connect, setup
 from yunxi.posters import round_card, row_sizes
 
@@ -2135,6 +2135,14 @@ class Workflows(unittest.TestCase):
         self.assertIn("<strong>4</strong>", page)
         self.assertNotIn("<b>-3</b>", page)
 
+    def test_poster_reuses_race_track_and_rotates_cars(self):
+        track = self.db.execute("SELECT image FROM maps LIMIT 1").fetchone()
+        with patch.object(posters, "track_image", wraps=posters.track_image) as load_track:
+            first = posters.race_scene(1, 1, [track])
+            self.assertEqual(load_track.call_args.args[0], track["image"])
+        self.assertEqual(first, posters.race_scene(1, 1, [track]))
+        self.assertNotEqual(first, posters.race_scene(1, 2, [track]))
+
     def test_duel_poster_row_sizes(self):
         for count, expected in [
             (1, [1]), (6, [6]), (7, [4, 3]), (15, [8, 7]),
@@ -2323,6 +2331,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT scores FROM games WHERE id=2"), "[9, 1]")
 
     def test_free_for_all_manual_ranking(self):
+        _, viewer = self.person("12341002", "观众", team=1)
         self.post(
             self.admin,
             "/matches",
@@ -2330,7 +2339,8 @@ class Workflows(unittest.TestCase):
             name="混战",
             start="2026-12-10T20:00",
             mode="竞速",
-            players="甲、乙、丙",
+            players_ids=[1],
+            players="乙、丙",
             pool_mode="all",
         )
         p = "/matches/1"
@@ -2347,14 +2357,37 @@ class Workflows(unittest.TestCase):
             time1="2.15.50",
             time2="未完成",
         )
+        self.post(
+            self.admin, p, action="add_game", stage=1, map=2,
+            score0=0, score1=99, score2=-2, time0="2.05.15", time1="", time2="1.52.33",
+        )
         self.post(self.admin, p, action="finish", pos0=1, pos1=1, pos2=3)
         self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
         self.post(self.admin, p, action="finish", pos0=2, pos1=1, pos2=3)
         self.assertEqual(
             json.loads(self.scalar("SELECT ranking FROM matches")), [1, 0, 2]
         )
-        response = self.admin.get(p + "/posters/summary.png")
+        self.db.execute("UPDATE users SET system_only=1 WHERE id=1")
+        with patch.object(posters, "label", wraps=posters.label) as draw:
+            response = viewer.get(p + "/posters/summary.png")
         self.assertEqual(response.mimetype, "image/png")
+        with Image.open(io.BytesIO(response.data)) as image:
+            image.verify()
+        labels = [(c.args[0], str(c.args[3])) for c in draw.call_args_list]
+        self.assertNotIn("队务", "".join(s for _, s in labels))
+        cards = {s: img for img, s in labels if s.startswith("R ")}
+        self.assertEqual(list(cards), ["R 01", "R 02"])
+        self.assertEqual([s for _, s in labels if s.endswith(" 分")], ["9 分", "10 分", "3 分"])
+        drivers = {"匿名车手 1", "乙", "丙"}
+        for number, expected in [
+            (1, ["匿名车手 1", "+10", "乙", "+9", "丙", "+5"]),
+            (2, ["丙", "-2", "匿名车手 1", "0"]),
+        ]:
+            card = cards[f"R {number:02}"]
+            texts = [s for img, s in labels if img is card]
+            self.assertIn(self.scalar("SELECT name FROM maps WHERE id=?", number), texts)
+            results = [s for s in texts if s in drivers or re.fullmatch(r"[+-]\d+|0", s)]
+            self.assertEqual(results, expected)
         self.assertIn("最终排名", self.admin.get(p).get_data(as_text=True))
 
 

@@ -2,6 +2,18 @@
 
 2026 年 12 月 10 日核对腾讯《QQ 飞车手游》赛道图鉴。其页面按数据数组倒序展示，首张为三星「荒墟日月」（ID 209）。`maps.json` 按官网顺序收录了当时全部 140 张地图的名称、星级与配图。`static/tracks` 下的 WebP 文件按官方 ID 命名。荒墟日月使用官方横幅，其余使用官方列表配图。[腾讯赛道图鉴](https://speedm.qq.com/web201712/map_list.shtml) · [图鉴数据](https://speedm.qq.com/zlkdatasys/data/map_list/list.json) · [荒墟日月详情](https://speedm.qq.com/zlkdatasys/data/maps/209.html)
 
+## 战报赛车
+
+战报从对应大局的实际赛道中选取一张配图，总战报从整场比赛的赛道中选取。赛车取自腾讯《QQ 飞车手游》官方网站的透明展示图，保留车身图层并以无损 WebP 存放在 `static/report-cars`。导出时在本地合成，无需访问外部网站。赛车仅作装饰。
+
+| 车型 | 官方专题 | 原图 |
+| --- | --- | --- |
+| 恒星 | [萌宠来袭](https://speedm.qq.com/cp/a20180415aprilbb/) | [p5_car2.png](https://game.gtimg.cn/images/speedm/cp/a20180415aprilbb/p5_car2.png) |
+| SPEED86 | [萌宠来袭](https://speedm.qq.com/cp/a20180415aprilbb/) | [p5_car1.png](https://game.gtimg.cn/images/speedm/cp/a20180415aprilbb/p5_car1.png) |
+| 极光 | [周年七星赛道来袭](https://speedm.qq.com/cp/a20190111newtrack/) | [car.png](https://game.gtimg.cn/images/speedm/cp/a20190111newtrack/car.png) |
+| 双生战神 | [飞跃神州](https://speedm.qq.com/cp/a20190927newtrack/) | [s3_car1.png](https://game.gtimg.cn/images/speedm/cp/a20190927newtrack/s3_car1.png) |
+| 圣金狮王 | [飞跃神州](https://speedm.qq.com/cp/a20190927newtrack/) | [s3_car2.png](https://game.gtimg.cn/images/speedm/cp/a20190927newtrack/s3_car2.png) |
+
 ## 上线日期
 
 `release_date` 记录赛道在国服手游首次推出的日期。140 张初始地图均有日期。名单中的 129 张按官网赛道名匹配社区 Wiki 对应条目的「上线日期」字段。例如「极地冰镇」为 2018-01-18，「洛杉矶」为 2018-03-23。旧图焕新保留首次推出日期，例如「中国城」于 2017-12-27 上线，2025-07-24 推出焕新版。[社区赛道图鉴](https://wiki.biligame.com/qqspeed/赛道图鉴) · [极地冰镇](https://wiki.biligame.com/qqspeed/极地冰镇) · [洛杉矶](https://wiki.biligame.com/qqspeed/洛杉矶) · [中国城](https://wiki.biligame.com/qqspeed/中国城) · [焕新公告](https://bbs.4399.cn/thread-view-tid-49874909)
