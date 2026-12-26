@@ -12,6 +12,7 @@
   --radius: 16px;
   --rail: 224px;
   --icon-rail: 72px;
+  --car-scale: .75;
   font-family:
     Inter, "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
@@ -24,6 +25,10 @@
 }
 body {
   margin: 0;
+}
+.hero-car, .auth-car, .week-car {
+  scale: var(--car-scale);
+  transform-origin: center;
 }
 button,
 input,
@@ -1811,7 +1816,7 @@ ol.personal-times li:first-child { background: var(--paper); padding-inline: 8px
 .profile-summary {
   align-items: center;
   background:
-    url("report-cars/t29.webp?v=2") right 7% center / auto 90% no-repeat,
+    url("report-cars/t29.webp?v=2") right 10% center / auto calc(90% * var(--car-scale)) no-repeat,
     linear-gradient(110deg, #0c2342 15%, #173760 46%, #15346356 92%),
     #193251 url("tracks/2.webp") center 58% / cover;
   padding-right: 40%;
@@ -1844,8 +1849,8 @@ article.panel[id^="news-"]:target { border-color: var(--focus); }
     grid-template-columns: minmax(0,1fr);
     gap: 12px;
     padding-right: 18px;
-    background-size: min(51%,230px) auto, auto, cover;
-    background-position: right 8% top 12px, center, center;
+    background-size: calc(min(51%, 230px) * var(--car-scale)) auto, auto, cover;
+    background-position: right 12% top 20px, center, center;
   }
   .profile-summary > div:last-child { padding-right: 12%; text-shadow: 0 1px 4px #102038; }
   .profile-summary h2 { width: 53%; }

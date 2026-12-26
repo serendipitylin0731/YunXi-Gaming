@@ -142,7 +142,7 @@ def race_scene(tracks, car=None, track=None):
     image.paste(NIGHT, (0, 0, *image.size), veil.resize(image.size, Image.Resampling.BILINEAR))
     fade_bottom(image, 158, NIGHT)
     with Image.open(ROOT / f"static/report-cars/{model}.webp") as sprite:
-        car = ImageOps.contain(sprite.crop(sprite.getbbox()), (870, 388), Image.Resampling.LANCZOS)
+        car = ImageOps.contain(sprite.crop(sprite.getbbox()), (652, 291), Image.Resampling.LANCZOS)
     x, y = 1320 - car.width // 2, 240 - car.height // 2
     shadow = Image.new("L", image.size)
     shadow.paste(car.getchannel("A"), (x, y + 18))
