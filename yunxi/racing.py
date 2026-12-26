@@ -2,6 +2,7 @@ import hashlib
 import json
 import re
 import unicodedata
+from random import sample
 
 from flask import Response, abort, flash, g, redirect, render_template, request, url_for
 
@@ -560,7 +561,7 @@ def routes(app):
         return render_template(
             "match.html",
             m=m,
-            car_count=len(REPORT_CARS),
+            poster_cars=sample(range(len(REPORT_CARS)), len(REPORT_CARS)) if m["state"] == "finished" else (),
             poster_tracks=poster_tracks,
             stages=stages,
             overall=overall,

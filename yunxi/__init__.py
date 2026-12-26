@@ -27,6 +27,24 @@ def _next_asset(pool, previous):
     return choice([item for item in pool if item != previous] or pool)
 
 
+def _next_car(previous, history):
+    """Draw each skin once per browser cycle, preferring a different model."""
+    # One bit per catalog entry keeps the cookie small even with hundreds of skins.
+    try:
+        seen = int(history or "0", 16)
+    except ValueError:
+        seen = 0
+    if previous in REPORT_CARS:  # Older cookies only contained the last car and track.
+        seen |= 1 << REPORT_CARS.index(previous)
+    if not 0 <= seen < (1 << len(REPORT_CARS)) - 1:
+        seen = 0
+    available = [i for i in range(len(REPORT_CARS)) if not seen & (1 << i)]
+    model = previous.partition("_")[0]
+    different = [i for i in available if REPORT_CARS[i].partition("_")[0] != model]
+    index = choice(different or available)
+    return REPORT_CARS[index], format(seen | (1 << index), "x")
+
+
 def create_app(data_dir=None):
     app = Flask(
         __name__,
@@ -173,8 +191,9 @@ def create_app(data_dir=None):
     @app.get("/")
     def home():
         # Rotating artwork must never reissue or extend a login session.
-        last_car, _, last_track = request.cookies.get("yunxi.scene", "").partition(":")
-        car = _next_asset(REPORT_CARS, last_car)
+        last_car, _, scene = request.cookies.get("yunxi.scene", "").partition(":")
+        last_track, _, history = scene.partition(":")
+        car, history = _next_car(last_car, history)
         track = _next_asset(hero_tracks, last_track)
         now = c.now()
         g.week_team = weeks.selected_team()
@@ -213,7 +232,7 @@ def create_app(data_dir=None):
 
         response = app.make_response(page)
         response.set_cookie(
-            "yunxi.scene", f"{car}:{track}",
+            "yunxi.scene", f"{car}:{track}:{history}",
             secure=app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax",
         )
         return response

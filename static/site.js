@@ -79,15 +79,23 @@ function randomIndex(length) {
 for (const button of document.querySelectorAll("[data-poster-refresh]")) {
   const figure = button.closest(".poster");
   const error = figure.querySelector('[role="status"]');
+  const cars = Array.from({ length: Number(button.dataset.cars) }, (_, i) => i);
+  const seen = new Set();
   button.hidden = false;
   button.addEventListener("click", async () => {
     const current = figure.querySelector("img");
     const url = new URL(current.src);
-    for (const key of ["car", "track"]) {
-      const count = Number(button.dataset[key + "s"]);
-      if (count <= 1) continue;
-      const previous = Number(url.searchParams.get(key));
-      url.searchParams.set(key, (previous + 1 + randomIndex(count - 1)) % count);
+    if (cars.length > 1) {
+      const previous = Number(url.searchParams.get("car"));
+      seen.add(previous);
+      if (seen.size === cars.length) seen.clear();
+      const available = cars.filter(i => i !== previous && !seen.has(i));
+      url.searchParams.set("car", available[randomIndex(available.length)]);
+    }
+    const tracks = Number(button.dataset.tracks);
+    if (tracks > 1) {
+      const previous = Number(url.searchParams.get("track"));
+      url.searchParams.set("track", (previous + 1 + randomIndex(tracks - 1)) % tracks);
     }
     button.disabled = true;
     button.textContent = "生成中…";

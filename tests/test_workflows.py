@@ -646,6 +646,24 @@ class Workflows(unittest.TestCase):
         self.assertNotEqual(scenes[0][0], scenes[2][0])
         self.assertNotEqual(scenes[0][1], scenes[2][1])
 
+    def test_home_uses_each_skin_once_per_browser_cycle(self):
+        guest = self.app.test_client()
+        # Start with the old single-car cookie. Unrecognised names must never become paths.
+        guest.set_cookie("yunxi.scene", "t1:1.webp")
+        cars = ("t1", "t1_5", "a37", "a66")
+        with patch("yunxi.REPORT_CARS", cars), patch("yunxi.choice", side_effect=lambda pool: pool[0]):
+            seen = ["t1"]
+            for _ in range(2 * len(cars) - 1):
+                body = guest.get("/").get_data(as_text=True)
+                seen.append(re.search(r'class="hero-car" src="/static/report-cars/(\w+)\.webp', body)[1])
+            self.assertEqual(set(seen[:4]), set(cars))
+            self.assertEqual(set(seen[4:]), set(cars))
+            self.assertEqual(seen[1], "a37")
+            self.assertNotEqual(seen[3], seen[4])
+            guest.set_cookie("yunxi.scene", "t1:invalid:unknown")
+            self.assertIn("/static/report-cars/a37.webp", guest.get("/").get_data(as_text=True))
+            self.assertNotIn("unknown", guest.get_cookie("yunxi.scene").value)
+
     def test_home_ranking_caps_rows_after_filtering_but_counts_all_visible_entries(self):
         _, member = self.person("12341002", "车手", team=1)
         self.db.execute(
@@ -2190,11 +2208,20 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("<b>-3</b>", page)
 
     def test_car_skins_have_transparent_backgrounds(self):
-        for model in posters.REPORT_CARS:
-            path = posters.ROOT / "static/report-cars" / f"{model}.webp"
-            with self.subTest(model=model), Image.open(path) as sprite:
+        catalog = json.loads((posters.ROOT / "data/car-skins.json").read_text("utf-8"))
+        self.assertEqual(len(catalog), len({(item["model"], item["skin"]) for item in catalog}))
+        self.assertEqual(len(catalog), len(set(posters.REPORT_CARS)))
+        self.assertEqual(
+            {item["model"] for item in catalog},
+            {item["model"] for item in catalog if item["skin"] == "原皮"},
+        )
+        for skin in posters.REPORT_CARS:
+            self.assertRegex(skin, r"^[ta]\d+(?:_[a-z0-9]+)?$")
+            path = posters.ROOT / "static/report-cars" / f"{skin}.webp"
+            with self.subTest(skin=skin), Image.open(path) as sprite:
                 self.assertEqual(sprite.getchannel("A").getextrema(), (0, 255))
-                self.assertGreater(sprite.width, sprite.height)
+                # Upright mechs such as 鸭宝超人 also need to fit the banner.
+                self.assertGreater(sprite.width, sprite.height * 0.8)
 
     def test_poster_random_artwork_and_pinned_downloads(self):
         a, b, c = self.db.execute("SELECT image FROM maps ORDER BY id LIMIT 3")
@@ -2374,6 +2401,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
         page = host.get(p).get_data(as_text=True)
         self.assertEqual(page.count("data-poster-refresh"), 3)
+        self.assertEqual(len(set(re.findall(r'<img [^>]+/posters/\w+\.png\?car=(\d+)', page))), 3)
         # Both stages used the same track, so even the overview has only one background.
         self.assertEqual(page.count('data-tracks="1"'), 3)
         src = re.search(r'src="([^"]+/posters/summary\.png\?car=\d+&amp;track=\d+)"', page)[1]

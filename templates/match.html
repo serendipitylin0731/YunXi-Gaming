@@ -2,10 +2,11 @@
 {% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
-{% macro report(part, name, stage=none) %}
+{% macro report(part, name, stage=none, index=0) %}
   {% set track_count = poster_tracks(stages, stage)|length %}
+  {% set car_count = poster_cars|length %}
   {% set src = url_for('race_poster', key=m.id, part=part,
-                       car=range(car_count)|random, track=range(track_count)|random) %}
+                       car=poster_cars[index % car_count], track=range(track_count)|random) %}
   <figure class="poster">
     <a href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ name }}原图">
       <img loading="lazy" alt="{{ m.name }} · {{ name }}" src="{{ src }}">
@@ -428,7 +429,7 @@
       {% endif %}
       {% if m.kind=="duel" %}
         {% for s in stages %}
-          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报', s) }}
+          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报', s, loop.index) }}
         {% endfor %}
       {% endif %}
     </section>

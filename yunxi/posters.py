@@ -1,6 +1,7 @@
 """PNG race reports drawn from the same viewer-filtered snapshot as the match page."""
 
 import io
+import json
 import os
 from functools import lru_cache
 from math import ceil
@@ -24,10 +25,9 @@ GAP = 22
 CARD_W = 300
 CARD_H = 480
 HEAD_W = 1804
-# Official catalog IDs. Only T-class cars and S League racers belong in this pool.
-REPORT_CARS = (
-    "t1", "t2", "t10", "t13", "t16", "t20", "t29", "t37",
-    "a37", "a66", "a120", "a154", "a174", "a197", "a230", "a258", "a298", "a337", "a376",
+# Poster URLs pin the index, so append new skins without reordering existing entries.
+REPORT_CARS = tuple(
+    item["asset"] for item in json.loads((ROOT / "data/car-skins.json").read_text("utf-8"))
 )
 
 
@@ -134,14 +134,14 @@ def poster_tracks(stages, stage=None):
 
 def race_scene(tracks, car=None, track=None):
     # The page pins both choices in the preview and download URLs.
-    model = REPORT_CARS[car] if car is not None and 0 <= car < len(REPORT_CARS) else choice(REPORT_CARS)
+    skin = REPORT_CARS[car] if car is not None and 0 <= car < len(REPORT_CARS) else choice(REPORT_CARS)
     path = tracks[track] if track is not None and 0 <= track < len(tracks) else choice(tracks)
     image = track_image(path, (HEAD_W, 448)).filter(ImageFilter.GaussianBlur(1.5))
     veil = Image.new("L", (8, 1))
     veil.putdata([232, 225, 213, 193, 111, 55, 45, 65])
     image.paste(NIGHT, (0, 0, *image.size), veil.resize(image.size, Image.Resampling.BILINEAR))
     fade_bottom(image, 158, NIGHT)
-    with Image.open(ROOT / f"static/report-cars/{model}.webp") as sprite:
+    with Image.open(ROOT / f"static/report-cars/{skin}.webp") as sprite:
         car = ImageOps.contain(sprite.crop(sprite.getbbox()), (652, 291), Image.Resampling.LANCZOS)
     x, y = 1320 - car.width // 2, 240 - car.height // 2
     shadow = Image.new("L", image.size)
