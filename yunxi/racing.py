@@ -46,10 +46,16 @@ def names(key, registered_ids):
     ]
 
 
-def read_lineup(match, default="points"):
+def read_lineup(match, stage=None):
+    default = "points"
+    if stage:
+        if stage["win_mode"]:
+            default = "wins"
+        elif stage["initial_hp"]:
+            default = "hp"
     scoring = request.form.get("scoring", default)
-    if scoring not in ("points", "hp"):
-        raise Invalid("请选择积分或滴血模式。")
+    if scoring not in ("points", "hp", "wins"):
+        raise Invalid("请选择积分、滴血或胜局制。")
     hp = []
     lineup = []
     for side, roster in enumerate(match["players"]):
@@ -65,7 +71,23 @@ def read_lineup(match, default="points"):
                 num(request.form.get(f"hp{side}_{i}"), "初始血量", 1, 9999)
                 for i in indices
             )
-    return json.dumps(lineup), json.dumps(hp) if hp else None
+    return json.dumps(lineup), json.dumps(hp) if hp else None, scoring == "wins"
+
+
+def read_scores(stage, duel, results):
+    if stage["win_mode"]:
+        winners = request.form.getlist("round_winner")
+        if len(winners) != 1 or winners[0] not in ("0", "1"):
+            raise Invalid("请选择本小局的胜方。")
+        return [1, 0] if winners[0] == "0" else [0, 1]
+    if stage["initial_hp"]:
+        return [0, 0]
+    return [
+        num(request.form.get(f"score{i}") or 0, "积分变化", -9999, 9999)
+        if duel or results[i]
+        else 0
+        for i in range(2 if duel else len(results))
+    ]
 
 
 def read_damage(results):
@@ -170,6 +192,13 @@ def snapshot(mid):
         if s["initial_hp"]:
             s["initial_hp"] = json.loads(s["initial_hp"])
             apply_health(s)
+        elif s["win_mode"]:
+            # Rebuild running wins so editing/deleting a round updates later cards.
+            s["totals"] = [0, 0]
+            for game in s["games"]:
+                game["round_winner"] = game["scores"].index(1)
+                s["totals"][game["round_winner"]] += 1
+                game["cumulative"] = s["totals"].copy()
         else:
             s["totals"] = [sum(r["scores"][i] for r in s["games"]) for i in range(width)]
         if m["kind"] == "duel" and s["winner"] is not None:
@@ -420,11 +449,11 @@ def routes(app):
                         or max(overall) >= m["target"]
                     ):
                         raise Invalid("请先判定已记录大局的胜方，并检查目标大分。")
-                    lineup, hp = read_lineup(m)
+                    lineup, hp, win_mode = read_lineup(m)
                     mode = field("mode", "大局名称", optional=True) or f"第 {len(stages) + 1} 大局"
                     run(
-                        "INSERT INTO sets(match,mode,lineup,category,initial_hp) VALUES(?,?,?,?,?)",
-                        (key, mode, lineup, category(mode), hp),
+                        "INSERT INTO sets(match,mode,lineup,category,initial_hp,win_mode) VALUES(?,?,?,?,?,?)",
+                        (key, mode, lineup, category(mode), hp, win_mode),
                     )
                 else:
                     sid = num(request.form.get("stage"), "大局")
@@ -433,11 +462,11 @@ def routes(app):
                         abort(404)
                     if action == "lineup" and m["kind"] == "duel":
                         if stage["games"]:
-                            raise Invalid("已有小局记录，不能更换本大局的上场选手。")
-                        lineup, hp = read_lineup(m, "hp" if stage["initial_hp"] else "points")
+                            raise Invalid("已有小局记录，不能更改上场选手或计分模式。")
+                        lineup, hp, win_mode = read_lineup(m, stage)
                         run(
-                            "UPDATE sets SET lineup=?,initial_hp=? WHERE id=?",
-                            (lineup, hp, sid),
+                            "UPDATE sets SET lineup=?,initial_hp=?,win_mode=? WHERE id=?",
+                            (lineup, hp, win_mode, sid),
                         )
                     elif action in ("add_game", "edit_game", "remove_game"):
                         if action == "add_game" and stage["winner"] is not None:
@@ -455,19 +484,7 @@ def routes(app):
                             results = read_times(stage["drivers"])
                             times = json.dumps(results)
                             damage = read_damage(results) if stage["initial_hp"] else None
-                            scores = json.dumps([0, 0]) if damage else json.dumps(
-                                [
-                                    num(
-                                        request.form.get(f"score{i}") or 0,
-                                        "积分变化",
-                                        -9999,
-                                        9999,
-                                    )
-                                    if m["kind"] == "duel" or results[i]
-                                    else 0
-                                    for i in range(len(overall))
-                                ]
-                            )
+                            scores = json.dumps(read_scores(stage, m["kind"] == "duel", results))
                             if action == "add_game":
                                 gid = run(
                                     "INSERT INTO games(stage,map,scores,times,damage) VALUES(?,?,?,?,?)",

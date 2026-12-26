@@ -585,7 +585,8 @@ for (const settings of document.querySelectorAll(".stage-settings")) {
   const fields = settings.querySelectorAll("[data-driver-hp]");
   function syncHealth() {
     const health = mode.value === "hp";
-    settings.querySelector("[data-points]").hidden = health;
+    settings.querySelector("[data-points]").hidden = mode.value !== "points";
+    settings.querySelector("[data-wins]").hidden = mode.value !== "wins";
     toggleFields(tools, health);
     for (const field of fields) {
       const selected = field.parentElement.querySelector("[type=checkbox]").checked;

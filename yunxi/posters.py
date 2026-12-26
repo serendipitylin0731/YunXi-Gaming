@@ -21,7 +21,7 @@ MEDALS = (GOLD, "#dae8fc", "#efac88")
 GUTTER = 40
 GAP = 22
 CARD_W = 300
-CARD_H = 414
+CARD_H = 480
 HEAD_W = 1804
 
 
@@ -161,23 +161,26 @@ def scoreboard(match, totals, winner):
 
 
 def round_card(game, number, scores):
-    card = Image.new("RGB", (CARD_W, CARD_H), PANEL)
-    cover = track_image(game["image"], (CARD_W, 316))
-    fade_bottom(cover, 164, "#051024")
-    card.paste(cover)
+    card = track_image(game["image"], (CARD_W, CARD_H))
+    # Leave the middle of the track clear, fading to solid navy behind the scores.
+    mask = Image.new("L", (1, 8))
+    mask.putdata([155, 0, 0, 42, 130, 200, 240, 255])
+    card.paste(NIGHT, (0, 0, CARD_W, CARD_H), mask.resize(card.size, Image.Resampling.BILINEAR))
     slash(card, -20, 0, 120, 54, "#0d1b33", 17)
     slash(card, 88, 0, 24, 54, BLUE, 17)
     label(card, 14, 27, f"R {number:02}", 27, 69, italic=True)
-    label(card, 150, 226, "★" * game["stars"], 25, 242, GOLD, "center")
-    label(card, 150, 275, game["name"], 39, 274, WHITE, "center", italic=True)
+    if "round_winner" in game:
+        side = game["round_winner"]
+        slash(card, CARD_W - 104, 0, 124, 54, TEAM[side], 17)
+        label(card, CARD_W - 46, 27, f"{'AB'[side]} 胜", 27, 78, NIGHT, "center", italic=True)
+    label(card, 150, 288, "★" * game["stars"], 25, 242, GOLD, "center")
+    label(card, 150, 341, game["name"], 39, 274, WHITE, "center", italic=True)
 
     # Match the sides and colors of the overall scoreboard, including negative scores.
-    strip = gradient(CARD_W, 98, ["#18385e", "#11213a", "#0e1b32", "#40273b", "#4a2a37"])
     for side, color in enumerate(TEAM):
-        label(strip, 76 + side * 148, 49, scores[side], 58, 114, color, "center", italic=True)
-    for y in (35, 55):
-        slash(strip, 144, y, 12, 9, SOFT, 3)
-    card.paste(strip, (0, 316))
+        label(card, 76 + side * 148, 422, scores[side], 58, 114, color, "center", italic=True)
+    for y in (408, 428):
+        slash(card, 144, y, 12, 9, SOFT, 3)
     ImageDraw.Draw(card).rectangle((0, 0, CARD_W - 1, CARD_H - 1), outline="#354965", width=2)
     return card
 
@@ -189,14 +192,13 @@ def row_sizes(count):
     return [size + 1] * extra + [size] * (rows - extra)
 
 
-def stage_grid(stage):
+def stage_grid(stage, score_key):
     games = stage["games"]
     sizes = row_sizes(len(games))
     cols = sizes[0] or 1
     w = cols * (CARD_W + GAP) - GAP
     h = len(sizes) * (CARD_H + GAP) - GAP
     grid = Image.new("RGB", (w, h), NIGHT)
-    score_key = "team_hp" if stage["initial_hp"] else "scores"
     i = 0
     for row, count in enumerate(sizes):
         x = (cols - count) * (CARD_W + GAP) // 2
@@ -234,6 +236,8 @@ def overview(match, stages):
         label(row, 18, 29, f"SET {i + 1:02}", 29, 121, italic=True)
         label(row, 500, 67, stage_name(stage, i + 1), 45, 355, italic=True)
         mode = "滴血 · 剩余血量" if stage["initial_hp"] else "积分"
+        if stage["win_mode"]:
+            mode = "胜局制"
         label(row, 500, 132, f"{len(stage['games'])} 小局   /   {mode}", 29, 376, SOFT)
         for side, color in enumerate(TEAM):
             label(
@@ -281,9 +285,14 @@ def poster(m, stages, scores, stage):
     if stage:
         number = stages.index(stage) + 1
         title = f"第 {number} 大局"
-        mode = "滴血 · 剩余血量" if stage["initial_hp"] else "小局积分"
+        if stage["win_mode"]:
+            mode, score_key = "胜局制 · 累计胜场", "cumulative"
+        elif stage["initial_hp"]:
+            mode, score_key = "滴血 · 剩余血量", "team_hp"
+        else:
+            mode, score_key = "小局积分", "scores"
         detail = f"{stage_name(stage, number)}  /  {mode}  /  {len(stage['games'])} 局"
-        body = stage_grid(stage)
+        body = stage_grid(stage, score_key)
         bar = scoreboard(m, stage["totals"], stage["winner"])
     elif m["kind"] == "duel":
         title, detail = "总战报", f"双方对战   /   {len(stages)} 大局"

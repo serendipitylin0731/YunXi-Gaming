@@ -186,6 +186,12 @@ def setup(path):
                 r["name"] for r in db.execute(f"PRAGMA table_info({table})")
             }:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+        if "win_mode" not in {
+            r["name"] for r in db.execute("PRAGMA table_info(sets)")
+        }:
+            db.execute(
+                "ALTER TABLE sets ADD COLUMN win_mode INTEGER NOT NULL DEFAULT 0 CHECK(win_mode IN (0,1))"
+            )
         columns = {row["name"] for row in db.execute("PRAGMA table_info(maps)")}
         if "catalog_order" not in columns:
             db.execute("ALTER TABLE maps ADD COLUMN catalog_order INTEGER")

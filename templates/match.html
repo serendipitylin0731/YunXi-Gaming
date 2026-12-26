@@ -22,10 +22,12 @@
   <label>计分模式
     <select name="scoring">
       <option value="points">积分</option>
+      <option value="wins" {% if stage and stage.win_mode %}selected{% endif %}>胜局制</option>
       <option value="hp" {% if stage and stage.initial_hp %}selected{% endif %}>滴血</option>
     </select>
   </label>
   <small data-points>双方从 0 分开始，每小局填写加减分。</small>
+  <small data-wins hidden>每小局选择胜方，胜方加 1 分。大局由记分员手动结束并判胜。</small>
   <div data-hp-tools hidden>
     <div class="inline">
       <label>统一初始血量<input type="number" min="1" max="9999" value="3" data-all-hp required></label>
@@ -64,7 +66,18 @@
     {% if game %}
       <input type="hidden" name="game" value="{{ game.id }}">
     {% endif %}
-    {% if not s.initial_hp %}
+    {% if s.win_mode %}
+    <fieldset class="round-winner">
+      <legend>本局胜方</legend>
+      {% for name in labels %}
+        <label>
+          <input type="radio" name="round_winner" value="{{ loop.index0 }}" required
+                 {% if game and game.scores[loop.index0] %}checked{% endif %}>
+          {{ name }}
+        </label>
+      {% endfor %}
+    </fieldset>
+    {% elif not s.initial_hp %}
     <h3>本局加减分</h3>
     <div class="round-inputs">
       {% for name in labels %}
@@ -139,7 +152,7 @@
       {% if stages %}
         <div class="score-minor">
           <strong>{{ stages[-1].totals[0] }}</strong>
-          <span>第 {{ stages|length }} 大局 · {{ "剩余总血量" if stages[-1].initial_hp else "累计小分" }}</span>
+          <span>第 {{ stages|length }} 大局 · {{ "胜场" if stages[-1].win_mode else "剩余总血量" if stages[-1].initial_hp else "累计小分" }}</span>
           <strong>{{ stages[-1].totals[1] }}</strong>
         </div>
       {% else %}
@@ -192,7 +205,7 @@
       <div class="panel-head">
         <h2>
           {% if m.kind=="duel" %}
-            第 {{ loop.index }} 大局 · {{ '滴血' if s.initial_hp else '积分' }}
+            第 {{ loop.index }} 大局 · {{ '胜局制' if s.win_mode else '滴血' if s.initial_hp else '积分' }}
             {% if s.mode != '第 ' ~ loop.index ~ ' 大局' %} · {{ s.mode }}{% endif %}
           {% else %}{{ s.mode }}{% endif %} · {{ s.category }}
         </h2>
@@ -215,7 +228,7 @@
                   {% endfor %}
                 {% else %}
                   {{ side|join('、') }}
-                  {% if previous_stage %}<b class="lineup-score">小分 {{ s.totals[loop.index0] }}</b>{% endif %}
+                  {% if previous_stage %}<b class="lineup-score">{{ '胜场' if s.win_mode else '小分' }} {{ s.totals[loop.index0] }}</b>{% endif %}
                 {% endif %}
               </div>
             {% endfor %}
@@ -238,38 +251,44 @@
         <div class="round-strip" tabindex="0" aria-label="小局战绩">
           {% for r in s.games %}
             <article class="round-column" id="game-{{ r.id }}">
-              {% if s.initial_hp %}
-                <div class="round-deltas">
-                  {% for hp in r.team_hp %}
-                    <div><span>{{ labels[loop.index0] }}</span><b>余 {{ hp }}</b></div>
-                  {% endfor %}
-                </div>
-              {% elif r.scores|select|list %}
-                <div class="round-deltas">
-                  {% for delta in r.scores %}
-                    {% if delta %}<div><span>{{ labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
-                  {% endfor %}
-                </div>
-              {% endif %}
               <div class="round-cover">
                 <img src="{{ r.image }}" alt="" loading="lazy">
-                <span>小局 {{ '%02d'|format(loop.index) }}</span>
-              </div>
-              <div class="round-title"><b>{{ r.name }}</b><small>{{ r.stars }} ★</small></div>
-              <div class="round-summary">
-                {% for i in r.places %}
-                  <div class="race-time">
-                    <span class="place">{{ loop.index }}</span>
-                    {{ driver_name(s.drivers[i]) }}
-                    <span class="rank-result">
-                      <b class="digits">{{ r.times[i] }}</b>
-                      {% if s.initial_hp %}<small>扣 {{ r.damage[i] }} · 余 {{ r.remaining_hp[i] }}</small>{% endif %}
-                      {% if i in r.gaps %}<small>{{ r.gaps[i] }}</small>{% endif %}
-                    </span>
+                <div class="round-top">
+                  <span class="round-number">小局 {{ '%02d'|format(loop.index) }}</span>
+                  <div class="round-deltas">
+                    {% if s.win_mode %}
+                      <div><span>{{ labels[r.round_winner] }} 胜</span><b>+1</b></div>
+                      <div>累计 {{ r.cumulative[0] }} : {{ r.cumulative[1] }}</div>
+                    {% elif s.initial_hp %}
+                      {% for hp in r.team_hp %}
+                        <div><span>{{ labels[loop.index0] }}</span><b>余 {{ hp }}</b></div>
+                      {% endfor %}
+                    {% else %}
+                      {% for delta in r.scores %}
+                        {% if delta %}<div><span>{{ labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
+                      {% endfor %}
+                    {% endif %}
                   </div>
-                {% else %}
-                  <small>历史记录未录入用时</small>
-                {% endfor %}
+                </div>
+                <div class="round-title">
+                  <small aria-label="{{ r.stars }} 星">{{ '★' * r.stars }}</small>
+                  <b>{{ r.name }}</b>
+                </div>
+                <div class="round-summary">
+                  {% for i in r.places %}
+                    <div class="race-time">
+                      <span class="place">{{ loop.index }}</span>
+                      {{ driver_name(s.drivers[i]) }}
+                      <span class="rank-result">
+                        <b class="digits">{{ r.times[i] }}</b>
+                        {% if s.initial_hp %}<small>扣 {{ r.damage[i] }} · 余 {{ r.remaining_hp[i] }}</small>{% endif %}
+                        {% if i in r.gaps %}<small>{{ r.gaps[i] }}</small>{% endif %}
+                      </span>
+                    </div>
+                  {% else %}
+                    <small>历史记录未录入用时</small>
+                  {% endfor %}
+                </div>
               </div>
               {% if editing %}
                 <details class="round-editor" id="edit-game-{{ r.id }}">

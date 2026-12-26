@@ -1980,6 +1980,70 @@ class Workflows(unittest.TestCase):
         self.assertIn("剩余总血量 6", page)
         self.assertIsNone(self.scalar("SELECT initial_hp FROM sets WHERE id=2"))
 
+    def test_duel_win_mode_requires_one_winner_and_recounts_rounds(self):
+        from flask import g
+
+        from yunxi.racing import snapshot
+
+        uid, recorder = self.person("12341002", "记分员", team=1)
+        self.post(
+            self.admin, "/matches", kind="duel", name="胜局制", target=2,
+            start="2099-01-01T20:00", pool_mode="all", roster0="甲", roster1="乙",
+        )
+        path = "/matches/1"
+        lineup = {"lineup0": [0], "lineup1": [0], "category": "组队竞速"}
+        self.post(self.admin, path, action="add_set", scoring="wins", **lineup)
+
+        def standings():
+            with self.app.app_context():
+                g.db = self.db
+                return snapshot(1)[1:]
+
+        game = {
+            "action": "add_game", "stage": 1, "map": 1, "time0": "1.00.00",
+            "time1": "1.10.22", "score0": -80, "score1": 77,
+        }
+        self.assertEqual(self.post(recorder, path, **game, round_winner=0).status_code, 403)
+        self.post(self.admin, path, action="grant_recorder", user=uid)
+        self.post(recorder, path, action="lineup", stage=1, **lineup)
+        for invalid in ({}, {"round_winner": 2}, {"round_winner": [0, 1]},
+                        {"round_winner": 0, "time0": "", "time1": ""}):
+            self.post(recorder, path, **(game | invalid))
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
+
+        for winner in (0, 0, 1):
+            self.post(recorder, path, **game, round_winner=winner)
+        self.post(recorder, path, action="lineup", stage=1, scoring="points", **lineup)
+        stages, overall = standings()
+        first = stages[0]
+        self.assertTrue(first["win_mode"])
+        self.assertEqual([r["scores"] for r in first["games"]], [[1, 0], [1, 0], [0, 1]])
+        self.assertEqual([r["cumulative"] for r in first["games"]], [[1, 0], [2, 0], [2, 1]])
+        self.assertEqual(first["totals"], [2, 1])
+        self.assertIsNone(first["winner"])
+        self.assertEqual(overall, [0, 0])
+        page = recorder.get(path).get_data(as_text=True)
+        self.assertIn('name="round_winner"', page)
+        self.assertNotIn('name="score0"', page)
+        self.assertIn("累计 2 : 1", page)
+        self.assertIn("结束大局并记录大分", page)
+
+        edit = game | {"action": "edit_game", "game": 1, "round_winner": 1}
+        self.post(recorder, path, **edit)
+        stages, _ = standings()
+        self.assertEqual([r["cumulative"] for r in stages[0]["games"]], [[0, 1], [1, 1], [1, 2]])
+        self.post(recorder, path, action="remove_game", stage=1, game=2)
+        stages, _ = standings()
+        self.assertEqual(stages[0]["totals"], [0, 2])
+        self.assertIsNone(stages[0]["winner"])
+
+        self.post(recorder, path, action="set_winner", stage=1, winner=0)
+        self.post(recorder, path, action="add_set", scoring="points", **lineup)
+        stages, overall = standings()
+        self.assertEqual(overall, [1, 0])
+        self.assertFalse(stages[1]["win_mode"])
+        self.assertEqual(stages[1]["totals"], [0, 0])
+
     def test_duel_first_set_after_match_creation(self):
         _, viewer = self.person("12341002", "观众", team=1)
         result = self.post(
@@ -2088,14 +2152,15 @@ class Workflows(unittest.TestCase):
         path = "/matches/1"
         for stage, count, winner in [(1, 1, 0), (2, 2, 1), (3, 15, 0)]:
             self.post(
-                self.admin, path, action="add_set", scoring="points" if stage == 1 else "hp",
+                self.admin, path, action="add_set", scoring=("points", "wins", "hp")[stage - 1],
                 lineup0=[0, 1], lineup1=[0, 1], category="组队竞速",
                 hp0_0=4, hp0_1=3, hp1_0=5, hp1_1=3,
             )
             for track in range(1, count + 1):
                 self.post(
                     self.admin, path, action="add_game", stage=stage, map=track,
-                    time0="1.59.95", time2="2.00.05", time3="未完成", damage2=1, score0=21, score1=15,
+                    time0="1.59.95", time2="2.00.05", time3="未完成", damage2=1,
+                    score0=21, score1=15, round_winner=1,
                 )
             self.post(self.admin, path, action="set_winner", stage=stage, winner=winner)
         self.post(self.admin, path, action="finish")
@@ -2110,13 +2175,13 @@ class Workflows(unittest.TestCase):
             return draw_text(draw, xy, text, *args, **kwargs)
 
         with patch.object(ImageDraw.ImageDraw, "text", capture):
-            for stage in (1, 3):
+            for stage in (1, 2, 3):
                 response = viewer.get(f"{path}/posters/{stage}.png")
                 self.assertEqual(response.mimetype, "image/png")
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "剩余血量", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制 · 累计胜场", "B 胜", "剩余血量", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
         for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
