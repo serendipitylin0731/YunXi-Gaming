@@ -99,7 +99,11 @@
                 <td>
                   {% if e.status=='deleted' %}已移除
                   {% elif e.passcode %}
-                    <input readonly aria-label="{{ e.nick }}的口令码" value="{{ e.passcode }}" data-share-code>
+                    <div class="week-code">
+                      <input readonly aria-label="{{ e.nick }}的口令码" value="{{ e.passcode }}" data-share-code>
+                      <button type="button" class="light small" aria-label="复制{{ e.nick }}的口令码" hidden>复制</button>
+                    </div>
+                    <small class="copy-status" role="status"></small>
                   {% else %}
                     <button type="button" class="light small" data-open-dialog="week-proof"
                             data-proof="{{ url_for('media',key=e.photo) }}" aria-haspopup="dialog"

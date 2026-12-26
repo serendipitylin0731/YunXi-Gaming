@@ -369,41 +369,50 @@ if (byId("map-reel")) {
   const query = bindTrackSearch(search, () => refresh(!busy));
   const spinButton = byId("spin");
   const result = byId("spin-result");
+  const selectedOnly = byId("selected-only");
   const used = new Set();
   const controls = [
     ...document.querySelectorAll("#map-filters input, #map-filters select"),
+    byId("map-reset-filters"),
     repeat,
-    byId("selected-only"),
+    selectedOnly,
     byId("reset-reel"),
     poolButton,
     byId("mark-maps"),
     byId("invert-maps"),
+    byId("clear-maps"),
   ];
   let pool = [];
   let busy = false;
   function refresh(redraw = true) {
     pool = [];
     let shown = 0;
+    let checked = 0;
+    let eligible = 0;
     const matches = trackFilter("map", query.value);
     for (const card of cards) {
       const d = card.dataset;
       card.hidden = !matches(d);
       if (trackEditor) card.parentElement.hidden = card.hidden;
-      if (!card.hidden) {
-        shown++;
-        if (
-          (!byId("selected-only").checked ||
-            card.querySelector("input").checked) &&
-          (repeat.checked || !used.has(d.name))
-        )
-          pool.push(tracks.get(d.name));
-      }
+      const selected = card.querySelector("input").checked;
+      if (selected) checked++;
+      if (card.hidden) continue;
+      shown++;
+      if (selectedOnly.checked && !selected) continue;
+      eligible++;
+      if (repeat.checked || !used.has(d.name)) pool.push(tracks.get(d.name));
     }
     byId("mark-maps").disabled = busy || !shown;
     byId("invert-maps").disabled = busy || !shown;
-    byId("shown-count").textContent = shown + " 张";
+    byId("clear-maps").disabled = busy || (!checked && !selectedOnly.checked);
+    byId("shown-count").textContent = checked ? `已选 ${checked} · 可抽 ${pool.length}` : `${shown} 张`;
     byId("map-empty").hidden = shown !== 0;
-    byId("pool-count").textContent = "当前可抽 " + pool.length + " 张赛道";
+    let hint = `当前可抽 ${pool.length} 张赛道`;
+    if (!shown) hint = "没有匹配赛道，请调整筛选";
+    else if (!eligible) hint = checked ? "已选赛道不在筛选结果中" : "请勾选赛道，或关闭仅从勾选赛道抽取";
+    else if (!pool.length) hint = "已抽完，点击重置可重新抽取";
+    else if (selectedOnly.checked) hint = `已选 ${checked} 张，当前可抽 ${pool.length} 张`;
+    byId("pool-count").textContent = hint;
     spinButton.disabled = busy || !pool.length;
     reel.update(pool, !redraw);
   }
@@ -418,11 +427,19 @@ if (byId("map-reel")) {
         const input = card.querySelector("input");
         input.checked = button.id === "mark-maps" || !input.checked;
       }
-      byId("selected-only").checked = true;
+      selectedOnly.checked = true;
       refresh();
     });
   }
-  for (const card of cards) card.addEventListener("change", () => refresh());
+  byId("clear-maps").addEventListener("click", () => {
+    for (const card of cards) card.querySelector("input").checked = false;
+    selectedOnly.checked = false;
+    refresh();
+  });
+  for (const card of cards) card.addEventListener("change", (event) => {
+    if (event.target.checked) selectedOnly.checked = true;
+    refresh();
+  });
   async function spin() {
     if (busy || !pool.length) return;
     busy = true;
@@ -476,6 +493,9 @@ if (weeklyForm) {
   const direct = weeklyForm.elements.map;
   const candidateSelect = weeklyForm.elements.choice;
   const spinButton = weeklyForm.querySelector('[value="draw"]');
+  const formError = byId("weekly-error");
+  const deadline = weeklyForm.elements.deadline;
+  const voteEnd = weeklyForm.elements.vote_deadline;
   let busy = false;
   reel.update(JSON.parse(byId("weekly-tracks").textContent));
   if (stage.dataset.winner)
@@ -519,19 +539,39 @@ if (weeklyForm) {
     }
   }
 
+  // The first submit button is the draw action, which saves and replaces the track.
+  weeklyForm.addEventListener("keydown", (event) => {
+    if (!event.target.matches("input") || event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (event.target.name === "title") deadline.focus();
+  });
+
+  function showWeekError(input, message) {
+    const field = input.closest(".track-field, label");
+    const control = field.querySelector(".track-trigger:not([hidden])") || input;
+    field.after(formError);
+    formError.textContent = message;
+    formError.hidden = false;
+    control.focus();
+    formError.scrollIntoView({ block: "nearest" });
+  }
+  weeklyForm.addEventListener("change", () => { formError.hidden = true; });
   weeklyForm.addEventListener("submit", async (event) => {
     if (busy) return event.preventDefault();
+    formError.hidden = true;
     const action = event.submitter?.value;
     if ((action === "select" || action === "select_all") && !direct.value) {
       event.preventDefault();
-      drawStatus(result, "请先抽图或直接指定赛道。", true);
+      showWeekError(direct, "请先抽图或直接指定赛道。");
       return;
     }
     if (action === "poll") {
-      const end = weeklyForm.elements.vote_deadline.value;
-      if (candidateSelect.selectedOptions.length < 2 || !end || end >= weeklyForm.elements.deadline.value) {
+      if (candidateSelect.selectedOptions.length < 2) {
         event.preventDefault();
-        drawStatus(result, "请至少选择两张候选赛道，并将投票截止时间设在提交截止之前。", true);
+        showWeekError(candidateSelect, "请至少选择两张候选赛道。");
+      } else if (!voteEnd.value || voteEnd.value >= deadline.value) {
+        event.preventDefault();
+        showWeekError(voteEnd, "请将投票截止时间设在提交截止之前。");
       }
       return;
     }
@@ -685,6 +725,37 @@ for (const proofType of document.querySelectorAll("[data-proof-type]")) {
 }
 for (const code of document.querySelectorAll("[data-share-code]")) {
   code.addEventListener("click", () => code.select());
+  const button = code.nextElementSibling;
+  const status = code.parentElement.nextElementSibling;
+  let timer;
+  button.hidden = false;
+  button.addEventListener("click", async () => {
+    clearTimeout(timer);
+    status.textContent = "";
+    status.classList.remove("manual-copy");
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code.value);
+      } else {
+        // The Clipboard API is unavailable on HTTP.
+        code.select();
+        if (!document.execCommand("copy")) throw new Error();
+        button.focus({ preventScroll: true });
+      }
+      button.textContent = "已复制";
+      status.textContent = "口令已复制";
+      timer = setTimeout(() => {
+        button.textContent = "复制";
+        status.textContent = "";
+      }, 2200);
+    } catch {
+      button.textContent = "复制";
+      code.focus({ preventScroll: true });
+      code.select();
+      status.classList.add("manual-copy");
+      status.textContent = "请手动复制";
+    }
+  });
 }
 
 const recordFilters = byId("record-filters");

@@ -4,13 +4,13 @@
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}赛道图鉴{% endblock %}
 {% block content %}
-  {% call head('赛道图鉴','点击赛道查看成绩排行，勾选右上角复选框加入抽图池。') %}
+  {% call head('赛道图鉴','点击赛道查看成绩排行，勾选图片右上角可自选抽图池。') %}
     <div class="inline">
       {{ badge(maps|length~' 张赛道') }}
       {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '') }}{% endif %}
     </div>
   {% endcall %}
-  <section id="roulette" class="draw-panel panel">
+  <section id="roulette" class="draw-panel panel" tabindex="-1" aria-label="赛道抽图">
     <header class="draw-heading">
       <h2>赛道抽图</h2>
       <p id="pool-count" aria-live="polite"></p>
@@ -19,7 +19,7 @@
       {{ reel('map-reel') }}
       <div class="inline">
         <button id="spin" type="button" disabled>{{ icon('map', 17) }} 开始抽图</button>
-        <button type="button" id="reset-reel" class="light">重置</button>
+        <button type="button" id="reset-reel" class="light" title="清空已抽记录，保留筛选和勾选">重置</button>
         <button type="button" id="map-reel-pool" class="light" aria-expanded="false" hidden>查看图池</button>
       </div>
       <output class="reel-status" id="spin-result" aria-live="polite"></output>
@@ -96,13 +96,15 @@
     {% endcall %}
   {% endif %}
   <section class="panel catalog">
-    <div class="panel-head">
+    <div class="panel-head catalog-summary">
       <h2>{{ icon("map") }}赛道列表</h2>
-      <span id="shown-count" class="muted"></span>
+      <span id="shown-count" class="muted" role="status"></span>
+      <a href="#roulette">回到抽图 ↑</a>
     </div>
     <div class="inline map-selection-tools">
       <button type="button" id="mark-maps" class="light small">全选筛选结果</button>
       <button type="button" id="invert-maps" class="light small">反选筛选结果</button>
+      <button type="button" id="clear-maps" class="light small" disabled>清空勾选</button>
       {% if is_admin %}
         {{ dialog_button('edit-track-date', '调整上线日期') }}
         {{ dialog_button('bulk-track-tags', '批量设置标签') }}

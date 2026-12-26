@@ -20,7 +20,7 @@
 
 .theme-control select {
   cursor: pointer;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 28px 6px 32px;
   font-size: 0.875rem;
 }
@@ -43,6 +43,8 @@
   --field-border: #7085a0;
   --focus: #b5d0ef;
   --on-accent: #162b44;
+  --link: #a6cafa;
+  --shadow: 0 5px 16px #06112828;
 }
 
 :root[data-theme="dark"] .rail {
@@ -65,10 +67,6 @@
 
 :root[data-theme="dark"] :is(.empty > svg, .panel-head h2 svg, .eyebrow) {
   color: #b8cce5;
-}
-
-:root[data-theme="dark"] .stats a {
-  border-color: #7999be;
 }
 
 :root[data-theme="dark"]

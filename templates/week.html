@@ -3,7 +3,7 @@
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=6) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=7) }}">{% endblock %}
 {% macro result_fields(map_id) %}
   {{ token() }}
   <input type="hidden" name="submitted_map" value="{{ map_id }}">

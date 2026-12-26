@@ -1,0 +1,195 @@
+/* Shared map, profile and dialog filters. */
+.filters [data-reset-filters] {
+  align-self: flex-end;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.filters .chips > label {
+  cursor: pointer;
+  min-height: 36px;
+}
+.filters input[type="checkbox"],
+.track-tools input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.filters .chips > label:has(:checked) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.filters fieldset:disabled .chips {
+  opacity: .55;
+}
+.filters fieldset:disabled label {
+  cursor: default;
+}
+
+/* Keep a generous checkbox target separate from the ranking link. */
+.catalog .map-check {
+  inset: 0 0 auto auto;
+  padding: 11px;
+  cursor: pointer;
+}
+.catalog .map-check input,
+#track-dialog .map-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px #fff, 0 1px 6px #12274280;
+  border-radius: 3px;
+}
+#track-dialog .map-check input[type="radio"] {
+  border-radius: 50%;
+}
+#track-dialog .map-check {
+  top: 10px;
+  right: 10px;
+}
+.catalog .map-card:has(.map-check :focus-visible),
+#track-dialog .map-card:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+}
+#track-dialog .map-card:has(input:disabled) {
+  cursor: default;
+}
+#track-dialog .map-card:not(:has(input:disabled)):hover {
+  border-color: var(--focus);
+}
+
+.track-dialog-body {
+  gap: 12px;
+}
+.track-dialog-body :is(.panel-head, .filters, .track-tools, .track-footer) {
+  margin: 0;
+}
+.track-dialog-body [data-close] {
+  flex: none;
+  min-height: 38px;
+}
+.track-controls {
+  display: grid;
+  gap: 10px;
+}
+#picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 10px;
+}
+#picker-filters > label:first-child {
+  grid-column: 1 / 3;
+  min-width: 0;
+}
+#picker-filters > label {
+  min-width: 0;
+}
+#picker-filters :is(input[type="search"], select) {
+  height: 42px;
+  width: 100%;
+}
+.track-tools label {
+  min-height: 36px;
+  cursor: pointer;
+}
+.track-results {
+  min-height: 0;
+}
+.track-footer {
+  flex-wrap: nowrap;
+}
+.track-footer > .inline {
+  flex: none;
+  gap: 8px;
+}
+#picker-count {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px), (max-height: 540px) {
+  .track-dialog-body {
+    padding: 12px;
+    gap: 8px;
+  }
+  #track-title {
+    font-size: 1rem;
+  }
+  .track-controls {
+    gap: 8px;
+    max-height: 52%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+  }
+  .track-controls :focus-visible {
+    outline-offset: -1px;
+  }
+  #picker-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  #picker-filters > label:first-child {
+    grid-column: auto;
+  }
+  #picker-filters .tag-options {
+    grid-column: 1 / -1;
+  }
+  #picker-filters :is(label > span, legend) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  #picker-filters :is(input[type="search"], select) {
+    padding-block: 6px;
+    font-size: 1rem;
+  }
+  #picker-filters .chips > label {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .track-tools .small,
+  .track-tools label,
+  .track-footer button {
+    padding-inline: 7px;
+    font-size: .82rem;
+    white-space: nowrap;
+  }
+  .track-tools,
+  .track-footer > .inline {
+    gap: 6px;
+  }
+  .track-tools > label {
+    padding-inline: 0;
+    gap: 4px;
+  }
+  .track-footer {
+    padding-top: 8px;
+  }
+  #picker-count {
+    font-size: .81rem;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 560px) {
+  .track-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(260px, 36%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .track-dialog-body :is(.panel-head, .track-footer) {
+    grid-column: 1 / -1;
+  }
+  .track-controls {
+    align-content: start;
+    max-height: none;
+  }
+  .track-results .map-grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 8px;
+  }
+}

@@ -1,57 +1,72 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,timeinput with context %}
-{% block title %}
-  {{'成员注册' if signup else '成员登录'}}
+{% from 'ui.html' import token,timeinput,icon with context %}
+{% block title %}{{ '成员注册' if signup else '成员登录' }}{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=1) }}">
+  <script defer src="{{ url_for('static', filename='auth.js', v=1) }}"></script>
 {% endblock %}
+{% macro city_field() %}
+  <label class="auth-city" {% if bound %}data-limit="{{ bound }}"{% endif %}>
+    11 城最佳成绩
+    {{ timeinput('city') }}
+    <small>分.秒.百分秒<span hidden data-score-hint>，可直接输入 5 位数字</span></small>
+    {% if bound %}<small>本次用时不得超过 {{ bound }}（{{ reason }}）。</small>{% endif %}
+  </label>
+{% endmacro %}
 {% block content %}
   <section class="panel auth">
-    <div class="eyebrow">YUNXI RACING CLUB</div>
-    <h1>{{ self.title() }}</h1>
-    <p class="muted">{{'请选择实际所属队伍，管理员审核通过后即可登录。' if signup else '使用游戏 UID 和密码进入车队空间。'}}</p>
-    <form method="post" class="stack">
-      {{ token() }}
-      <label>
-        游戏 UID<input name="uid"
-                     required
-                     inputmode="numeric"
-                     pattern="[0-9]{8}"
-                     placeholder="请输入 8 位数字 UID"
-                     title="游戏 UID 必须为 8 位数字（0–9）"
-                     autocomplete="username">
-      </label>
-      {% if signup %}
+    <header class="auth-banner">
+      <div>YUNXI CLUB</div>
+      <h1>{{ self.title() }}</h1>
+    </header>
+    {% block auth_fields %}
+      <p class="muted">{{ '请选择实际所属队伍，管理员审核通过后即可登录。' if signup else '使用游戏 UID 和密码进入车队空间。' }}</p>
+      <form method="post" class="stack{% if signup %} auth-signup{% endif %}">
+        {{ token() }}
         <label>
-          游戏昵称<input name="nick" maxlength="30" required autocomplete="nickname">
+          游戏 UID
+          <input name="uid" required inputmode="numeric" pattern="[0-9]{8}"
+                 placeholder="请输入 8 位数字 UID" title="游戏 UID 必须为 8 位数字（0–9）"
+                 autocomplete="username" enterkeyhint="next">
         </label>
-        <label>所属队伍
-          <select name="team" required>
-            <option value="" disabled selected>请选择所属队伍</option>
-            {% for team in team_ids %}
-              <option value="{{ team }}">{{ teams[team] }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>11 城最佳成绩{{ timeinput('city') }}
-          <small>请如实填写，格式为分.秒.百分秒，例如 {{ time_example }}。</small>
-        </label>
-      {% endif %}
-      <label>
-        密码<input type="password"
-                 required
-                 name="password"
-                 minlength="{{ 8 if signup else 1 }}"
-                 maxlength="128"
-                 autocomplete="{{'new-password' if signup else 'current-password'}}">
         {% if signup %}
-          <small>至少 8 个字符</small>
+          <label>
+            游戏昵称
+            <input name="nick" maxlength="30" required pattern=".*\S.*" title="昵称不能全为空格" autocomplete="nickname" placeholder="请输入游戏昵称">
+          </label>
+          <label>所属队伍
+            <select name="team" required>
+              <option value="" disabled selected>请选择所属队伍</option>
+              {% for team in team_ids %}
+                <option value="{{ team }}">{{ teams[team] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {{ city_field() }}
         {% endif %}
-      </label>
-      <button>{{'提交注册' if signup else '登录'}}</button>
-    </form>
-    <p>
-      <a href="{{ url_for('login' if signup else 'register') }}">
-        {{'已有账号？前往登录' if signup else '首次使用？注册车队账号'}}
-      </a>
-    </p>
+        <div class="auth-password">
+          <label for="password">密码{% if signup %}<small>至少 8 个字符</small>{% endif %}</label>
+          <div>
+            <input id="password" type="password" required name="password" spellcheck="false" autocapitalize="none"
+                   placeholder="{{ '请设置登录密码' if signup else '请输入密码' }}"
+                   minlength="{{ 8 if signup else 1 }}" maxlength="128"
+                   autocomplete="{{ 'new-password' if signup else 'current-password' }}">
+            <button type="button" class="textbtn" aria-label="显示密码" title="显示密码" aria-controls="password" hidden>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
+                <circle cx="12" cy="12" r="3"/>
+                <path class="auth-eye-slash" d="M3 3l18 18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit">{{ '提交注册' if signup else '登录' }}</button>
+      </form>
+      <p class="auth-alternate">
+        {{ '已有账号？' if signup else '还没有账号？' }}
+        <a href="{{ url_for('login' if signup else 'register') }}">{{ '前往登录' if signup else '注册车队账号' }}</a>
+      </p>
+    {% endblock %}
   </section>
 {% endblock %}

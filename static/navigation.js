@@ -2,7 +2,7 @@
 
 (() => {
   const preferenceKey = "yunxi.sidebar";
-  const mobile = window.matchMedia("(max-width: 820px)");
+  const mobile = window.matchMedia("(max-width: 820px), (max-width: 980px) and (max-height: 540px)");
   const root = document.documentElement;
   let desktopCompact = false;
   let mobileOpen = false;
@@ -22,6 +22,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const rail = document.getElementById("rail");
+    const menu = document.getElementById("menu-button");
     const toggle = document.getElementById("rail-toggle");
     const shade = document.getElementById("scrim");
     const workspace = document.querySelector(".workspace");
@@ -48,6 +49,8 @@
       }
     });
 
+    if (!rail) return;
+
     function render() {
       setWidth();
       const compact = isCompact();
@@ -57,35 +60,39 @@
       toggle.title = label;
       toggle.querySelector("span").textContent = label;
       const overlay = mobile.matches && mobileOpen;
+      menu.setAttribute("aria-expanded", String(overlay));
       shade.hidden = !overlay;
       workspace.inert = overlay;
       skip.inert = overlay;
     }
     toggle.hidden = false;
+    menu.hidden = false;
     render();
+    menu.addEventListener("click", () => {
+      mobileOpen = true;
+      render();
+      (rail.querySelector("[aria-current]") || rail.querySelector("nav a")).focus();
+    });
     toggle.addEventListener("click", () => {
-      if (mobile.matches) {
-        mobileOpen = !mobileOpen;
-      } else {
-        desktopCompact = !desktopCompact;
-        try {
-          localStorage.setItem(
-            preferenceKey,
-            desktopCompact ? "compact" : "wide",
-          );
-        } catch {
-          // Keep the current page's choice in memory.
-        }
+      if (mobile.matches) return closeOverlay();
+      desktopCompact = !desktopCompact;
+      try {
+        localStorage.setItem(
+          preferenceKey,
+          desktopCompact ? "compact" : "wide",
+        );
+      } catch {
+        // Keep the current page's choice in memory.
       }
       render();
     });
     function closeOverlay() {
       mobileOpen = false;
       render();
-      toggle.focus();
+      menu.focus({ preventScroll: true });
     }
     shade.addEventListener("click", closeOverlay);
-    rail.addEventListener("keydown", (event) => {
+    document.addEventListener("keydown", (event) => {
       if (mobileOpen && event.key === "Escape") closeOverlay();
     });
     mobile.addEventListener("change", () => {

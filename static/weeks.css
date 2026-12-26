@@ -173,6 +173,11 @@
 #weekly-draw {
   align-items: start;
 }
+#weekly-error {
+  margin: 0;
+  padding: 9px 12px;
+  font-size: .9rem;
+}
 @media (max-width: 760px) {
   .week-machine { grid-row: 2; }
 }
@@ -193,6 +198,16 @@
 .week-notice .news-photo { display: block; max-height: 300px; }
 
 .week-results [data-proof] { white-space: nowrap; }
+.week-code { display: flex; align-items: center; gap: 6px; }
+.week-code button { flex: none; min-width: 4.6rem; min-height: 40px; }
+.copy-status:not(.manual-copy) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.copy-status.manual-copy { display: block; margin-top: 4px; color: var(--muted); }
 .week-results [data-share-code] { width: min(100%, 14rem); min-width: 0; }
 @media (max-width: 620px) {
   .week-results .result-board :is(th, td) { padding-inline: 3px; }
@@ -200,5 +215,13 @@
   .week-results .result-board :is(th, td):last-child { width: 5.3rem; }
   .week-results .driver-name { overflow-wrap: anywhere; }
   .week-results [data-proof] { padding-inline: 6px; }
-  .week-results [data-share-code] { width: 4.8rem; padding-inline: 4px; font: 0.81rem monospace; }
+  .week-code { flex-direction: column; gap: 4px; }
+  .week-code button { width: 100%; min-height: 34px; }
+  .week-results [data-share-code] {
+    width: 4.8rem;
+    min-height: 26px;
+    padding: 3px 4px;
+    font: 0.81rem monospace;
+    text-align: center;
+  }
 }

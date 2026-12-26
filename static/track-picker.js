@@ -25,15 +25,31 @@ function bindTrackSearch(input, refresh) {
     if (!event.isComposing) commit();
   });
 
+  function clear() {
+    input.value = "";
+    query = "";
+    composing = false;
+  }
+
+  // Reset only the search criteria. The draw history and checked tracks survive.
+  const filters = input.closest(".filters");
+  function resetFilters() {
+    clear();
+    if (!filters) return;
+    for (const select of filters.querySelectorAll("select")) select.selectedIndex = 0;
+    const controls = filters.closest(".track-controls") || filters;
+    for (const box of controls.querySelectorAll('input[type="checkbox"]')) box.checked = false;
+  }
+  filters?.querySelector("[data-reset-filters]")?.addEventListener("click", () => {
+    resetFilters();
+    refresh();
+  });
   return {
     get value() {
       return query;
     },
-    clear() {
-      input.value = "";
-      query = "";
-      composing = false;
-    },
+    clear,
+    resetFilters,
   };
 }
 
@@ -46,6 +62,9 @@ function trackFilter(prefix, query) {
     (input) => input.value,
   ).filter(Boolean));
   const mode = value("tag-mode");
+  // Explicitly show when the tag checkboxes do not participate in filtering.
+  document.querySelector(`input[name="${prefix}-tags"]`)
+    ?.closest("fieldset").toggleAttribute("disabled", mode === "untagged");
   const selected = Array.from(
     document.querySelectorAll(`input[name="${prefix}-tags"]:checked`),
     (input) => input.value,
@@ -76,6 +95,7 @@ function setupTrackPicker(dialog) {
   const search = dialog.querySelector("#picker-search");
   const query = bindTrackSearch(search, refreshResults);
   const filters = dialog.querySelector("#picker-filters");
+  const results = dialog.querySelector(".track-results");
   const selectedOnly = dialog.querySelector("#picker-selected");
   const tools = dialog.querySelector(".track-tools");
   const confirm = dialog.querySelector("#picker-apply");
@@ -125,16 +145,21 @@ function setupTrackPicker(dialog) {
         (selectedOnly.checked && !input.checked);
       if (!card.hidden) count++;
     }
-    dialog.querySelector("#picker-empty").hidden = count !== 0;
+    const empty = dialog.querySelector("#picker-empty");
+    empty.hidden = count !== 0;
+    if (!count)
+      empty.textContent = selectedOnly.checked && !chosen.size
+        ? "尚未选择赛道，请取消「仅看已选」。"
+        : "没有符合条件的赛道，请调整筛选。";
     const minimum = field ? Number(field.dataset.minimum) : 0;
-    dialog.querySelector("#picker-count").textContent =
-      "找到 " +
-      count +
-      " 张" +
-      (field ? " · 已选 " + chosen.size + " 张" : "") +
-      (minimum > 1 && chosen.size < minimum
-        ? "（至少选 " + minimum + " 张）"
-        : "");
+    const [first] = chosen;
+    const current = field && !selectOf(field).multiple && byTrack.get(first);
+    const status = dialog.querySelector("#picker-count");
+    status.textContent = current
+      ? "已选 " + current.dataset.name
+      : "找到 " + count + " 张" +
+        (field ? " · 已选 " + chosen.size + " 张" : "") +
+        (minimum > 1 && chosen.size < minimum ? "（至少选 " + minimum + " 张）" : "");
     confirm.disabled = chosen.size < minimum;
     clear.hidden =
       !field || minimum > 0 || selectOf(field).multiple || !chosen.size;
@@ -144,8 +169,23 @@ function setupTrackPicker(dialog) {
 
   function refreshResults() {
     refresh();
-    dialog.querySelector(".track-results").scrollTop = 0;
+    results.scrollTop = 0;
   }
+
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    const first = results.querySelector(".map-card:not([hidden]) input:enabled");
+    if (first) first.focus();
+    else if (matchMedia("(pointer: coarse)").matches) search.blur();
+  });
+  // Skip the rest of a long checkbox list without submitting the parent form.
+  results.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("input:checked") && !confirm.disabled) {
+      event.preventDefault();
+      confirm.focus();
+    }
+  });
 
   function open(nextField) {
     field = nextField;
@@ -154,10 +194,7 @@ function setupTrackPicker(dialog) {
       ? new Set(Array.from(select.options, (o) => o.value))
       : new Set(byTrack.keys());
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
-    query.clear();
-    for (const select of filters.querySelectorAll("select")) select.selectedIndex = 0;
-    for (const box of filters.querySelectorAll('input[type="checkbox"]')) box.checked = false;
-    selectedOnly.checked = false;
+    query.resetFilters();
     tools.hidden = !select?.multiple;
     confirm.hidden = !select;
     dialog.querySelector("#track-title").textContent = field
@@ -175,8 +212,9 @@ function setupTrackPicker(dialog) {
     dialog.trigger = trigger;
     trigger.setAttribute("aria-expanded", "true");
     dialog.showModal();
-    dialog.querySelector(".track-results").scrollTop = 0;
-    search.focus();
+    results.scrollTop = 0;
+    // Avoid covering the results with the virtual keyboard on touch screens.
+    if (matchMedia("(pointer: fine)").matches) search.focus({ preventScroll: true });
   }
 
   for (const container of fields) {

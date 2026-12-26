@@ -5,7 +5,7 @@
     <span class="track-label">{{ label }}</span>
     <select class="track-value" aria-label="{{ label }}"{% if not textfield %} name="{{ name }}"{% endif %}
             {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
-      {% if not multiple and selected is none %}<option value="">请选择地图</option>{% endif %}
+      {% if not multiple and (selected is none or not minimum) %}<option value="">请选择地图</option>{% endif %}
       {% for m in maps %}
         <option value="{{ m.id }}" data-name="{{ m.name }}"{% if m.id==selected %} selected{% endif %}>{{ m.name }} · {{ m.stars }} 星</option>
       {% endfor %}
@@ -29,7 +29,7 @@
 
 {% macro filters(prefix, tags) %}
   <div class="filters" id="{{ prefix }}-filters">
-    <label>搜索赛道<input type="search" id="{{ prefix }}-search" placeholder="输入地图名称" autocomplete="off"></label>
+    <label><span>搜索赛道</span><input type="search" id="{{ prefix }}-search" placeholder="搜索赛道名称" autocomplete="off" enterkeyhint="search"></label>
     {% if prefix == 'map' %}
       <fieldset class="tag-options" id="map-stars">
         <legend>星级（可多选，不选则不限）</legend>
@@ -40,18 +40,19 @@
         </div>
       </fieldset>
     {% else %}
-    <label>星级<select id="{{ prefix }}-stars">
+    <label><span>星级</span><select id="{{ prefix }}-stars">
       <option value="">全部星级</option>
       {% for n in range(1,8) %}<option value="{{ n }}">{{ n }} 星</option>{% endfor %}
     </select></label>
     {% endif %}
     {{ tag_checkboxes(tags, prefix~'-tags', prefix~'-tag') }}
-    <label>标签匹配<select id="{{ prefix }}-tag-mode">
+    <label><span>标签匹配</span><select id="{{ prefix }}-tag-mode">
       <option value="any">符合任一标签</option>
       <option value="all">符合所有标签</option>
       <option value="none">排除所选标签</option>
       <option value="untagged">仅无标签</option>
     </select></label>
+    <button type="button" id="{{ prefix }}-reset-filters" class="light small" data-reset-filters>清除筛选</button>
   </div>
 {% endmacro %}
 
@@ -62,7 +63,7 @@
       <{{ "div" if catalog else "label" }} class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
         {% if catalog %}<a class="track-rank-link" href="{{ url_for('map_records',key=m.id) }}" aria-label="查看{{ m.name }}成绩排行"></a>{% endif %}
         <img src="{{ m.image }}" alt="" loading="lazy">
-        <span class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></span>
+        <{{ "label" if catalog else "span" }} class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></{{ "label" if catalog else "span" }}>
         <span class="map-caption">
           <b class="map-name">{{ m.name }}</b>
           <small class="map-meta">
@@ -91,11 +92,13 @@
         <h2 id="track-title">选择地图</h2>
         <button type="button" class="light small" data-close>关闭</button>
       </div>
-      {{ filters('picker',tags) }}
-      <div class="track-tools" hidden>
-        <button type="button" class="light small" data-mark="yes">全选筛选结果</button>
-        <button type="button" class="light small" data-mark="no">取消勾选筛选结果</button>
-        <label><input type="checkbox" id="picker-selected"> 仅看已选</label>
+      <div class="track-controls">
+        {{ filters('picker',tags) }}
+        <div class="track-tools" hidden>
+          <button type="button" class="light small" data-mark="yes">全选结果</button>
+          <button type="button" class="light small" data-mark="no">取消勾选结果</button>
+          <label><input type="checkbox" id="picker-selected">仅看已选</label>
+        </div>
       </div>
       <div class="track-results">
         {{ cards(maps) }}

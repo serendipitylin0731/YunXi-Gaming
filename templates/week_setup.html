@@ -24,13 +24,14 @@
     </div>
     <div class="week-draw-controls">
       <label>作业名称
-        <input name="title" required maxlength="80" value="{{ w.title if w else '' }}" placeholder="例如：十二月第二周">
+        <input name="title" required maxlength="80" enterkeyhint="next" value="{{ w.title if w else '' }}" placeholder="例如：十二月第二周">
       </label>
       <label>提交截止时间
         <input type="datetime-local" name="deadline" value="{{ w.deadline[:16] if w else '' }}" required>
       </label>
       {% set last_map = w.map if w and w.map else (draws[-1].map if draws else none) %}
       {{ mapselect(direct_maps, 'map', '手动选图（无需抽图）', last_map if last_map in direct_maps|map(attribute='id') else none, minimum=0) }}
+      <p id="weekly-error" class="notice error" role="alert" hidden></p>
       <div class="inline">
         <button name="action" value="select">仅发布到当前队</button>
         <button name="action" value="select_all" class="light">三队统一布置</button>

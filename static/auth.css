@@ -1,0 +1,155 @@
+main:has(.auth) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding-block: clamp(14px, 3vh, 32px);
+}
+main:has(.auth) > :is(.notice, .auth) {
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+}
+main:has(.auth-signup) > :is(.notice, .auth) {
+  max-width: 590px;
+}
+.auth {
+  --inset: clamp(18px, 3vw, 32px);
+  padding: 0 var(--inset) 14px;
+  box-shadow: 0 14px 36px #0e264312;
+}
+.auth-banner {
+  padding: clamp(22px, 3.6vh, 32px) var(--inset);
+  margin: 0 calc(-1 * var(--inset)) 20px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: #fff;
+  background:
+    url("report-cars/a230.webp") right 7% center / min(43%, 200px) auto no-repeat,
+    linear-gradient(102deg, #102541 8%, #122f50f0 38%, #23466d66 93%),
+    linear-gradient(0deg, #0c2644d6, transparent 80%),
+    #173556 url("tracks/2.webp") center / cover;
+}
+.auth-banner div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c1ddf9;
+  font: 700 0.72rem/1.4 Arial, sans-serif;
+  letter-spacing: 0.13em;
+}
+.auth-banner div::before {
+  content: "";
+  width: 18px;
+  height: 10px;
+  transform: skew(-20deg);
+  background: repeating-linear-gradient(90deg, #92c4f4 0 4px, transparent 4px 7px);
+}
+.auth-banner h1 {
+  margin: 7px 0 0;
+  font-size: clamp(1.25rem, 3vw, 1.95rem);
+  letter-spacing: 0.015em;
+  transform: skew(-8deg);
+}
+.auth > p {
+  font-size: 0.92rem;
+}
+.auth .stack,
+.auth #avatar-form {
+  margin: 18px 0 10px;
+  gap: 16px;
+}
+.auth input:not([type="checkbox"]),
+.auth select {
+  min-height: 46px;
+  font-size: 1rem;
+  font-weight: 400;
+  width: 100%;
+}
+.auth input::placeholder {
+  color: var(--muted);
+}
+.auth :is(input, select):user-invalid {
+  border-color: #c56554;
+}
+.auth label small {
+  font-weight: 400;
+}
+.auth-password {
+  grid-column: 1 / -1;
+}
+.auth-password label {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.auth-password > div {
+  position: relative;
+}
+.auth #password {
+  padding-right: 50px;
+}
+.auth-password button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 44px;
+}
+#password[type="password"] + button .auth-eye-slash {
+  display: none;
+}
+#password::-ms-reveal {
+  display: none;
+}
+.auth-avatar {
+  flex-wrap: wrap;
+}
+.auth-avatar .default-avatar {
+  width: 64px;
+  height: 64px;
+}
+#avatar-preview:not([hidden]) + .default-avatar {
+  display: none;
+}
+.auth #avatar-error {
+  margin: 0;
+}
+.auth .stack > button {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  min-height: 46px;
+  margin-top: 4px;
+  font-size: 1rem;
+}
+.auth-alternate {
+  text-align: center;
+}
+.auth-alternate a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  color: #345e8e;
+}
+[data-theme="dark"] .auth-alternate a {
+  color: var(--accent);
+}
+@media (min-width: 670px) {
+  .auth-signup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 669px) {
+  .auth {
+    --inset: 14px;
+  }
+  .auth-banner {
+    padding-block: 20px;
+    margin-bottom: 14px;
+    background-size: min(43%, 156px) auto, auto, auto, cover;
+  }
+  .auth .stack {
+    margin-block: 12px 4px;
+    gap: 12px;
+  }
+}
