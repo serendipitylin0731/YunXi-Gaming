@@ -1,7 +1,10 @@
 {% from 'ui.html' import token,act,icon with context %}
 <section id="week-notice" class="panel week-notice" aria-labelledby="week-notice-heading">
   <div class="panel-head">
-    <h2 id="week-notice-heading">{{ icon('news', 18) }} 作业公告</h2>
+    <div class="week-notice-title">
+      <h2 id="week-notice-heading">{{ icon('news', 18) }} 作业公告</h2>
+      <small class="muted">{{ notice.updated[:16]|replace('T',' ') ~ ' 更新' if notice else '暂无作业公告' }}</small>
+    </div>
     {% if is_admin %}
       {% set destination = url_for('manage_week_notice',team=g.week_team,week=w.id if w else none) %}
       {% set version = notice|announcement_version if notice else '' %}
@@ -18,12 +21,7 @@
     {% endif %}
   </div>
   {% if notice %}
-    <div class="week-notice-title">
-      <small class="muted">{{ notice.updated[:16]|replace('T',' ') }} 更新</small>
-    </div>
     {% if notice.body %}<div class="markdown-body">{{ notice.body|announcement_markdown }}</div>{% endif %}
     {% if notice.photo %}<img class="news-photo" src="{{ url_for('media',key=notice.photo) }}" alt="作业公告配图">{% endif %}
-  {% else %}
-    <small class="muted">暂无作业公告</small>
   {% endif %}
 </section>

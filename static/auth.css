@@ -1,4 +1,5 @@
 main:has(.auth) {
+  --auth-width: 932px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -6,67 +7,121 @@ main:has(.auth) {
   gap: 14px;
   padding-block: clamp(14px, 3vh, 32px);
 }
+main:has(.auth-signup) {
+  --auth-width: 1040px;
+}
 main:has(.auth) > :is(.notice, .auth) {
   width: 100%;
-  max-width: 500px;
+  max-width: var(--auth-width);
   margin: 0 auto;
 }
-main:has(.auth-signup) > :is(.notice, .auth) {
-  max-width: 590px;
+.panel.auth {
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  padding: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 24px 70px #0a264514, 0 5px 18px #1438650d;
 }
-.auth {
-  --inset: clamp(18px, 3vw, 32px);
-  padding: 0 var(--inset) 14px;
-  box-shadow: 0 14px 36px #0e264312;
+.auth:has(.auth-signup) {
+  grid-template-columns: 42% minmax(0, 1fr);
 }
 .auth-banner {
-  padding: clamp(22px, 3.6vh, 32px) var(--inset);
-  margin: 0 calc(-1 * var(--inset)) 20px;
-  border-radius: var(--radius) var(--radius) 0 0;
-  color: #fff;
+  position: relative;
+  isolation: isolate;
+  min-height: 420px;
+  overflow: hidden;
   background:
-    url("report-cars/a230.webp") right 7% center / min(43%, 200px) auto no-repeat,
-    linear-gradient(102deg, #102541 8%, #122f50f0 38%, #23466d66 93%),
-    linear-gradient(0deg, #0c2644d6, transparent 80%),
-    #173556 url("tracks/2.webp") center / cover;
+    linear-gradient(175deg, #0c1e38 1%, #0e2749cc 20%, #1b4d7a22 45%, #0f2b52a6 62%, #081b35 97%),
+    linear-gradient(90deg, #0d21466b, #417dab42),
+    #163557 url("tracks/98.webp") 49% center / cover;
 }
-.auth-banner div {
+.auth-banner::before {
+  content: "";
+  position: absolute;
+  inset: 45% -30% 0;
+  background:
+    linear-gradient(165deg, transparent 41%, #7ed4ff66 43%, #bce6ffcc 43.5%, #468cde55 44%, transparent 53%),
+    linear-gradient(156deg, transparent 56%, #7ab9fb99 56.5%, #426dc133 57%, transparent 60%),
+    linear-gradient(156deg, transparent 60%, #9ce3ff88 60.25%, transparent 60.5%);
+}
+.auth-brand {
+  --letter-top: #fff;
+  --letter-base: #b9d8fa;
+  --letter-edge: #173b66;
+  position: absolute;
+  top: 10%;
+  left: 9%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: #c1ddf9;
-  font: 700 0.72rem/1.4 Arial, sans-serif;
-  letter-spacing: 0.13em;
+  gap: 14px;
+  color: #fff;
+  font-size: clamp(1.5rem, 2.7vw, 2rem);
+  letter-spacing: 0.025em;
 }
-.auth-banner div::before {
+.auth-brand img {
+  width: 2.5em;
+}
+.auth-car {
+  position: absolute;
+  width: 94%;
+  left: 4%;
+  top: 39%;
+  filter: drop-shadow(0 22px 10px #001328c9);
+}
+.auth-body {
+  padding: clamp(32px, 5vh, 50px) clamp(32px, 4vw, 52px) 26px;
+  align-self: center;
+}
+.auth-body h1 {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: 0 0 9px;
+  font-size: clamp(1.55rem, 2.2vw, 1.9rem);
+  letter-spacing: 0.02em;
+}
+.auth-body h1::after {
   content: "";
-  width: 18px;
-  height: 10px;
-  transform: skew(-20deg);
-  background: repeating-linear-gradient(90deg, #92c4f4 0 4px, transparent 4px 7px);
+  width: 23px;
+  height: 0.65em;
+  transform: skew(-21deg);
+  background: linear-gradient(90deg, var(--link) 24%, transparent 24% 38%, #789acc 38% 62%, transparent 62% 76%, #a6c3e5 76%);
 }
-.auth-banner h1 {
-  margin: 7px 0 0;
-  font-size: clamp(1.25rem, 3vw, 1.95rem);
-  letter-spacing: 0.015em;
-  transform: skew(-8deg);
-}
-.auth > p {
+.auth-body > p {
   font-size: 0.92rem;
+  color: var(--muted);
 }
 .auth .stack,
 .auth #avatar-form {
-  margin: 18px 0 10px;
-  gap: 16px;
+  margin: 26px 0 13px;
+  gap: 19px 16px;
 }
-.auth input:not([type="checkbox"]),
-.auth select {
-  min-height: 46px;
+.auth-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+.auth-input > svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+}
+.auth-input:focus-within {
+  color: var(--link);
+}
+.auth-input input:not([type="checkbox"]),
+.auth-input select {
+  min-height: 48px;
   font-size: 1rem;
   font-weight: 400;
   width: 100%;
+  padding-left: 42px;
+  border-radius: 10px;
 }
-.auth input::placeholder {
+.auth-input input::placeholder,
+.auth-input select:invalid {
   color: var(--muted);
 }
 .auth :is(input, select):user-invalid {
@@ -74,6 +129,7 @@ main:has(.auth-signup) > :is(.notice, .auth) {
 }
 .auth label small {
   font-weight: 400;
+  color: var(--muted);
 }
 .auth-password {
   grid-column: 1 / -1;
@@ -83,9 +139,6 @@ main:has(.auth-signup) > :is(.notice, .auth) {
   align-items: baseline;
   justify-content: space-between;
   margin-bottom: 6px;
-}
-.auth-password > div {
-  position: relative;
 }
 .auth #password {
   padding-right: 50px;
@@ -117,9 +170,16 @@ main:has(.auth-signup) > :is(.notice, .auth) {
 .auth .stack > button {
   grid-column: 1 / -1;
   justify-self: stretch;
-  min-height: 46px;
-  margin-top: 4px;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 7px;
   font-size: 1rem;
+  background: linear-gradient(105deg, #224771, #32649b);
+  border-radius: 10px;
+  box-shadow: 0 4px 12px #11376121;
+}
+.auth .stack > button:hover {
+  background: #2e609a;
 }
 .auth-alternate {
   text-align: center;
@@ -129,27 +189,69 @@ main:has(.auth-signup) > :is(.notice, .auth) {
   align-items: center;
   min-height: 44px;
   font-weight: 650;
-  color: #345e8e;
+  color: var(--link);
 }
-[data-theme="dark"] .auth-alternate a {
-  color: var(--accent);
+@media (prefers-reduced-motion: no-preference) {
+  .auth-car {
+    animation: auth-arrive .6s cubic-bezier(.16,.85,.37,1);
+  }
+  @keyframes auth-arrive {
+    from { transform: translate(12%, -6%); }
+  }
 }
-@media (min-width: 670px) {
+@media (min-width: 660px) {
   .auth-signup {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 669px) {
-  .auth {
-    --inset: 14px;
+@media (max-width: 910px) {
+  main:has(.auth) {
+    --auth-width: 540px;
+  }
+  main:has(.auth-signup) {
+    --auth-width: 630px;
+  }
+  .panel.auth {
+    display: block;
   }
   .auth-banner {
-    padding-block: 20px;
-    margin-bottom: 14px;
-    background-size: min(43%, 156px) auto, auto, auto, cover;
+    min-height: clamp(100px, 28vw, 156px);
+    background-image:
+      linear-gradient(95deg, #0c1e38f7, #10305bdb 30%, #1e4c8059 69%),
+      linear-gradient(0deg, #081a34, transparent 80%),
+      url("tracks/98.webp");
   }
-  .auth .stack {
-    margin-block: 12px 4px;
-    gap: 12px;
+  .auth-brand {
+    top: 50%;
+    left: 7%;
+    transform: translateY(-50%);
+    font-size: clamp(1rem, 4.5vw, 1.5rem);
+    flex-direction: column;
+    gap: 0;
+  }
+  .auth-brand img {
+    width: 3.3em;
+  }
+  .auth-car {
+    left: auto;
+    right: 2%;
+    width: 52%;
+    top: 50%;
+    translate: 0 -50%;
+    max-width: 264px;
+    filter: drop-shadow(0 9px 5px #001328c9);
+  }
+}
+@media (max-width: 659px) {
+  .auth-body {
+    padding: 22px clamp(16px, 5vw, 28px) 12px;
+  }
+  .auth .stack,
+  .auth #avatar-form {
+    margin-block: 16px 6px;
+    gap: 14px;
+  }
+  .auth-body > p {
+    font-size: 0.875rem;
   }
 }

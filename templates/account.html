@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import avatar,token,act,timeinput,head with context %}
+{% from 'ui.html' import icon,avatar,token,act,timeinput,head with context %}
 {% block title %}个人中心{% endblock %}
 {% block content %}
   {% call head('个人中心') %}
@@ -29,7 +29,7 @@
   {% if g.user.status=='approved' %}
     <div class="profile-settings">
       <section class="panel">
-        <div class="panel-head"><h2>11 城成绩</h2></div>
+        <div class="panel-head"><h2>{{ icon("clock") }}11 城成绩</h2></div>
         {% if city.best %}
           <div class="city-best"><span>个人最佳</span><strong class="digits">{{ city.best }}</strong></div>
         {% endif %}
@@ -43,7 +43,7 @@
         </form>
       </section>
       <section class="panel">
-        <div class="panel-head"><h2>修改密码</h2></div>
+        <div class="panel-head"><h2>{{ icon("lock") }}修改密码</h2></div>
         <form method="post" class="stack">
           {{ token() }}{{ act('password') }}
           <input type="hidden" name="uid" autocomplete="username" value="{{ g.user.uid }}">

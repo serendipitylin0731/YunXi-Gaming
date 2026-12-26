@@ -1,6 +1,7 @@
 import os
 from contextlib import closing
 from pathlib import Path
+from random import choice
 
 import click
 from flask import (
@@ -19,6 +20,11 @@ from werkzeug.security import generate_password_hash
 
 from . import core as c
 from . import racing, records, teams, tracks, weeks
+from .posters import REPORT_CARS
+
+
+def _next_asset(pool, previous):
+    return choice([item for item in pool if item != previous] or pool)
 
 
 def create_app(data_dir=None):
@@ -40,6 +46,12 @@ def create_app(data_dir=None):
         SESSION_COOKIE_SECURE=os.environ.get("YUNXI_HTTPS") == "1",
     )
     c.setup(database)
+    # Public banners only use the bundled track artwork, never member uploads.
+    hero_tracks = tuple(
+        path.name
+        for path in (c.ROOT / "static/tracks").glob("*.webp")
+        if path.stem.isdecimal() and path.is_file()
+    )
 
     @app.before_request
     def load():
@@ -160,6 +172,10 @@ def create_app(data_dir=None):
 
     @app.get("/")
     def home():
+        # Rotating artwork must never reissue or extend a login session.
+        last_car, _, last_track = request.cookies.get("yunxi.scene", "").partition(":")
+        car = _next_asset(REPORT_CARS, last_car)
+        track = _next_asset(hero_tracks, last_track)
         now = c.now()
         g.week_team = weeks.selected_team()
         week = (
@@ -173,12 +189,14 @@ def create_app(data_dir=None):
             if g.user
             else None
         )
-        return render_template(
+        leaders = c.leaderboard(week["id"]) if week and week["state"] == "open" else []
+        page = render_template(
             "home.html",
+            hero_car=car,
+            hero_track=url_for("static", filename=f"tracks/{track}"),
             week=week,
-            leaders=c.leaderboard(week["id"])[:5]
-            if week and week["state"] == "open"
-            else [],
+            leaders=leaders[:15],
+            leader_count=len(leaders),
             news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 1"),
             nmember=c.one(
                 "SELECT count(*) n FROM visible_users WHERE status='approved'"
@@ -192,6 +210,13 @@ def create_app(data_dir=None):
             if g.user
             else [],
         )
+
+        response = app.make_response(page)
+        response.set_cookie(
+            "yunxi.scene", f"{car}:{track}",
+            secure=app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax",
+        )
+        return response
 
     @app.get("/media/<int:key>")
     def media(key):

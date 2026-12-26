@@ -1,30 +1,3 @@
-.theme-control {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-
-.theme-control::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 10px;
-  top: 50%;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent 50%, currentColor 50%);
-  transform: translateY(-50%) rotate(-35deg);
-  pointer-events: none;
-}
-
-.theme-control select {
-  cursor: pointer;
-  min-height: 40px;
-  padding: 6px 28px 6px 32px;
-  font-size: 0.875rem;
-}
-
 :root[data-theme="light"] {
   color-scheme: light;
 }
@@ -148,28 +121,55 @@
   background: var(--white);
 }
 
-
-
+.theme-control {
+  --target: 35px;
+  display: flex;
+  flex: none;
+  position: relative;
+  padding: 3px;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: 12px;
+}
+.theme-control::before {
+  content: "";
+  position: absolute;
+  width: var(--target);
+  height: var(--target);
+  background: var(--white);
+  box-shadow: 0 2px 5px #0c264322, 0 0 0 1px #526e8e12;
+  border-radius: 9px;
+  transition: transform .2s ease;
+}
+.theme-control:has([value="light"]:checked)::before { transform: translateX(100%); }
+.theme-control:has([value="dark"]:checked)::before { transform: translateX(200%); }
+.theme-control label {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: var(--target);
+  height: var(--target);
+  cursor: pointer;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.theme-control input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+  margin: 0;
+}
+.theme-control label:hover, .theme-control label:has(:checked) { color: var(--link); }
+.theme-control label:has(:focus-visible) { outline: 2px solid var(--focus); }
 @media (max-width: 620px) {
-  .theme-control select {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    color: transparent;
-    background-image: none;
-  }
-
-  :root[data-theme="dark"] .theme-control select {
-    color: transparent;
-    background-image: none;
-  }
-
-  .theme-control option {
-    background-color: var(--white);
-    color: var(--ink);
-  }
-
-  .theme-control::before {
-    z-index: 1;
-  }
+  .theme-control { --target: 32px; }
+  .top-actions { gap: 4px; }
+}
+@media (max-width: 380px) {
+  .top .brand span, .top .page-back svg { display: none; }
+  .theme-control { --target: 30px; }
 }

@@ -48,7 +48,8 @@ def selected_team():
     team = request.form.get("team", request.args.get("team", default))
     if str(team) not in map(str, TEAM_IDS):
         abort(400)
-    session["week_team"] = int(team)
+    if session.get("week_team") != int(team):
+        session["week_team"] = int(team)
     return int(team)
 
 

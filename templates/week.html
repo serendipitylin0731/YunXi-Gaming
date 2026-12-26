@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from 'ui.html' import member_dialog,token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog with context %}
+{% from 'ui.html' import member_dialog,token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog,icon with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=7) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% macro result_fields(map_id) %}
   {{ token() }}
   <input type="hidden" name="submitted_map" value="{{ map_id }}">
@@ -32,7 +32,7 @@
   {% else %}
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
     <div class="inline">
-      {{ badge(states[state]) }}
+      <span class="week-state" data-state="{{ state }}">{{ states[state] }}</span>
       {% if is_admin %}
         <a class="button small" href="{{ url_for('edit_week',key=w.id) }}">编辑作业</a>
         <form method="post" data-confirm="确定删除这期车队作业？投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
@@ -56,7 +56,7 @@
   {% if options or state=='vote' %}
     <section class="panel week-vote">
       <div class="panel-head">
-        <h2>匿名投票{% if state!='vote' %}记录{% endif %}</h2>
+        <h2>{{ icon('review') }} 匿名投票{% if state!='vote' %}记录{% endif %}</h2>
         {% if is_admin and state=='vote' %}
           <div class="inline">
             {% if direct_maps %}{{ dialog_button('choose-week-map', '直接指定赛道') }}{% endif %}
@@ -71,10 +71,14 @@
         <p>请为当前投票设置截止时间。</p>
       {% endif %}
       {% if not options %}<p>当前投票没有符合条件的赛道。</p>{% endif %}
+      {% set total = options|sum(attribute="votes") %}
       {% for o in options|sort(attribute="votes",reverse=true) %}
         <div class="ballot-option">
           <img class="track-thumb" src="{{ o.image }}" alt="" loading="lazy">
-          <div class="ballot-track"><b>{{ o.name }}</b><small>{{ o.stars }} 星 · {{ o.votes }} 票</small></div>
+          <div class="ballot-track">
+            <b>{{ o.name }}</b><small>{{ o.stars }} 星 · {{ o.votes }} 票</small>
+            <span class="ballot-meter" aria-hidden="true" style="--share: {{ (o.votes * 100 / total)|round(1) if total else 0 }}%"></span>
+          </div>
           {% if state=='vote' and g.user and g.user.city and not voted %}
             <form method="post">
               {{ token() }}{{ act('vote') }}
@@ -95,13 +99,19 @@
         <div class="week-track">
           <img class="week-track-thumb" src="{{ map.image }}" alt="">
           <div>
+            <small>本期赛道 <span role="img" aria-label="{{ map.stars }} 星">{{ '★' * map.stars }}</span></small>
             <h2>{{ map.name }}</h2>
-            <small>本期赛道 · {{ map.stars }} 星</small>
           </div>
+          <svg class="week-car" viewBox="0 0 320 88" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
+            <path d="M3 73h310M31 26h69M0 42h81M18 59h71M62 14h123" opacity=".42"/>
+            <path d="M99 34 86 22h38l-4 4H97l11 7M86 51l8-15 52-9q25-14 52-12 16 0 52 19l39 7 17 12 3 12-15 3h-5a23 23 0 0 0-46-2H150a23 23 0 0 0-46-2L82 60l7-6z" fill="currentColor" fill-opacity=".12" stroke-width="1.6"/>
+            <path d="M159 32q17-14 41-14 14 1 40 16l-48 1zM196 18l8 16M90 43l23-4 30-1 21 7 10 15 61-16-20 14-64 5M236 41l24-4 24 6 15 8-13-1-10-6M293 61l14-4M121 50l12 20m-16-4 20-12m-10-5v22m139-22v22m-10-5 20-12m-16-4 12 20"/>
+            <g stroke-width="4"><circle cx="127" cy="60" r="15"/><circle cx="266" cy="60" r="15"/></g>
+          </svg>
         </div>
       {% endif %}
       <div class="panel-head">
-        <h2>本期排名</h2>
+        <h2>{{ icon('podium') }} 本期排名{% if board %}<small>{{ board|length }} 人</small>{% endif %}</h2>
         {% if state=="open" %}
           {% if g.user and g.user.city %}
             <div class="inline">
@@ -151,7 +161,7 @@
   {% if state=="closed" %}
     <section class="panel">
       <div class="panel-head">
-        <h2>车队作业奖励</h2>
+        <h2>{{ icon('trophy') }} 车队作业奖励</h2>
         {% if is_admin and board %}{{ dialog_button('draw-week-prize', '抽取奖励', 'small') }}{% endif %}
       </div>
       {% if is_admin and board %}

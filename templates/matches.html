@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,badge,empty with context %}
+{% from 'ui.html' import head,badge,empty,icon with context %}
 {% block title %}赛事中心{% endblock %}
 {% block content %}
   {% call head('赛事中心', '查看赛程、每局成绩和赛后战报。') %}
@@ -8,18 +8,20 @@
     {% endif %}
   {% endcall %}
   {% for r in races %}
-    <a class="race-row panel" href="{{ url_for('match_page',key=r.id) }}">
+    <a class="race-row panel" data-state="{{ r.state }}" href="{{ url_for('match_page',key=r.id) }}">
       <div class="race-sigil">{{'VS' if r.kind=='duel' else 'FFA'}}</div>
       <div>
         <h2>{{ r.name }}</h2>
         <p>
-          {{'双方对战' if r.kind=='duel' else '多人混战'}} · {{ r.nick }} 发起 · {{ r.start[:16]|replace('T', ' ') }}
+          <span>{{'双方对战' if r.kind=='duel' else '多人混战'}} · {{ r.nick }} 发起</span>
+          <time datetime="{{ r.start }}">{{ icon('calendar',15) }}{{ r.start[:16]|replace('T', ' ') }}</time>
         </p>
       </div>
       {{ badge(states[r.state]) }}
+      {{ icon('next',18) }}
     </a>
   {% else %}
-    <section class="panel">
+    <section class="panel races-empty">
       {{ empty('暂无比赛', '管理员发起比赛后，全队均可查看赛程与战报。', 'trophy') }}
     </section>
   {% endfor %}

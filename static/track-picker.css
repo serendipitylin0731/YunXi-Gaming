@@ -1,12 +1,37 @@
 /* Shared map, profile and dialog filters. */
+.track-search {
+  position: relative;
+}
+.track-search svg {
+  position: absolute;
+  left: 12px;
+  bottom: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.filters .track-search input[type="search"] {
+  padding-left: 36px;
+}
+.tag-options legend small {
+  font-weight: 450;
+  margin-left: 4px;
+}
 .filters [data-reset-filters] {
   align-self: flex-end;
   min-height: 40px;
   white-space: nowrap;
 }
 .filters .chips > label {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 65%, var(--white));
+  transition: border-color .16s, background-color .16s;
   cursor: pointer;
   min-height: 36px;
+}
+.filters .chips > label:hover {
+  border-color: var(--focus);
 }
 .filters input[type="checkbox"],
 .track-tools input {
@@ -14,14 +39,106 @@
   height: 16px;
   margin: 0;
 }
-.filters .chips > label:has(:checked) {
-  box-shadow: inset 0 0 0 1.5px currentColor;
+:root .filters .chips > label:has(:checked) {
+  color: var(--link);
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 12%, var(--white));
+  font-weight: 650;
+}
+.filters .chips > label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .filters fieldset:disabled .chips {
   opacity: .55;
 }
 .filters fieldset:disabled label {
   cursor: default;
+}
+
+/* Catalog and selection dialogs share track artwork and metadata. */
+.catalog .catalog-summary {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.catalog-summary a {
+  gap: 5px;
+  color: var(--link);
+}
+.catalog-summary a svg {
+  transform: rotate(-90deg);
+}
+.catalog .map-selection-tools {
+  display: flex;
+  gap: 8px;
+}
+.map-selection-tools :is(#mark-maps, #invert-maps) {
+  gap: 0;
+}
+.map-selection-tools [data-open-dialog="edit-track-date"] {
+  margin-left: auto;
+}
+.map-grid .map-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0;
+  background: var(--white);
+  border-radius: 12px;
+}
+.map-card-entry {
+  min-width: 0;
+  gap: 0;
+}
+.map-card-entry .map-card {
+  border-radius: 12px 12px 0 0;
+  flex: 1;
+}
+.map-card-entry > button.light {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 0;
+  padding: 6px 4px;
+  gap: 6px;
+  border-color: var(--line);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  font-size: .8rem;
+  font-weight: 550;
+}
+.map-card .map-caption {
+  flex: 1;
+  grid-template-rows: auto 1fr auto;
+  gap: 7px;
+}
+.map-card .map-meta {
+  align-content: start;
+  font-weight: 500;
+}
+.map-card .map-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.map-card .map-stars::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background: #e6a742;
+  clip-path: polygon(50% 0, 65% 34%, 100% 38%, 74% 63%, 82% 100%, 50% 80%, 18% 100%, 26% 63%, 0 38%, 35% 34%);
+}
+.map-card .map-date {
+  font-weight: 450;
+}
+.map-grid .map-card:has(:checked) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--link) 9%, var(--white));
+}
+.map-grid .map-card:not(:has(input:disabled)):hover {
+  box-shadow: 0 5px 14px #1027491a;
 }
 
 /* Keep a generous checkbox target separate from the ranking link. */
@@ -36,11 +153,54 @@
   height: 20px;
   margin: 0;
   cursor: pointer;
-  box-shadow: 0 0 0 2px #fff, 0 1px 6px #12274280;
-  border-radius: 3px;
+  box-shadow: 0 1px 5px #12274266;
+  border-radius: 5px;
 }
 #track-dialog .map-check input[type="radio"] {
   border-radius: 50%;
+}
+@media (forced-colors: none) {
+  :is(.filters, .map-check) input[type="checkbox"],
+  .map-check input[type="radio"] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    flex: none;
+    cursor: pointer;
+    border: 1px solid var(--field-border, #8099b7);
+    border-radius: 4px;
+    background: var(--white);
+  }
+  .catalog .map-check input,
+  #track-dialog .map-check input {
+    border: 2px solid #fff;
+    background: #10284780;
+  }
+  :is(.filters, .map-check) input[type="checkbox"]:checked,
+  #track-dialog .map-check input:checked {
+    border-color: transparent;
+    background: #3566a8;
+  }
+  .catalog .map-check input:checked,
+  #track-dialog .map-check input:checked {
+    border-color: white;
+  }
+  :is(.filters, .map-check) input[type="checkbox"]:checked::before {
+    content: "";
+    width: 66%;
+    height: 36%;
+    border: solid white;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-14%) rotate(-45deg);
+  }
+  .map-check input[type="radio"]:checked::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: white;
+  }
 }
 #track-dialog .map-check {
   top: 10px;
@@ -59,6 +219,14 @@
 
 .track-dialog-body {
   gap: 12px;
+}
+.track-dialog-body .panel-head h2::before {
+  content: "";
+  width: 18px;
+  height: 14px;
+  flex: none;
+  transform: skewX(-22deg);
+  background: repeating-linear-gradient(to right, var(--link) 0 4px, transparent 4px 7px);
 }
 .track-dialog-body :is(.panel-head, .filters, .track-tools, .track-footer) {
   margin: 0;
@@ -149,8 +317,8 @@
     font-size: 1rem;
   }
   #picker-filters .chips > label {
-    gap: 4px;
-    padding-inline: 5px;
+    gap: 3px;
+    padding-inline: 4px;
   }
   .track-tools .small,
   .track-tools label,
@@ -172,6 +340,27 @@
   }
   #picker-count {
     font-size: .81rem;
+  }
+}
+
+@media (max-width: 620px) {
+  .map-selection-tools button span {
+    display: none;
+  }
+  .map-selection-tools [data-open-dialog="edit-track-date"] {
+    margin-left: 0;
+  }
+  .catalog .map-selection-tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .catalog .map-selection-tools button {
+    grid-column: span 2;
+    padding-inline: 4px;
+  }
+  .catalog .map-selection-tools [data-open-dialog] {
+    grid-column: span 3;
   }
 }
 

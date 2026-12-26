@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 312" fill="none">
+  <defs>
+    <linearGradient id="asphalt" x2=".42" y2="1">
+      <stop stop-color="#4777aa" stop-opacity="0"/>
+      <stop offset=".6" stop-color="#436893" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#4b86c8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".25" y2="1">
+      <stop stop-color="#6195d5" stop-opacity="0"/>
+      <stop offset=".53" stop-color="#8cc5ff"/>
+      <stop offset="1" stop-color="#5791da" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle r=".9" fill="#80bfff" cx="5" cy="5"/>
+    </pattern>
+  </defs>
+  <path d="M-30 115 270 38v138L-30 296Z" fill="url(#dots)" opacity=".16"/>
+  <path d="M252 23C101 43-6 83 96 118c202 70 9 60-181 202h168c202-149 238-169 41-211-118-26 2-63 128-86Z" fill="url(#asphalt)"/>
+  <g stroke="url(#edge)">
+    <path d="M252 23C101 43-6 83 96 118c202 70 9 60-181 202" opacity=".66"/>
+    <path d="M252 23C126 46 6 83 124 109c197 42 161 62-41 211" opacity=".85"/>
+    <path d="M252 23C110 44-2 83 110 113c203 54 147 53-123 207" stroke-dasharray="16 8" opacity=".4"/>
+    <path d="M252 23C128 47 17 82 129 105c201 41 166 67-22 215" stroke-width="2" stroke-dasharray="6 3" opacity=".54"/>
+    <path d="M252 23C100 41-17 84 90 121c194 67-2 68-196 199" stroke-width="2" stroke-dasharray="4 3" opacity=".44"/>
+  </g>
+  <path d="m4 254 10-19 22 2m-8 1 10-18 21 3m-7 1 9-17 19 3" stroke="#87c9ff" opacity=".34" stroke-width="4"/>
+  <path d="m44 228 9-16 21 2" stroke="#97cdff" opacity=".16" stroke-width="4"/>
+</svg>

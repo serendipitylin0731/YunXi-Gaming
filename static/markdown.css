@@ -38,8 +38,10 @@
 
 .markdown-body blockquote {
   margin-inline: 0;
-  border-inline-start: 3px solid var(--muted);
-  padding-inline-start: 1em;
+  border-inline-start: 3px solid color-mix(in srgb, var(--link) 70%, transparent);
+  padding: .55em .95em;
+  background: color-mix(in srgb, var(--link) 6%, transparent);
+  border-radius: 0 8px 8px 0;
   color: var(--muted);
 }
 
@@ -135,4 +137,17 @@
   #announcement-form textarea {
     min-height: clamp(260px, 40svh, 420px);
   }
+}
+
+.markdown-body li::marker { color: var(--link); }
+.markdown-body .news-keycap {
+  display: inline-block;
+  padding-inline: .25em;
+  min-width: 1.55em;
+  margin-right: .18em;
+  border-radius: .35em;
+  background: color-mix(in srgb, var(--link) 12%, var(--white));
+  color: var(--link);
+  text-align: center;
+  font: 700 .82em/1.55 Arial, sans-serif;
 }

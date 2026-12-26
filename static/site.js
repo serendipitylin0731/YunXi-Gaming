@@ -723,6 +723,26 @@ for (const proofType of document.querySelectorAll("[data-proof-type]")) {
   proofType.form.addEventListener("reset", () => queueMicrotask(syncProofType));
   syncProofType();
 }
+
+const weekSubmission = byId("submit-week-result");
+if (weekSubmission) {
+  function followSubmissionLink() {
+    if (location.hash !== "#submit-week-result") return;
+    const trigger = document.querySelector('[data-open-dialog="submit-week-result"]');
+    if (!trigger) return;
+    // Consume the shortcut so a refresh or a successful POST won't reopen the form.
+    history.replaceState(history.state, "", location.pathname + location.search);
+    if (weekSubmission.hidden) {
+      // Keep the track and the regular submit button in view above the form.
+      trigger.closest(".week-results").scrollIntoView({ block: "start" });
+      openPanel(weekSubmission, trigger);
+    }
+    weekSubmission.querySelector('[name="time"]').focus({ preventScroll: true });
+  }
+  followSubmissionLink();
+  window.addEventListener("hashchange", followSubmissionLink);
+}
+
 for (const code of document.querySelectorAll("[data-share-code]")) {
   code.addEventListener("click", () => code.select());
   const button = code.nextElementSibling;
@@ -840,4 +860,21 @@ if (avatarForm) {
     change.textContent = "上传中…";
     avatarForm.requestSubmit();
   });
+}
+
+// Render numbered keycaps even on devices without a color emoji font.
+// Keep this a presentation change only, leaving the Markdown source untouched.
+for (const paragraph of document.querySelectorAll(".markdown-body p")) {
+  for (const node of [...paragraph.childNodes]) {
+    if (node.nodeType !== Node.TEXT_NODE) continue;
+    const tokens = node.data.split(/(\d\uFE0F?\u20E3|🔟)/u);
+    if (tokens.length === 1) continue;
+    node.replaceWith(...tokens.map((text, index) => {
+      if (index % 2 === 0) return text;
+      const key = document.createElement("span");
+      key.className = "news-keycap";
+      key.textContent = text === "🔟" ? "10" : text[0];
+      return key;
+    }));
+  }
 }

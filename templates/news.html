@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,empty,dialog_button,form_dialog with context %}
+{% from 'ui.html' import icon,token,act,head,empty,dialog_button,form_dialog with context %}
 {% from 'announcement_form.html' import editor with context %}
 {% block title %}公告栏{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">
-      <div class="eyebrow">{{ a.created[:10] }} · {{ a.nick }}</div>
+      <div class="eyebrow">{{ icon("calendar",16) }}{{ a.created[:10] }} · {{ a.nick }}</div>
       <h2>{{ a.title }}</h2>
       {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
       {% if a.photo %}

@@ -24,8 +24,7 @@
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", theme === "dark" ? "#192436" : "#f8fafc");
     if (control) {
-      control.value = preference;
-      control.title = "显示主题 · " + control.selectedOptions[0].textContent;
+      control.querySelector(`[value="${preference}"]`).checked = true;
     }
   }
 
@@ -37,14 +36,26 @@
     applyTheme();
   });
 
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    try {
+      preference = choice(localStorage.getItem(storageKey));
+    } catch { /* Keep the in-memory setting. */ }
+    applyTheme();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
-    control = document.getElementById("theme-choice");
+    control = document.querySelector(".theme-control");
     if (!control) return;
     applyTheme();
-    control.closest(".theme-control").hidden = false;
-    control.addEventListener("change", () => {
-      preference = choice(control.value);
-      applyTheme();
+    control.hidden = false;
+    control.addEventListener("change", (event) => {
+      preference = choice(event.target.value);
+      if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.startViewTransition(applyTheme);
+      } else {
+        applyTheme();
+      }
       try {
         window.localStorage.setItem(storageKey, preference);
       } catch {

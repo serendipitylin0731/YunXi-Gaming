@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,head,empty,badge with context %}
+{% from 'ui.html' import head,empty,icon with context %}
 {% block title %}车队作业{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=7) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% include 'week_tabs.html' %}
@@ -12,26 +12,32 @@
   {% if not g.week_team %}
     <div class="panel">{{ empty('暂未分队', '分队后，就能查看对应的车队作业。') }}</div>
   {% elif weeks %}
-    <div class="panel week-list">
+    <div class="week-list">
       {% for w in weeks %}
-        <a class="week-list-item" href="{{ url_for('week_page',key=w.id) }}">
+        {% set state = effective(w) %}
+        {% set voting = state=='vote' and w.vote_deadline %}
+        {% set deadline = w.vote_deadline if voting else w.deadline %}
+        <a class="week-list-item panel" href="{{ url_for('week_page',key=w.id) }}">
           {% if w.image %}
             <img class="week-track-thumb" src="{{ w.image }}" alt="" loading="lazy">
           {% else %}
-            <span class="week-track-placeholder" aria-hidden="true">{{ '票选中' if w.state=='vote' else '待定' }}</span>
+            <span class="week-track-placeholder" aria-hidden="true">{{ icon('review' if state=='vote' else 'shuffle', 26) }}</span>
           {% endif %}
           <div class="week-list-copy">
-            <h2>{{ w.title }}</h2>
-            <small>{% if w.name %}{{ w.name }} · {% endif %}{{ w.total }} 人已提交</small>
+            <div>
+              <h2>{{ w.title }}</h2>
+              <span class="week-state" data-state="{{ state }}">{{ states[state] }}</span>
+            </div>
+            <div>
+              <small>{{ icon('map', 15) }}{{ w.name or '赛道待定' }}</small>
+              {% if state in ('open','closed') %}<small>{{ icon('people', 15) }}{{ w.total }} 人已提交</small>{% endif %}
+            </div>
           </div>
-          <div class="week-list-meta">
-            {% if w.state=='vote' and w.vote_deadline %}
-              <small>投票截止 <time datetime="{{ w.vote_deadline }}+08:00">{{ w.vote_deadline[:16]|replace('T', ' ') }}</time></small>
-            {% else %}
-              <small>提交截止 <time datetime="{{ w.deadline }}+08:00">{{ w.deadline[:16]|replace('T', ' ') }}</time></small>
-            {% endif %}
-            {{ badge(states[effective(w)]) }}
-          </div>
+          <small class="week-list-meta">
+            <span>{{ icon('clock', 14) }}{{ '投票截止' if voting else '提交截止' }}</span>
+            <time datetime="{{ deadline }}+08:00">{{ deadline[:16]|replace('T', ' ') }}</time>
+          </small>
+          {{ icon('next', 18) }}
         </a>
       {% endfor %}
     </div>

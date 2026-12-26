@@ -1,0 +1,80 @@
+.workspace::before,
+.track-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.workspace::before {
+  content: "";
+  background:
+    radial-gradient(ellipse at 36% 18%, #ffffffc9, transparent 63%),
+    radial-gradient(ellipse at 102% 82%, #c7dcf58c, transparent 55%),
+    linear-gradient(138deg, #d5e6f9, #eff5fc 54%, #dce7f6);
+}
+.track-background {
+  overflow: hidden;
+  color: #5383bd;
+  --beam: #397ecf;
+}
+.track-background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, currentColor .8px, transparent 1px) 0 0 / 16px 16px;
+  opacity: .14;
+  mask-image: linear-gradient(138deg, black, transparent 36% 62%, black);
+}
+.track-background-lines {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  height: 1000px;
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+}
+.track-background-lines path {
+  opacity: .17;
+}
+.track-background-lines path:nth-child(3n + 2) {
+  opacity: .11;
+  stroke-dasharray: 9 10;
+}
+.track-background-lines span {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--beam);
+  box-shadow: 0 0 3px 1px currentColor, 0 0 10px 2px currentColor;
+  opacity: .7;
+}
+.track-background-lines span::before {
+  content: "";
+  position: absolute;
+  width: 56px;
+  height: 2px;
+  right: 100%;
+  top: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+[data-theme="dark"] .workspace::before {
+  background:
+    radial-gradient(ellipse at 24% -10%, #22406991, transparent 68%),
+    radial-gradient(ellipse at 105% 90%, #193b6680, transparent 60%),
+    linear-gradient(138deg, #101c30, #0c1423 54%, #121e33);
+}
+[data-theme="dark"] .track-background {
+  color: #6a9ed5;
+  --beam: #80c4ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-background-lines span {
+    display: none;
+  }
+}

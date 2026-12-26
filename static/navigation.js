@@ -19,6 +19,7 @@
     root.dataset.rail = isCompact() ? "compact" : "wide";
   }
   setWidth();
+  root.classList.add("has-navigation");
 
   document.addEventListener("DOMContentLoaded", () => {
     const rail = document.getElementById("rail");

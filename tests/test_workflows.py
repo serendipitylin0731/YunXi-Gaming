@@ -614,12 +614,66 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("最新赛道", home)
         self.assertNotIn("车队总览", home)
         self.assertIn('class="home-weekly panel" href="/weeks/1"', home)
+        self.assertIn('href="/weeks/1#submit-week-result"', home)
         self.assertNotIn("作业详情", home)
         self.assertIn("本期练习", home)
         self.assertIn("一队·竞速组作业", home)
         self.assertIn("八闽山海", home)
         week = self.admin.get("/weeks/1").get_data(as_text=True)
         self.assertIn('href="/weeks" data-page-back', week)
+
+    def test_home_rotates_bundled_artwork_per_visitor(self):
+        guest = self.app.test_client()
+        # Force the same draw every time to verify exclusion, not chance.
+        self.admin.get("/weeks?team=1")
+        with patch("yunxi.choice", side_effect=lambda pool: pool[0]):
+            scenes = []
+            for client in (guest, self.admin, guest, self.admin):
+                response = client.get("/")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertFalse(
+                    any(h.startswith("session=") for h in response.headers.getlist("Set-Cookie"))
+                )
+                html = response.get_data(as_text=True)
+                car = re.search(r'class="hero-car" src="/static/report-cars/(\w+)\.webp"', html)[1]
+                track = re.search(r'class="hero-track" src="([^"]+)"', html)[1]
+                self.assertIn(car, posters.REPORT_CARS)
+                self.assertRegex(track, r"^/static/tracks/[0-9]+\.webp$")
+                self.assertTrue((posters.ROOT / track[1:]).is_file())
+                scenes.append((car, track))
+        self.assertEqual(scenes[0], scenes[1])
+        self.assertEqual(scenes[2], scenes[3])
+        self.assertNotEqual(scenes[0][0], scenes[2][0])
+        self.assertNotEqual(scenes[0][1], scenes[2][1])
+
+    def test_home_ranking_caps_rows_after_filtering_but_counts_all_visible_entries(self):
+        _, member = self.person("12341002", "车手", team=1)
+        self.db.execute(
+            "INSERT INTO weeks(title,deadline,state,map) VALUES('练习','2099-01-01T20:00','open',2)"
+        )
+        for n in reversed(range(17)):
+            driver = self.db.execute(
+                """INSERT INTO users(uid,nick,password,status,team,system_only)
+                   VALUES(?,?,'','approved',1,?)""",
+                (str(23450000 + n), f"选手{n}", n == 0),
+            ).lastrowid
+            self.db.execute(
+                """INSERT INTO entries(week,user,time,ticks,updated,passcode)
+                   VALUES(1,?,?,?,'2026-12-26','TEST')""",
+                (driver, f"1.45.{n:02d}", 10500 + n),
+            )
+        for client, first in ((member, 1), (self.admin, 0)):
+            html = client.get("/").get_data(as_text=True)
+            self.assertIn(f"{17 - first} 人已提交", html)
+            self.assertNotIn("#submit-week-result", html)
+            self.assertEqual(
+                re.findall(r"<td>(选手\d+)</td>", html),
+                [f"选手{n}" for n in range(first, first + 15)],
+            )
+        guest = self.app.test_client().get("/").get_data(as_text=True)
+        self.assertNotIn("人已提交", guest)
+        self.assertNotIn("#submit-week-result", guest)
+        self.assertNotIn("选手", guest)
 
     def test_access_and_team_transfers(self):
         key = self.register("12341002", "新车手")

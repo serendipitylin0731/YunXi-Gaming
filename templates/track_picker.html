@@ -20,7 +20,7 @@
 
 {% macro tag_checkboxes(tags, name, prefix) %}
   <fieldset class="tag-options">
-    <legend>标签（可多选）</legend>
+    <legend>标签 <small>可多选</small></legend>
     <div class="chips">
       {% for tag in tags %}<label><input type="checkbox" name="{{ name }}" value="{{ tag }}" id="{{ prefix }}-{{ loop.index }}">{{ tag }}</label>{% endfor %}
     </div>
@@ -28,11 +28,39 @@
 {% endmacro %}
 
 {% macro filters(prefix, tags) %}
+  {% set clear %}
+    <button type="button" id="{{ prefix }}-reset-filters" class="light small" data-reset-filters>清除筛选</button>
+  {% endset %}
+  {% set match %}
+    <label class="tag-match"><span>标签匹配</span><select id="{{ prefix }}-tag-mode">
+      <option value="any">符合任一标签</option>
+      <option value="all">符合所有标签</option>
+      <option value="none">排除所选标签</option>
+      <option value="untagged">仅无标签</option>
+    </select></label>
+  {% endset %}
   <div class="filters" id="{{ prefix }}-filters">
-    <label><span>搜索赛道</span><input type="search" id="{{ prefix }}-search" placeholder="搜索赛道名称" autocomplete="off" enterkeyhint="search"></label>
     {% if prefix == 'map' %}
+      <div class="filter-heading">
+        <h2>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M3 5h18M3 12h18M3 19h18" />
+            <path stroke-width="4" d="M9 4v2M16 11v2M7 18v2" />
+          </svg>
+          赛道筛选
+        </h2>
+        {{ clear }}
+      </div>
+    {% endif %}
+    <label class="track-search">
+      <span>搜索赛道</span>
+      {{ icon('search', 17) }}
+      <input type="search" id="{{ prefix }}-search" placeholder="搜索赛道名称" autocomplete="off" enterkeyhint="search">
+    </label>
+    {% if prefix == 'map' %}
+      {{ match }}
       <fieldset class="tag-options" id="map-stars">
-        <legend>星级（可多选，不选则不限）</legend>
+        <legend>星级 <small>可多选，留空不限</small></legend>
         <div class="chips">
           {% for n in range(1,8) %}
             <label><input type="checkbox" name="map-stars" value="{{ n }}">{{ n }} 星</label>
@@ -46,13 +74,7 @@
     </select></label>
     {% endif %}
     {{ tag_checkboxes(tags, prefix~'-tags', prefix~'-tag') }}
-    <label><span>标签匹配</span><select id="{{ prefix }}-tag-mode">
-      <option value="any">符合任一标签</option>
-      <option value="all">符合所有标签</option>
-      <option value="none">排除所选标签</option>
-      <option value="untagged">仅无标签</option>
-    </select></label>
-    <button type="button" id="{{ prefix }}-reset-filters" class="light small" data-reset-filters>清除筛选</button>
+    {% if prefix != 'map' %}{{ match }}{{ clear }}{% endif %}
   </div>
 {% endmacro %}
 
@@ -78,7 +100,12 @@
         </span>
       </{{ "div" if catalog else "label" }}>
       {% if edit_tags %}
-        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-haspopup="dialog" aria-label="修改{{ m.name }}的赛道属性">修改赛道属性</button>
+        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-haspopup="dialog" aria-label="修改{{ m.name }}的赛道属性">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5M12 21h9" />
+          </svg>
+          修改赛道属性
+        </button>
         </div>
       {% endif %}
     {% endfor %}

@@ -1,59 +1,68 @@
 "use strict";
 
 (() => {
-  const lines = document.getElementById("track-background-lines");
-  if (!lines || typeof lines.animate !== "function") return;
+  const layer = document.getElementById("track-background-lines");
+  if (!layer) return;
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const compact = window.matchMedia("(max-width: 620px)");
-  const randomBetween = (min, max) => min + Math.random() * (max - min);
+  // The moving lights and their lanes share a coordinate system, even after resizing.
+  const lanes = [
+    "M-80 408 Q470 358 752 130 T1660 -180",
+    "M-80 430 Q495 366 772 131 T1660 -180",
+    "M-80 482 Q547 388 813 136 T1660 -180",
+    "M-80 930 C354 408 1122 814 1680 120",
+    "M-80 992 C338 413 1133 831 1680 150",
+    "M-80 1026 C332 415 1140 841 1680 166",
+    "M310 1070 C671 687 1245 1024 1680 434",
+    "M510 1070 C850 736 1282 1086 1680 456",
+    "M590 1070 C920 760 1304 1116 1680 465",
+  ];
+  layer.innerHTML = `
+    <svg width="1600" height="1000" fill="none" stroke="currentColor" focusable="false">
+      ${lanes.map((path) => `<path d="${path}" />`).join("")}
+    </svg>`;
+  if (!window.ResizeObserver || typeof layer.animate !== "function") return;
+  new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    layer.style.setProperty("--scale", Math.max(width / 1600, height / 1000));
+  }).observe(layer.parentElement);
 
-  function move(dot, initial = false) {
-    const radius = Math.hypot(window.innerWidth, window.innerHeight) / 2;
-    const center = lines.clientWidth / 2;
-    const gap = parseFloat(getComputedStyle(lines).getPropertyValue("--track-line-gap"));
-    const firstLine = Math.ceil((center - radius * 0.34) / gap);
-    const lastLine = Math.floor((center + radius * 0.88) / gap);
-    const line = Math.floor(randomBetween(firstLine, lastLine + 1));
-    dot.style.top = `${line * gap}px`;
-
-    const start = center + radius * randomBetween(-0.95, 0.35);
-    const end = start + radius * randomBetween(0.4, 0.95);
-    const brightness = randomBetween(0.55, 0.95);
-    const duration = randomBetween(2000, 4200);
-    const animation = dot.animate(
-      [
-        { transform: `translateX(${start}px)`, opacity: 0 },
-        { offset: 0.2, opacity: brightness },
-        { offset: 0.76, opacity: brightness },
-        { transform: `translateX(${end}px)`, opacity: 0 },
-      ],
-      {
-        duration,
-        delay: initial ? -randomBetween(0, duration * 0.82) : randomBetween(180, 1350),
-      },
+  // Sample each curve once. Only transforms animate so the SVG stays static.
+  function createLight(path) {
+    const distance = path.getTotalLength();
+    const steps = Math.ceil(distance / 36);
+    const points = Array.from({ length: steps + 1 }, (_, i) =>
+      path.getPointAtLength(distance * i / steps),
     );
-    animation.onfinish = () => move(dot);
+    const keyframes = points.map(({ x, y }, i) => {
+      const a = points[Math.max(0, i - 1)];
+      const b = points[Math.min(steps, i + 1)];
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      return { transform: `translate(${x}px, ${y}px) rotate(${angle}rad)` };
+    });
+    const dot = document.createElement("span");
+    layer.append(dot);
+    const duration = 6000 + Math.random() * 6000;
+    return dot.animate(keyframes, {
+      duration,
+      delay: -Math.random() * duration,
+      iterations: Infinity,
+    });
   }
 
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let lights;
   function sync() {
-    for (const dot of lines.children) {
-      for (const animation of dot.getAnimations()) animation.cancel();
-    }
-    lines.replaceChildren();
-    if (reducedMotion.matches || document.hidden) return;
-
-    const count = compact.matches ? 7 : 12;
-    for (let i = 0; i < count; i++) {
-      const dot = document.createElement("span");
-      dot.className = "track-background-dot";
-      lines.append(dot);
-      move(dot, true);
+    if (document.hidden || reducedMotion.matches) {
+      lights?.forEach((light) => light.pause());
+    } else if (lights) {
+      lights.forEach((light) => light.play());
+    } else {
+      const edges = layer.querySelectorAll("path:not(:nth-child(3n + 2))");
+      lights = Array.from(edges, createLight);
     }
   }
 
   reducedMotion.addEventListener("change", sync);
-  compact.addEventListener("change", sync);
   document.addEventListener("visibilitychange", sync);
   sync();
 })();
