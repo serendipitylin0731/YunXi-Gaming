@@ -369,6 +369,8 @@ h2 svg {
 }
 .reg-link {
   display: inline-flex;
+  white-space: nowrap;
+  flex: none;
   align-items: center;
   min-height: 40px;
   padding: 4px;
@@ -1283,9 +1285,9 @@ dialog#week-proof {
 @media (max-width: 410px) {
   .top:has(.page-back) .crumb { display: none; }
   .team-list .team-actions { font-size: .76rem; }
+  .guest .account-link svg { display: none; }
 }
 @media (max-width: 350px) {
-  .guest .account-link svg { display: none; }
   .team-list .member-name .user-avatar { display: none; }
   .guest .top-actions { gap: 3px; }
 }
