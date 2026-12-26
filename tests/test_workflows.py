@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 from yunxi import create_app
 from yunxi.core import MAP_ORDER, connect, setup
-from yunxi.posters import row_sizes
+from yunxi.posters import round_card, row_sizes
 
 
 def photo(color="green"):
@@ -2142,6 +2142,18 @@ class Workflows(unittest.TestCase):
         ]:
             self.assertEqual(row_sizes(count), expected)
 
+    def test_win_card_shows_only_winner_below_track_name(self):
+        game = dict(self.db.execute("SELECT name, stars, image FROM maps LIMIT 1").fetchone())
+        game["cumulative"] = [8, 7]
+        for side, result in enumerate(("A 胜", "B 胜")):
+            with patch("yunxi.posters.label") as draw:
+                round_card({**game, "round_winner": side, "scores": [1 - side, side]}, 15)
+            labels = [(call.args[3], call.args[2]) for call in draw.call_args_list]
+            self.assertEqual([text for text, _ in labels], [
+                "R 15", "★" * game["stars"], game["name"], result,
+            ])
+            self.assertGreater(labels[-1][1], labels[-2][1])
+
     def test_duel_posters_show_team_results_only(self):
         _, viewer = self.person("12341002", "观众", team=1)
         self.post(
@@ -2181,7 +2193,7 @@ class Workflows(unittest.TestCase):
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "胜局制 · 累计胜场", "B 胜", "剩余血量", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制", "B 胜", "剩余血量", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
         for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
