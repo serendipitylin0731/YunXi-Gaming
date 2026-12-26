@@ -2,6 +2,18 @@
 {% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
+{% macro report(part, name) %}
+  {% set src = url_for('race_poster',key=m.id,part=part) %}
+  <figure class="poster">
+    <a href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ name }}原图">
+      <img loading="lazy" alt="{{ m.name }} · {{ name }}" src="{{ src }}">
+    </a>
+    <figcaption>
+      <a class="button light small" download="{{ name }}.png" href="{{ src }}">下载{{ name }} PNG</a>
+      <a href="{{ src }}" target="_blank" rel="noopener">查看原图</a>
+    </figcaption>
+  </figure>
+{% endmacro %}
 {% macro driver_name(nick) -%}
   {% if driver_ids.get(nick) %}<a class="driver-name" href="{{ url_for('driver_page',key=driver_ids[nick]) }}">{{ nick }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
 {%- endmacro %}
@@ -386,26 +398,11 @@
     <section class="panel">
       <h2>赛后战报</h2>
       {% if m.kind=="ffa" or stages|length>1 %}
-        <figure class="poster">
-          <img alt="{{ m.name }}总战报"
-               src="{{ url_for('race_poster',key=m.id,part='summary') }}">
-          <figcaption>
-            <a download="总战报.png"
-               href="{{ url_for('race_poster',key=m.id,part='summary') }}">下载总战报 PNG</a>
-          </figcaption>
-        </figure>
+        {{ report('summary', '总战报') }}
       {% endif %}
       {% if m.kind=="duel" %}
         {% for s in stages %}
-          <figure class="poster">
-            <img loading="lazy"
-                 alt="第 {{ loop.index }} 大局详情海报"
-                 src="{{ url_for('race_poster',key=m.id,part=s.id) }}">
-            <figcaption>
-              <a download="第{{ loop.index }}大局.png"
-                 href="{{ url_for('race_poster',key=m.id,part=s.id) }}">下载第 {{ loop.index }} 大局海报 PNG</a>
-            </figcaption>
-          </figure>
+          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报') }}
         {% endfor %}
       {% endif %}
     </section>

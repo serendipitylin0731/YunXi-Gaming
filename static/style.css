@@ -1004,17 +1004,25 @@ dialog#week-proof {
   margin-top: 12px;
 }
 .poster {
-  margin-top: 18px;
+  margin: 18px auto 0;
+  width: fit-content;
+  max-width: min(100%, 1120px);
 }
 .poster img {
-  max-width: 100%;
-  width: 760px;
-  border: 1px solid var(--line);
   display: block;
+  max-width: 100%;
+  border-radius: 8px;
+  cursor: zoom-in;
 }
 .poster figcaption {
-  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: .9rem;
 }
+.poster + .poster { margin-top: 28px; }
 .game-form {
   padding-block: 12px;
 }

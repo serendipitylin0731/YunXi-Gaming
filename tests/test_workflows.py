@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from yunxi import create_app
 from yunxi.core import MAP_ORDER, connect, setup
@@ -2070,6 +2070,57 @@ class Workflows(unittest.TestCase):
         self.assertIn("<strong>4</strong>", page)
         self.assertNotIn("<b>-3</b>", page)
 
+    def test_duel_poster_rows_and_private_results(self):
+        _, viewer = self.person("12341002", "观众", team=1)
+        self.post(
+            self.admin, "/matches", kind="duel", name="车队练习", target=2,
+            start="2099-01-01T20:00", pool_mode="all", roster0_ids=[1],
+            roster0="替补", roster1="车手甲、车手乙",
+        )
+        path = "/matches/1"
+        for stage, count, winner in [(1, 3, 0), (2, 6, 1), (3, 7, 0)]:
+            self.post(
+                self.admin, path, action="add_set", scoring="hp",
+                lineup0=[0, 1], lineup1=[0, 1], category="组队竞速",
+                hp0_0=4, hp0_1=3, hp1_0=5, hp1_1=3,
+            )
+            for track in range(1, count + 1):
+                self.post(
+                    self.admin, path, action="add_game", stage=stage, map=track,
+                    time0="1.59.95", time2="2.00.05", time3="未完成", damage2=1,
+                )
+            self.post(self.admin, path, action="set_winner", stage=stage, winner=winner)
+        self.post(self.admin, path, action="finish")
+        self.db.execute("UPDATE users SET system_only=1 WHERE id=1")
+
+        # Check the rendered labels without relying on a particular installed font.
+        labels = []
+        draw_text = ImageDraw.ImageDraw.text
+
+        def capture(draw, xy, text, *args, **kwargs):
+            labels.append(text)
+            return draw_text(draw, xy, text, *args, **kwargs)
+
+        sizes = []
+        with patch.object(ImageDraw.ImageDraw, "text", capture):
+            for stage in (1, 2, 3):
+                response = viewer.get(f"{path}/posters/{stage}.png")
+                self.assertEqual(response.mimetype, "image/png")
+                with Image.open(io.BytesIO(response.data)) as image:
+                    sizes.append(image.size)
+                    image.verify()
+        (w3, h3), (w6, h6), (w7, h7) = sizes
+        self.assertEqual(w3, w6)
+        self.assertLess(w6, w7)
+        self.assertLess(h3, h6)
+        self.assertLess(h6, h7)
+        # Long names may span two separately rendered lines.
+        content = "".join(labels)
+        self.assertNotIn("队务", content)
+        self.assertNotIn("替补", content)
+        for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
+            self.assertIn(value, content)
+
     def test_duel_corrections_and_posters(self):
         host_id, host = self.person("12341002", "记分车手")
         self.post(
@@ -2168,7 +2219,10 @@ class Workflows(unittest.TestCase):
         for part in ("1", "2", "summary"):
             response = host.get(f"{p}/posters/{part}.png")
             with Image.open(io.BytesIO(response.data)) as image:
-                self.assertEqual((image.format, image.width), ("PNG", 1200))
+                self.assertEqual(image.format, "PNG")
+                if part != "summary":
+                    self.assertGreater(image.height, image.width)
+                image.verify()
         self.assertIn("下载总战报", host.get(p).get_data(as_text=True))
         self.post(
             host,
