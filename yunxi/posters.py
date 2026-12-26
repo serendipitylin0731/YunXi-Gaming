@@ -20,8 +20,9 @@ TEAM = (BLUE, "#ff998a")
 MEDALS = (GOLD, "#dae8fc", "#efac88")
 GUTTER = 40
 GAP = 22
-CARD_W = 560
-HEAD_W = CARD_W * 3 + GAP * 2 + GUTTER * 2
+CARD_W = 300
+CARD_H = 414
+HEAD_W = 1804
 
 
 @lru_cache(maxsize=64)
@@ -74,7 +75,7 @@ def label(image, x, y, text, size, width, color=WHITE, align="left", *, italic=F
 
 
 def fit_lines(image, x, y, text, size, width, line_height, *, italic=False):
-    """Use two balanced lines when scaling a title or nickname would make it too small."""
+    """Use two balanced lines for long match names and descriptions."""
     if len(text) < 2 or font(round(size * 0.75)).getlength(text) <= width:
         label(image, x, y, text, size, width, italic=italic)
         return
@@ -159,77 +160,55 @@ def scoreboard(match, totals, winner):
     return bar
 
 
-def map_banner(game, number, height):
-    image = track_image(game["image"], (CARD_W, height))
-    fade_bottom(image, 115, "#071224")
-    slash(image, -20, 0, 144, 52, "#0d1b33", 17)
-    slash(image, 114, 0, 24, 52, BLUE, 17)
-    label(image, 16, 26, f"R {number:02}", 29, 84, italic=True)
-    label(image, 22, height - 40, game["name"], 39, 416, italic=True)
-    label(image, CARD_W - 22, height - 38, f"★ {game['stars']}", 27, 85, GOLD, "right")
-    return image
+def round_card(game, number, scores):
+    card = Image.new("RGB", (CARD_W, CARD_H), PANEL)
+    cover = track_image(game["image"], (CARD_W, 316))
+    fade_bottom(cover, 164, "#051024")
+    card.paste(cover)
+    slash(card, -20, 0, 120, 54, "#0d1b33", 17)
+    slash(card, 88, 0, 24, 54, BLUE, 17)
+    label(card, 14, 27, f"R {number:02}", 27, 69, italic=True)
+    label(card, 150, 226, "★" * game["stars"], 25, 242, GOLD, "center")
+    label(card, 150, 275, game["name"], 39, 274, WHITE, "center", italic=True)
 
-
-def round_card(stage, game, number, height, cover_h, row_h):
-    hp = bool(stage["initial_hp"])
-    card = Image.new("RGB", (CARD_W, height), PANEL)
-    card.paste(map_banner(game, number, cover_h))
-    strip = gradient(CARD_W, 70, ["#204c78", "#193458", "#102039", "#3e2a40", "#623342"])
-    values = game["team_hp"] if hp else game["scores"]
+    # Match the sides and colors of the overall scoreboard, including negative scores.
+    strip = gradient(CARD_W, 98, ["#18385e", "#11213a", "#0e1b32", "#40273b", "#4a2a37"])
     for side, color in enumerate(TEAM):
-        label(strip, 34 if not side else 526, 35, "AB"[side], 26, 37, color, "center", italic=True)
-        label(strip, 124 if not side else 436, 35, values[side], 43, 119, WHITE, "center", italic=True)
-    label(strip, 280, 35, "剩余血量" if hp else "小局积分", 24, 119, "#d1e0f4", "center")
-    card.paste(strip, (0, cover_h))
-    clock = 348 if hp else 397
-    for x, name in [(22, "排名"), (110, "车手"), (clock, "成绩"), (539, "差距 (s)")]:
-        label(card, x, cover_h + 101, name, 22, 106, SOFT, "right" if x > 200 else "left")
-    if hp:
-        label(card, 396, cover_h + 101, "血量", 22, 60, SOFT, "center")
-    for place, idx in enumerate(game["places"], 1):
-        y = cover_h + 126 + row_h // 2 + (place - 1) * row_h
-        side = int(idx >= len(stage["lineup"][0]))
-        color = TEAM[side]
-        ink = GOLD if place == 1 and game["times"][idx] != "未完成" else WHITE
-        if place % 2:
-            ImageDraw.Draw(card).rectangle((0, y - row_h // 2, CARD_W, y + row_h // 2), "#192c47")
-        label(card, 39, y, place, 29, 44, ink if place == 1 else SOFT, "center", italic=True)
-        slash(card, 71, y - 15, 32, 30, color, 6)
-        label(card, 87, y, "AB"[side], 19, 25, NIGHT, "center", italic=True)
-        fit_lines(card, 115, y, stage["drivers"][idx], 27, clock - 248, 25)
-        label(card, clock, y, game["times"][idx], 29, 124, ink, "right")
-        if hp:
-            label(card, 396, y, game["remaining_hp"][idx], 26, 66, color, "center")
-        gap = game["gaps"].get(idx, "—").removesuffix(" 秒")
-        label(card, 539, y, gap, 25, 107, SOFT, "right")
-    if not game["places"]:
-        label(card, 280, cover_h + 126 + row_h // 2, "未录入个人成绩", 25, 390, SOFT, "center")
-    ImageDraw.Draw(card).rectangle((0, 0, CARD_W - 1, height - 1), outline="#354965", width=2)
+        label(strip, 76 + side * 148, 49, scores[side], 58, 114, color, "center", italic=True)
+    for y in (35, 55):
+        slash(strip, 144, y, 12, 9, SOFT, 3)
+    card.paste(strip, (0, 316))
+    ImageDraw.Draw(card).rectangle((0, 0, CARD_W - 1, CARD_H - 1), outline="#354965", width=2)
     return card
+
+
+def row_sizes(count):
+    """Keep short sets on one line and balance long sets without losing the order."""
+    rows = 1 if count <= 6 else max(2, ceil(count / 10))
+    size, extra = divmod(count, rows)
+    return [size + 1] * extra + [size] * (rows - extra)
 
 
 def stage_grid(stage):
     games = stage["games"]
-    # Balance two rows (4 → 2+2, 7 → 4+3). Cap the width for longer sets.
-    rows = 1 if len(games) <= 3 else max(2, ceil(len(games) / 6))
-    cols = ceil(len(games) / rows) or 1
-    # Share a layout across the set. For short lineups, use more room for the map.
-    places = max(1, max((len(g["places"]) for g in games), default=0))
-    cover_h = 230 + max(0, 4 - places) * 40
-    row_h = 59 + max(0, 4 - places) * 10
-    card_h = cover_h + 138 + row_h * places
-    w = cols * CARD_W + (cols - 1) * GAP
-    h = rows * card_h + (rows - 1) * GAP
+    sizes = row_sizes(len(games))
+    cols = sizes[0] or 1
+    w = cols * (CARD_W + GAP) - GAP
+    h = len(sizes) * (CARD_H + GAP) - GAP
     grid = Image.new("RGB", (w, h), NIGHT)
+    score_key = "team_hp" if stage["initial_hp"] else "scores"
     i = 0
-    for row in range(rows):
-        count = ceil((len(games) - i) / (rows - row))
+    for row, count in enumerate(sizes):
         x = (cols - count) * (CARD_W + GAP) // 2
         for _ in range(count):
-            card = round_card(stage, games[i], i + 1, card_h, cover_h, row_h)
-            grid.paste(card, (x, row * (card_h + GAP)))
+            game = games[i]
+            card = round_card(game, i + 1, game[score_key])
+            grid.paste(card, (x, row * (CARD_H + GAP)))
             x += CARD_W + GAP
             i += 1
+    if w < HEAD_W - 2 * GUTTER:
+        width = min(HEAD_W - 2 * GUTTER, cols * 560 + (cols - 1) * GAP)
+        return grid.resize((width, round(h * width / w)), Image.Resampling.LANCZOS)
     return grid
 
 
@@ -302,8 +281,8 @@ def poster(m, stages, scores, stage):
     if stage:
         number = stages.index(stage) + 1
         title = f"第 {number} 大局"
-        mode = "滴血模式" if stage["initial_hp"] else "积分模式"
-        detail = f"{stage_name(stage, number)}   /   {mode}"
+        mode = "滴血 · 剩余血量" if stage["initial_hp"] else "小局积分"
+        detail = f"{stage_name(stage, number)}  /  {mode}  /  {len(stage['games'])} 局"
         body = stage_grid(stage)
         bar = scoreboard(m, stage["totals"], stage["winner"])
     elif m["kind"] == "duel":
