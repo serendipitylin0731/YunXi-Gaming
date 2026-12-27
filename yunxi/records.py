@@ -68,9 +68,10 @@ def migrate(db):
 
 # Keep the underlying history so a corrected or deleted result promotes the next best time.
 RESULTS = """
-    SELECT d.user_id AS uid,d.nick,g.map,t.time,s.category,m.start AS stamp,m.id AS event_id,g.id AS game_id
+    SELECT d.user_id AS uid,u.nick,g.map,t.time,s.category,m.start AS stamp,m.id AS event_id,g.id AS game_id
     FROM race_times t JOIN games g ON g.id=t.game_id JOIN sets s ON s.id=g.stage
     JOIN matches m ON m.id=s.match JOIN match_drivers d ON d.match_id=m.id AND d.nick=t.nick
+    JOIN users u ON u.id=d.user_id
     WHERE m.state IN ('live','finished') AND s.category!='其他' AND d.user_id IS NOT NULL
     UNION ALL
     SELECT e.user,u.nick,w.map,e.time,'计时',e.updated,w.id,0

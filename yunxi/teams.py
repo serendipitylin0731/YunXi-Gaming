@@ -25,6 +25,7 @@ from .core import (
     upload,
     valid_time,
 )
+from .racing import snapshot
 from .records import RESULTS
 
 
@@ -140,7 +141,7 @@ def delete_account(*, registration=False):
         WHERE g.id=race_times.game_id AND d.user_id=?)""",
         (uid,),
     )
-    run("UPDATE match_drivers SET user_id=NULL WHERE user_id=?", (uid,))
+    run("DELETE FROM match_drivers WHERE user_id=?", (uid,))
     # Keep original places and aggregate votes, but erase the submission proof.
     run("UPDATE entries SET photo=NULL,passcode='' WHERE user=?", (uid,))
     # Reserve the internal ID for historical references and stale login cookies.
@@ -299,6 +300,57 @@ def review_account(action):
 
 
 def routes(app):
+    @app.route("/team/external", methods=["GET", "POST"])
+    def external_drivers():
+        require_admin()
+        if g.user["admin_role"] != "system":
+            abort(403)
+        if request.method == "POST":
+            mid = num(request.form.get("match"), "比赛")
+            nick = request.form.get("driver", "")
+            target = get("visible_users", num(request.form.get("user"), "成员"))
+            if target["status"] != "approved" or target["team"] not in TEAM_IDS:
+                raise Invalid("请选择已入队的成员。")
+            if one("SELECT 1 FROM match_drivers WHERE match_id=? AND user_id=?", (mid, target["id"])):
+                raise Invalid("该成员已经参加本场比赛，不能重复绑定。")
+            changed = run(
+                """UPDATE match_drivers SET user_id=? WHERE match_id=? AND nick=? AND user_id IS NULL
+                   AND match_id IN (SELECT id FROM matches WHERE state IN ('live','finished'))""",
+                (target["id"], mid, nick),
+            )
+            if not changed.rowcount:
+                raise Invalid("这名外部车手已迁移或比赛已删除。")
+            # Preserve the original roster key and index only this driver's recorded runs.
+            match, stages, _ = snapshot(mid)
+            for stage in stages:
+                if nick not in stage["drivers"]:
+                    continue
+                index = stage["drivers"].index(nick)
+                for game in stage["games"]:
+                    if game["times"] and game["times"][index] not in ("", "未完成", None):
+                        run("INSERT INTO race_times(game_id,nick,time) VALUES(?,?,?)",
+                            (game["id"], nick, game["times"][index]))
+            flash(f"《{match['name']}》中的 {nick} 已迁移至 {target['nick']}（UID {target['uid']}）。")
+            return redirect(url_for("external_drivers", expanded=mid), code=303)
+
+        groups = {}
+        for row in rows(
+            """SELECT m.id,m.name,m.start,d.nick,d.user_id FROM matches m
+               JOIN match_drivers d ON d.match_id=m.id WHERE m.state IN ('live','finished')
+               ORDER BY m.start DESC,m.id DESC,d.nick"""
+        ):
+            group = groups.setdefault(row["id"], {"match": row, "guests": [], "joined": []})
+            if row["user_id"] is None:
+                group["guests"].append(row["nick"])
+            else:
+                group["joined"].append(row["user_id"])
+        return render_template(
+            "external.html", groups=[group for group in groups.values() if group["guests"]],
+            expanded=request.args.get("expanded", type=int),
+            people=rows("""SELECT id,uid,nick,team FROM visible_users
+                           WHERE status='approved' AND team IN (1,2,3) ORDER BY team,nick,id"""),
+        )
+
     @app.route("/register", methods=["GET", "POST"])
     def register():
         if request.method == "POST":

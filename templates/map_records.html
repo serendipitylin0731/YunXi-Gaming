@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head,empty with context %}
-{% from 'record_ui.html' import history_table,best_cell %}
+{% from 'record_ui.html' import history_table,best_cell with context %}
 {% block title %}赛道成绩排行{% endblock %}
 {% block content %}
   {% call head(track.name, track.stars~' 星 · '~ranked|length~' 名车手 · '~results|length~' 条成绩') %}
@@ -17,7 +17,7 @@
               {% set r=scores[0] %}
               <tr>
                 <td><span class="rank r{{ loop.index }}">{{ loop.index }}</span></td>
-                <td><a class="driver-name" href="{{ url_for('driver_page',key=r.uid) }}">{{ r.nick }}</a></td>
+                <td><a class="driver-name" href="{{ url_for('driver_page',key=r.uid) }}">{{ display_name(r.uid, r.nick) }}</a></td>
                 {% for i in range(3) %}<td>{{ best_cell(scores[i]) }}</td>{% endfor %}
               </tr>
             {% endfor %}

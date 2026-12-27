@@ -57,3 +57,9 @@ CREATE TABLE IF NOT EXISTS member_notes(
     note TEXT NOT NULL CHECK(length(note) BETWEEN 1 AND 60),
     PRIMARY KEY(owner,target)
 );
+CREATE TABLE IF NOT EXISTS saved_round_scores(
+    game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL CHECK(mode IN ('wins','points','hp')),
+    data TEXT NOT NULL,
+    PRIMARY KEY(game_id,mode)
+);

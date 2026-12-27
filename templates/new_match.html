@@ -64,7 +64,7 @@
     <button>确认发起</button>
   </form>
   {% call member_dialog('roster-picker', '选择注册车手') %}
-    <input type="search" class="roster-search" placeholder="搜索昵称或 UID" aria-label="搜索昵称或 UID">
+    <input type="search" class="roster-search" placeholder="搜索昵称、UID{{ ' 或备注' if g.user.admin_role=='system' else '' }}" aria-label="搜索昵称、UID{{ ' 或备注' if g.user.admin_role=='system' else '' }}">
     <div class="roster-tabs" role="group" aria-label="按队伍筛选">
       <button type="button" class="small light" data-team="" aria-pressed="true">全部</button>
       {% for team in team_ids %}
@@ -73,9 +73,9 @@
     </div>
     <div class="roster-list">
       {% for n in nicks %}
-        <label data-team="{{ n.team }}" data-nick="{{ n.nick }}" data-uid="{{ n.uid }}">
+        <label data-team="{{ n.team }}" data-nick="{{ n.nick }}" data-label="{{ display_name(n.id, n.nick) }}" data-uid="{{ n.uid }}">
           <input type="checkbox" value="{{ n.id }}">
-          <span>{{ n.nick }}<small>UID {{ n.uid }} · {{ teams[n.team] }}</small></span>
+          <span>{{ display_name(n.id, n.nick) }}<small>UID {{ n.uid }} · {{ teams[n.team] }}</small></span>
         </label>
       {% endfor %}
       <p class="muted" hidden>没有符合条件的车手</p>

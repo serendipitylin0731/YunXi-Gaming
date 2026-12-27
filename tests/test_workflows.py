@@ -941,7 +941,7 @@ class Workflows(unittest.TestCase):
         data = dict(action="save_note", user=key, note="  Morning伙伴  ")
         result = self.post(self.admin, "/team?team=1&q=sun", **data)
         self.assertEqual(result.location, "/team?team=1&q=sun")
-        self.assertIn("备注 · Morning伙伴", self.admin.get(result.location).get_data(as_text=True))
+        self.assertIn("Morning伙伴(SunRise)", self.admin.get(result.location).get_data(as_text=True))
         self.assertIn("SunRise", self.admin.get("/team?q=morning").get_data(as_text=True))
         for client in (viewer, officer):
             page = client.get("/team?team=3").get_data(as_text=True)
@@ -1905,6 +1905,68 @@ class Workflows(unittest.TestCase):
         self.assertNotIn(
             "测试删除", self.admin.get("/matches").get_data(as_text=True)
         )
+
+    def test_external_transfer_is_scoped_and_private(self):
+        uid, viewer = self.person("12341002", "新队员", team=2)
+        other, officer = self.person("12341003", "管理", team=1)
+        self.post(self.admin, "/team", action="set_admin", user=other, admin_role="admin")
+        self.post(self.admin, "/team", action="save_note", user=uid, note="朋友")
+        for mid in (1, 2):
+            self.post(self.admin, "/matches", kind="ffa", name=f"练习{mid}",
+                      start="2099-01-01T12:00", mode="测试", category="组队竞速",
+                      players_ids=[other], players="替身", pool_mode="all")
+            self.post(self.admin, f"/matches/{mid}", action="add_game", stage=mid,
+                      map=3, time0="1.10.01", time1="1.09.20")
+        url = "/team/external"
+        self.assertEqual(self.admin.get(url).get_data(as_text=True).count('data-driver="替身"'), 2)
+        data = dict(match=1, driver="替身", user=uid)
+        for client in (viewer, officer):
+            self.assertEqual(client.get(url).status_code, 403)
+            self.assertEqual(self.post(client, url, **data).status_code, 403)
+        self.post(self.admin, url, **dict(data, user=other))
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 2)
+        self.post(self.admin, url, **data)
+        self.post(self.admin, url, **data)
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 3)
+        self.assertEqual(self.admin.get(url).get_data(as_text=True).count('data-driver="替身"'), 1)
+        for path in ("/team?team=2", "/matches/new", "/matches/1", "/maps/3", f"/members/{uid}"):
+            self.assertIn("朋友(新队员)", self.admin.get(path).get_data(as_text=True))
+            self.assertNotIn("朋友", officer.get(path).get_data(as_text=True))
+        sql = "SELECT user_id FROM match_drivers WHERE match_id=? AND nick='替身'"
+        self.assertEqual(self.scalar(sql, 1), uid)
+        self.assertIsNone(self.scalar(sql, 2))
+        self.assertIn("1.09.20", viewer.get(f"/members/{uid}").get_data(as_text=True))
+        self.post(self.admin, "/matches/1", action="edit_game", stage=1, game=1,
+                  map=3, time0="1.11.01", time1="1.07.20")
+        self.assertIn("1.07.20", viewer.get(f"/members/{uid}").get_data(as_text=True))
+
+    def test_revise_stage_with_rounds(self):
+        uid, viewer = self.person("12341002", "新队员", team=2)
+        self.post(self.admin, "/matches", kind="duel", name="训练", roster0="替补、甲",
+                  roster1="乙", start="2099-01-01T12:00", pool_mode="all")
+        path = "/matches/1"
+        self.post(self.admin, path, action="add_set", lineup0=[1], lineup1=[0], category="个人竞速")
+        self.post(self.admin, path, action="add_game", stage=1, map=3,
+                  time0="1.00.01", time1="1.10.02", score0=7, score1=-2)
+        self.post(self.admin, "/team/external", match=1, driver="甲", user=uid)
+        data = dict(action="rename_set", stage=1, mode="新名称", category="组队竞速",
+                    lineup0=[0, 1], lineup1=[0], scoring="wins", win_1=1)
+        self.assertEqual(self.post(viewer, path, **data).status_code, 403)
+        self.post(self.admin, path, **dict(data, lineup0=[0]))
+        self.post(self.admin, path, **dict(data, win_1=""))
+        self.assertEqual(self.scalar("SELECT win_mode FROM sets"), 0)
+        self.post(self.admin, path, **data)
+        self.assertEqual(self.scalar("SELECT win_mode FROM sets"), 1)
+        self.assertEqual(json.loads(self.scalar("SELECT scores FROM games")), [0, 1])
+        self.assertEqual(json.loads(self.scalar("SELECT times FROM games")), ["", "1.00.01", "1.10.02"])
+        self.assertIn('name="points_1_0" value="7"', self.admin.get(path).get_data(as_text=True))
+        self.post(self.admin, path, **dict(data, scoring="hp", hp0_0=4, hp0_1=5, hp1_0=6,
+                                          loss_1_1=2, loss_1_2=3))
+        self.assertEqual(json.loads(self.scalar("SELECT damage FROM games")), [0, 2, 3])
+        self.post(self.admin, path, **dict(data, scoring="points", points_1_0=7, points_1_1=-2))
+        self.assertEqual(json.loads(self.scalar("SELECT scores FROM games")), [7, -2])
+        self.assertIsNone(self.scalar("SELECT initial_hp FROM sets"))
+        self.assertIn("1.00.01", viewer.get(f"/members/{uid}").get_data(as_text=True))
 
     def test_driver_history_and_categories(self):
         self.post(

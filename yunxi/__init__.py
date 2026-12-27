@@ -173,7 +173,15 @@ def create_app(data_dir=None):
 
     @app.context_processor
     def shared():
+        notes = {}
+        if c.admin() and g.user["admin_role"] == "system":
+            notes = dict(c.rows("SELECT target,note FROM member_notes WHERE owner=?", (g.user["id"],)))
+
+        def display_name(uid, nick):
+            return f"{notes[uid]}({nick})" if uid in notes else nick
+
         return dict(
+            display_name=display_name,
             csrf=c.csrf,
             is_admin=c.admin(),
             teams=c.TEAMS,

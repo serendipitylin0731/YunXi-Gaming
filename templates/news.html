@@ -13,7 +13,7 @@
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">
-      <div class="eyebrow">{{ icon("calendar",16) }}{{ a.created[:10] }} · {{ a.nick }}</div>
+      <div class="eyebrow">{{ icon("calendar",16) }}{{ a.created[:10] }} · {{ display_name(a.author, a.nick) }}</div>
       <h2>{{ a.title }}</h2>
       {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
       {% if a.photo %}

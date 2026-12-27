@@ -7,8 +7,8 @@
   {% if assign or examiner or remove %}
     {% set key = 'settings-'~number~'-'~p.id %}
     <button type="button" class="light small" data-open-dialog="{{ key }}" aria-haspopup="dialog"
-            aria-controls="{{ key }}" aria-expanded="false" aria-label="设置 · {{ p.nick }}">设置</button>
-    {% call member_dialog(key, '成员设置 · '~p.nick) %}
+            aria-controls="{{ key }}" aria-expanded="false" aria-label="设置 · {{ display_name(p.id, p.nick) }}">设置</button>
+    {% call member_dialog(key, '成员设置 · '~display_name(p.id, p.nick)) %}
       <div class="member-settings">
         <small>UID {{ p.uid }} · {{ teams[number] }}</small>
         {% if system %}
@@ -74,7 +74,7 @@
             <form method="post" class="stack">
               {{ token() }}{{ act('remove') }}
               <input type="hidden" name="user" value="{{ p.id }}">
-              <p>确定将 {{ p.nick }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
+              <p>确定将 {{ display_name(p.id, p.nick) }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
               <button>确认退队</button>
             </form>
           </details>
@@ -109,6 +109,7 @@
     <div class="inline member-tools">
       <small class="muted">{{ members|length }} 人</small>
       {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
+      {% if system %}<a class="button small light" href="{{ url_for('external_drivers') }}">外部参赛车手</a>{% endif %}
       {% if is_admin %}<a class="button small light" href="{{ url_for('reviews') }}">审核中心</a>{% endif %}
     </div>
   {% endcall %}
@@ -133,7 +134,7 @@
                     {{ avatar(p, 32) }}
                     <div>
                       <div class="member-headline">
-                        <b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ p.nick }}</a></b>
+                        <b><a class="driver-name" href="{{ url_for('driver_page',key=p.id) }}">{{ display_name(p.id, p.nick) }}</a></b>
                         {% if p.role!='member' %}
                           <span class="role-tag rank-{{ p.role }}">{{ roles[p.role] }}</span>
                         {% endif %}
@@ -143,7 +144,6 @@
                       </div>
                       <small class="muted">UID {{ p.uid }}</small>
                       {% if query or (number==admin_group and p.team) %}<small class="muted"> · {{ teams[group if query else p.team] }}</small>{% endif %}
-                      {% if system and p.note %}<small class="member-note">备注 · {{ p.note }}</small>{% endif %}
                     </div>
                   </div>
                 </td>
@@ -167,7 +167,7 @@
               <select name="user" required>
                 <option value="">请选择成员</option>
                 {% for p in people if can_add(p, number) %}
-                  <option value="{{ p.id }}">{{ p.nick }} · {{ teams[p.team] }} · {{ roles[p.role] }}</option>
+                  <option value="{{ p.id }}">{{ display_name(p.id, p.nick) }} · {{ teams[p.team] }} · {{ roles[p.role] }}</option>
                 {% endfor %}
               </select>
             </label>

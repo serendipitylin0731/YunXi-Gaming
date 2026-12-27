@@ -93,22 +93,22 @@
               <td>
                 <span class="rank r{{ loop.index }}">{{ '%02d'|format(loop.index) }}</span>
               </td>
-              <td>{% if proof and e.status!='deleted' %}<a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ e.nick }}</a>{% else %}{{ e.nick }}{% endif %}</td>
+              <td>{% if proof and e.status!='deleted' %}<a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ display_name(e.user, e.nick) }}</a>{% else %}{{ display_name(e.user, e.nick) }}{% endif %}</td>
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>
                   {% if e.status=='deleted' %}已移除
                   {% elif e.passcode %}
                     <div class="week-code">
-                      <input readonly aria-label="{{ e.nick }}的口令码" value="{{ e.passcode }}" data-share-code>
-                      <button type="button" class="light small" aria-label="复制{{ e.nick }}的口令码" hidden>复制</button>
+                      <input readonly aria-label="{{ display_name(e.user, e.nick) }}的口令码" value="{{ e.passcode }}" data-share-code>
+                      <button type="button" class="light small" aria-label="复制{{ display_name(e.user, e.nick) }}的口令码" hidden>复制</button>
                     </div>
                     <small class="copy-status" role="status"></small>
                   {% else %}
                     <button type="button" class="light small" data-open-dialog="week-proof"
                             data-proof="{{ url_for('media',key=e.photo) }}" aria-haspopup="dialog"
                             aria-controls="week-proof" aria-expanded="false"
-                            aria-label="查看{{ e.nick }}的成绩凭证">查看图片</button>
+                            aria-label="查看{{ display_name(e.user, e.nick) }}的成绩凭证">查看图片</button>
                   {% endif %}
                 </td>
               {% endif %}

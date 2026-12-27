@@ -48,12 +48,7 @@ def names(key, registered_ids):
 
 
 def read_lineup(match, stage=None):
-    default = "points"
-    if stage:
-        if stage["win_mode"]:
-            default = "wins"
-        elif stage["initial_hp"]:
-            default = "hp"
+    default = scoring_mode(stage) if stage else "points"
     scoring = request.form.get("scoring", default)
     if scoring not in ("points", "hp", "wins"):
         raise Invalid("请选择积分、滴血或胜局制。")
@@ -73,6 +68,53 @@ def read_lineup(match, stage=None):
                 for i in indices
             )
     return json.dumps(lineup), json.dumps(hp) if hp else None, scoring == "wins"
+
+
+def scoring_mode(stage):
+    return "hp" if stage["initial_hp"] else "wins" if stage["win_mode"] else "points"
+
+
+def revise_stage(match, stage):
+    lineup, hp, wins = read_lineup(match, stage)
+    drivers = [nick for side in json.loads(lineup) for nick in side]
+    old = scoring_mode(stage)
+    new = "hp" if hp else "wins" if wins else "points"
+    for game in stage["games"]:
+        gid = game["id"]
+        previous = stage["drivers"]
+        times = dict(zip(previous, game["times"]))
+        if any(time and name not in drivers for name, time in times.items()):
+            raise Invalid("移出有成绩的车手前，请先更正对应小局的记录。")
+        losses = dict(zip(previous, game["damage"] or []))
+        scores = game["scores"]
+        if old != new:
+            backup = losses if old == "hp" else scores
+            run(
+                "INSERT OR REPLACE INTO saved_round_scores(game_id,mode,data) VALUES(?,?,?)",
+                (gid, old, json.dumps(backup)),
+            )
+            if new == "wins":
+                side = num(request.form.get(f"win_{gid}"), "小局胜方", 0, 1)
+                scores = [1 - side, side]
+            elif new == "points":
+                scores = [
+                    num(request.form.get(f"points_{gid}_{i}"), "小局积分", -9999, 9999)
+                    for i in range(2)
+                ]
+            else:
+                scores = [0, 0]
+                losses = {
+                    name: num(request.form.get(f"loss_{gid}_{i}"), "扣血量", 0, 9999)
+                    for i, name in enumerate(previous) if times.get(name)
+                }
+        damage = [losses.get(name, 0) for name in drivers] if hp else None
+        run(
+            "UPDATE games SET times=?,scores=?,damage=? WHERE id=?",
+            (json.dumps([times.get(name, "") for name in drivers]) if times else None,
+             json.dumps(scores), json.dumps(damage) if hp else None, gid),
+        )
+    run("UPDATE sets SET lineup=?,initial_hp=?,win_mode=? WHERE id=?",
+        (lineup, hp, wins, stage["id"]))
 
 
 def read_scores(stage, duel, results):
@@ -499,6 +541,8 @@ def routes(app):
                         run("UPDATE sets SET winner=? WHERE id=?", (winner, sid))
                         flash(f"已记录大局胜方：{m['sides'][winner]}。")
                     elif action == "rename_set":
+                        if m["kind"] == "duel" and "scoring" in request.form:
+                            revise_stage(m, stage)
                         run(
                             "UPDATE sets SET mode=?,category=? WHERE id=?",
                             (
@@ -524,6 +568,13 @@ def routes(app):
                     flash("更正已保存，请重新确认完赛以更新海报。")
             anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
             return redirect(url_for("match_page", key=key, _anchor=anchor))
+        saved = {}
+        if can and m["kind"] == "duel":
+            for row in rows(
+                """SELECT b.* FROM saved_round_scores b JOIN games g ON g.id=b.game_id
+                   JOIN sets s ON s.id=g.stage WHERE s.match=?""", (key,)
+            ):
+                saved.setdefault(row["game_id"], {})[row["mode"]] = json.loads(row["data"])
         mask_hidden_drivers(m, stages)
         pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
@@ -547,14 +598,18 @@ def routes(app):
             "match.html",
             m=m,
             can_add_stage=can and ready,
+            saved=saved,
+            scoring_mode=scoring_mode,
             poster_cars=sample(range(len(REPORT_CARS)), len(REPORT_CARS)) if m["state"] == "finished" else (),
             poster_tracks=poster_tracks,
             stages=stages,
             overall=overall,
             can=can,
-            driver_ids={
-                r["nick"]: r["user_id"]
-                for r in rows("SELECT * FROM match_drivers WHERE match_id=?", (key,))
+            registered={
+                r["alias"]: r for r in rows(
+                    """SELECT d.nick AS alias,u.id,u.nick FROM match_drivers d
+                       JOIN visible_users u ON d.user_id=u.id WHERE d.match_id=?""", (key,)
+                )
             },
             recorders=recorders,
             candidates=candidates,

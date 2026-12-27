@@ -22,8 +22,12 @@
     </figcaption>
   </figure>
 {% endmacro %}
+{% macro driver_label(nick) -%}
+  {%- set p = registered.get(nick) -%}
+  {{- display_name(p.id, p.nick) if p else nick -}}
+{%- endmacro %}
 {% macro driver_name(nick) -%}
-  {% if driver_ids.get(nick) %}<a class="driver-name" href="{{ url_for('driver_page',key=driver_ids[nick]) }}">{{ nick }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
+  {% if registered.get(nick) %}<a class="driver-name" href="{{ url_for('driver_page',key=registered[nick].id) }}">{{ driver_label(nick) }}</a>{% else %}<span>{{ nick }}</span>{% endif %}
 {%- endmacro %}
 {% macro lineup(stage=none) %}
   <div class="stage-settings stack">
@@ -53,9 +57,9 @@
             {% set picked = stage and stage.lineup and driver in stage.lineup[side] %}
             <div class="lineup-pick">
               <label><input type="checkbox" name="lineup{{ side }}" value="{{ loop.index0 }}"
-                {% if picked %}checked{% endif %}>{{ driver }}</label>
+                {% if picked %}checked{% endif %}>{{ driver_label(driver) }}</label>
               <input type="number" name="hp{{ side }}_{{ loop.index0 }}" min="1" max="9999"
-                aria-label="{{ driver }}的初始血量" data-driver-hp hidden disabled required
+                aria-label="{{ driver_label(driver) }}的初始血量" data-driver-hp hidden disabled required
                 value="{{ stage.initial_hp[stage.drivers.index(driver)] if picked and stage.initial_hp else 3 }}">
             </div>
           {% endfor %}
@@ -63,6 +67,43 @@
       </fieldset>
     {% endfor %}
   </div>
+  {% if stage and stage.games %}
+    <small>已有用时或未完成记录的车手，请先更正对应小局再移出名单。更换计分模式不改变大局判胜。</small>
+    {% for mode in ('points','wins','hp') if mode != scoring_mode(stage) %}
+      <div class="stack" data-convert="{{ mode }}" hidden>
+        <strong>请核对每小局的{{ {'wins':'胜方','points':'积分变化','hp':'扣血量'}[mode] }}</strong>
+        {% for game in stage.games %}
+          {% set cache = saved.get(game.id, {}) %}
+          <fieldset class="score-conversion">
+            <legend>第 {{ loop.index }} 小局 · {{ game.name }}</legend>
+            {% if mode == 'wins' %}
+              {% set scores = cache.get('wins', game.scores) %}
+              <label>胜方
+                <select name="win_{{ game.id }}" required disabled>
+                  <option value="">请选择</option>
+                  {% for name in m.sides %}
+                    <option value="{{ loop.index0 }}" {% if scores[loop.index0] > scores[1-loop.index0] %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+            {% elif mode == 'points' %}
+              {% for name in m.sides %}
+                <label>{{ name }}<input type="number" min="-9999" max="9999" required disabled
+                  name="points_{{ game.id }}_{{ loop.index0 }}" value="{{ cache.get('points', game.scores)[loop.index0] }}"></label>
+              {% endfor %}
+            {% else %}
+              {% for name in stage.drivers %}
+                {% if game.times[loop.index0] %}
+                  <label>{{ driver_label(name) }}<input type="number" min="0" max="9999" required disabled
+                    name="loss_{{ game.id }}_{{ loop.index0 }}" value="{{ cache.get('hp', {}).get(name, 0) }}"></label>
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+          </fieldset>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  {% endif %}
   </div>
 {% endmacro %}
 {% macro gameform(s,game=none) %}
@@ -90,7 +131,7 @@
     <div class="round-inputs">
       {% for name in labels %}
         <label>
-          <span>{{ name }}</span><input name="score{{ loop.index0 }}"
+          <span>{{ driver_label(name) if m.kind=="ffa" else name }}</span><input name="score{{ loop.index0 }}"
                               type="number"
                               min="-9999"
                               max="9999"
@@ -110,7 +151,7 @@
       {% set ranked = game.places if game else [] %}
       {% for i in ranked + (range(s.drivers|length)|reject('in', ranked)|list) %}
         <label>
-          <span><b class="live-place"></b>{{ s.drivers[i] }}<small class="live-gap"></small></span>
+          <span><b class="live-place"></b>{{ driver_label(s.drivers[i]) }}<small class="live-gap"></small></span>
           <input name="time{{ i }}" placeholder="2.11.52" maxlength="7"
                  pattern="([0-9]\.[0-5][0-9]\.[0-9]{2}|未完成)"
                  value="{{ game.times[i] if game and game.times else '' }}">
@@ -119,7 +160,7 @@
           <label class="damage-field">
             <span>扣血 · 局前 {{ game.before_hp[i] if game else s.remaining_hp[i] }}</span>
             <input type="number" min="0" max="9999" name="damage{{ i }}" placeholder="0"
-              aria-label="{{ s.drivers[i] }}扣血量" value="{{ game.damage[i] if game else '' }}">
+              aria-label="{{ driver_label(s.drivers[i]) }}扣血量" value="{{ game.damage[i] if game else '' }}">
           </label>
         {% endif %}
       {% endfor %}
@@ -185,7 +226,7 @@
           <form method="post" class="bar">
             {{ token() }}{{ act('revoke_recorder') }}
             <input type="hidden" name="user" value="{{ person.id }}">
-            <b>{{ person.nick }}</b><button class="small light">撤销授权</button>
+            <b>{{ display_name(person.id, person.nick) }}</b><button class="small light">撤销授权</button>
           </form>
         {% endfor %}
         {% if candidates %}
@@ -193,7 +234,7 @@
             {{ token() }}{{ act('grant_recorder') }}
             <select name="user" aria-label="选择记分员" required>
               <option value="">选择记分员</option>
-              {% for person in candidates %}<option value="{{ person.id }}">{{ person.nick }}</option>{% endfor %}
+              {% for person in candidates %}<option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}</option>{% endfor %}
             </select>
             <button class="small">授予记分权限</button>
           </form>
@@ -235,21 +276,12 @@
                     <div class="driver-health">{{ driver_name(driver) }}<b>血量 {{ s.remaining_hp[i] }} / {{ s.initial_hp[i] }}</b></div>
                   {% endfor %}
                 {% else %}
-                  {{ side|join('、') }}
+                  {% for nick in side %}{{ driver_label(nick) }}{{ '、' if not loop.last }}{% endfor %}
                   {% if previous_stage %}<b class="lineup-score">{{ '胜场' if s.win_mode else '小分' }} {{ s.totals[loop.index0] }}</b>{% endif %}
                 {% endif %}
               </div>
             {% endfor %}
           </div>
-        {% endif %}
-        {% if editing and not s.games %}
-          <form method="post" class="stack lineup-form">
-            {{ token() }}{{ act('lineup') }}
-            <input type="hidden" name="version" value="{{ version }}">
-            <input type="hidden" name="stage" value="{{ s.id }}">
-            {{ lineup(s) }}
-            <button class="{{ 'light' if s.lineup else '' }}">{{ '更新名单与计分设置' if s.lineup else '确认上场名单' }}</button>
-          </form>
         {% endif %}
       {% endif %}
       {% if s.drivers %}
@@ -273,7 +305,7 @@
                       {% endfor %}
                     {% else %}
                       {% for delta in r.scores %}
-                        {% if delta %}<div><span>{{ labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
+                        {% if delta %}<div><span>{{ driver_label(labels[loop.index0]) if m.kind=="ffa" else labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
                       {% endfor %}
                     {% endif %}
                   </div>
@@ -348,7 +380,7 @@
           </form>
           {% endcall %}
         {% endif %}
-        {% call form_dialog('edit-stage-'~s.id, '调整本局设置') %}
+        {% call form_dialog('edit-stage-'~s.id, '调整本局设置', wide=true) %}
           <form method="post" class="stack">
             {{ token() }}
             <input type="hidden" name="version" value="{{ version }}">
@@ -358,6 +390,7 @@
               {{ '大局名称' if m.kind=='duel' else '模式名称' }}<input name="mode" value="{{ s.mode }}" required>
             </label>
             {{ result_category(s.category) }}
+            {% if m.kind=="duel" %}{{ lineup(s) }}{% endif %}
             <button>保存</button>
           </form>
           {% if stages|length>1 %}
@@ -405,7 +438,7 @@
             <div class="fields scores">
               {% for i in order %}
                 <label>
-                  {{ labels[i] }} 的名次<input name="pos{{ i }}"
+                  {{ driver_label(labels[i]) }} 的名次<input name="pos{{ i }}"
                                             type="number"
                                             required
                                             min="1"

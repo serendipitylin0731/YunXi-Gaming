@@ -2040,4 +2040,15 @@ dialog[open]::backdrop { backdrop-filter: blur(4px); }
 }
 .member-search input { flex: 1; min-width: 0; }
 .member-search :is(button, a) { flex: none; }
-.member-note { display: block; overflow-wrap: anywhere; color: var(--link); }
+
+.roster-list > label:has(input:checked),
+.roster-list > .lineup-pick:has(input:checked) { order: -1; }
+.roster-list { overflow-anchor: none; }
+.guest-group summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.guest-group summary small { margin-inline-start: 8px; }
+.guest-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.guest-row button { flex: none; }
+#link-driver select { height: 15rem; padding: 4px; }
+#link-driver option { padding: 7px; }
+.score-conversion { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); min-width: 0; }
+.score-conversion label { overflow-wrap: anywhere; }

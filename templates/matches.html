@@ -13,7 +13,7 @@
       <div>
         <h2>{{ r.name }}</h2>
         <p>
-          <span>{{'双方对战' if r.kind=='duel' else '多人混战'}} · {{ r.nick }} 发起</span>
+          <span>{{'双方对战' if r.kind=='duel' else '多人混战'}} · {{ display_name(r.owner, r.nick) }} 发起</span>
           <time datetime="{{ r.start }}">{{ icon('calendar',15) }}{{ r.start[:16]|replace('T', ' ') }}</time>
         </p>
       </div>

@@ -141,7 +141,7 @@
                   <select name="submit_for" required>
                     <option value="" disabled selected>请选择代录成员</option>
                     {% for person in submit_members %}
-                      <option value="{{ person.id }}">{{ person.nick }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
+                      <option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
                     {% endfor %}
                   </select>
                 </label>
@@ -203,7 +203,7 @@
       {% endif %}
       {% for p in prizes %}
         <div class="bar">
-          <b>第 {{ p.round }} 轮 · {{ p.nick }}
+          <b>第 {{ p.round }} 轮 · {{ display_name(p.user, p.nick) }}
           </b>
           <span>排名 {{ p.place }} / 抽取区间 {{ p.lo }}–{{ p.hi }}</span>
         </div>

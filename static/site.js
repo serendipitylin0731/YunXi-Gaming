@@ -170,7 +170,7 @@ if (byId("kind")) {
   const picker = byId("roster-picker");
   const list = picker.querySelector(".roster-list");
   const entries = Array.from(list.querySelectorAll("label"), (label) => ({
-    label, box: label.querySelector("input"), name: normalizeDriver(label.dataset.nick),
+    label, box: label.querySelector("input"), name: normalizeDriver(label.dataset.nick), display: normalizeDriver(label.dataset.label),
   }));
   const search = picker.querySelector(".roster-search");
   const query = bindTrackSearch(search, filterDrivers);
@@ -178,9 +178,9 @@ if (byId("kind")) {
   let trigger, target, teamFilter;
   function filterDrivers() {
     let shown = 0;
-    for (const { label, name } of entries) {
+    for (const { label, display } of entries) {
       label.hidden = (teamFilter && label.dataset.team !== teamFilter) ||
-        !(name.includes(query.value) || label.dataset.uid.includes(query.value));
+        !(display.includes(query.value) || label.dataset.uid.includes(query.value));
       if (!label.hidden) shown++;
     }
     list.querySelector("p").hidden = shown > 0;
@@ -225,7 +225,7 @@ if (byId("kind")) {
     target.replaceChildren(...selected.map(({ label, box }) =>
       new Option(label.dataset.nick, box.value, true, true)));
     trigger.closest(".roster-field").querySelector(".roster-summary").textContent =
-      selected.map(({ label }) => label.dataset.nick).join("、") || "尚未选择";
+      selected.map(({ label }) => label.dataset.label).join("、") || "尚未选择";
     trigger.textContent = selected.length ? "已选 " + selected.length + " 人 · 修改" : "选择注册车手";
     syncRosters();
     picker.close();
@@ -668,6 +668,8 @@ for (const settings of document.querySelectorAll(".stage-settings")) {
     settings.querySelector("[data-points]").hidden = mode.value !== "points";
     settings.querySelector("[data-wins]").hidden = mode.value !== "wins";
     toggleFields(tools, health);
+    for (const section of settings.querySelectorAll("[data-convert]"))
+      toggleFields(section, mode.value === section.dataset.convert);
     for (const field of fields) {
       const selected = field.parentElement.querySelector("[type=checkbox]").checked;
       field.hidden = field.disabled = !health || !selected;
@@ -884,5 +886,37 @@ for (const paragraph of document.querySelectorAll(".markdown-body p")) {
       key.textContent = text === "🔟" ? "10" : text[0];
       return key;
     }));
+  }
+}
+
+const linkDriver = byId("link-driver");
+if (linkDriver) {
+  const form = linkDriver.querySelector("form");
+  const select = form.elements.user;
+  const options = Array.from(select.options);
+  const search = form.querySelector("input[type=search]");
+  const query = bindTrackSearch(search, filterMembers);
+  let joined;
+  function updateTarget() {
+    form.querySelector("button").disabled = !select.value;
+    form.querySelector("[data-destination]").textContent =
+      select.value ? "迁移至 " + select.selectedOptions[0].text : (select.length ? "请选择队内成员" : "没有匹配的可选成员");
+  }
+  function filterMembers() {
+    select.replaceChildren(...options.filter(o => !joined.has(o.value) &&
+      o.text.normalize("NFKC").toLowerCase().includes(query.value)));
+    select.selectedIndex = -1;
+    updateTarget();
+  }
+  select.addEventListener("change", updateTarget);
+  for (const button of document.querySelectorAll('[data-open-dialog="link-driver"]')) {
+    button.addEventListener("click", () => {
+      joined = new Set(button.closest("details").dataset.joined.split(","));
+      form.elements.match.value = button.dataset.match;
+      form.elements.driver.value = button.dataset.driver;
+      form.querySelector("[data-source]").textContent = button.dataset.title + " · " + button.dataset.driver;
+      query.clear();
+      filterMembers();
+    });
   }
 }

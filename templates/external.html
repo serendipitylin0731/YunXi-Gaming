@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from 'ui.html' import head,empty,member_dialog,token with context %}
+{% block title %}外部参赛车手{% endblock %}
+{% block content %}
+  {% call head('外部参赛车手') %}<small>{{ groups|length }} 场比赛</small>{% endcall %}
+  <p class="muted">展开比赛，将临时参赛的车手关联到已入队的账号。只迁移所选比赛，不影响其他场次的同名车手。</p>
+  {% for group in groups %}
+    {% set m = group.match %}
+    <details class="panel guest-group" data-joined="{{ group.joined|join(',') }}" {% if m.id==expanded %}open{% endif %}>
+      <summary>{{ m.name }} · {{ group.guests|length }} 人 <small class="muted">{{ m.start[:16]|replace('T',' ') }}</small></summary>
+      <a href="{{ url_for('match_page',key=m.id) }}">核对比赛记录</a>
+      {% for nick in group.guests %}
+        <div class="guest-row">
+          <strong>{{ nick }}</strong>
+          <button class="small light" type="button" data-open-dialog="link-driver" data-match="{{ m.id }}" data-title="{{ m.name }}" data-driver="{{ nick }}">迁移至成员</button>
+        </div>
+      {% endfor %}
+    </details>
+  {% else %}
+    {{ empty('暂无待迁移的外部车手', '', 'people') }}
+  {% endfor %}
+  {% call member_dialog('link-driver', '迁移至队内成员') %}
+    <form class="stack" method="post">
+      {{ token() }}
+      <input type="hidden" name="match"><input type="hidden" name="driver">
+      <strong data-source></strong>
+      <input type="search" aria-label="搜索队内成员" placeholder="搜索昵称、备注或 UID" autocomplete="off">
+      <select size="7" name="user" aria-label="选择队内成员" required>
+        {% for p in people %}
+          <option value="{{ p.id }}">{{ display_name(p.id,p.nick) }} · {{ p.uid }} · {{ teams[p.team] }}</option>
+        {% endfor %}
+      </select>
+      <small>已排除本场参赛成员。迁移后有效成绩会计入个人记录，原比分不变。</small>
+      <b data-destination aria-live="polite"></b>
+      <button disabled>确认迁移</button>
+    </form>
+  {% endcall %}
+{% endblock %}
