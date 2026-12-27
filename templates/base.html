@@ -16,12 +16,12 @@
     <link rel="stylesheet" href="{{ url_for('static',filename='circuit.css',v=1) }}">
     {% block page_styles %}{% endblock %}
     <script defer src="{{ url_for('static',filename='background-motion.js',v=2) }}"></script>
-    <script defer src="{{ url_for('static',filename='track-picker.js',v=8) }}"></script>
+    <script defer src="{{ url_for('static',filename='track-picker.js',v=9) }}"></script>
     {% if request.endpoint in ('maps_page', 'week_page', 'new_week') %}
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=5) }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=5) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=29)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=30)}}"></script>
   </head>
   <body{% if not g.user %} class="guest"{% endif %}>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

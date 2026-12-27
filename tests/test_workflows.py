@@ -1857,6 +1857,41 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_live_match_pool_updates(self):
+        uid, recorder = self.person("12341002", "记分员", team=1)
+        self.post(self.admin, "/matches", kind="ffa", name="图池测试", mode="竞速",
+                  start="2099-01-01T20:00", players="甲、乙", category="个人竞速",
+                  pool_mode="custom", pool=[1, 2])
+        path = "/matches/1"
+        game = dict(action="add_game", stage=1, map=1, time0="1.20.00")
+        self.post(self.admin, path, **game)
+        update = dict(action="update_pool", pool=[2, 3])
+        self.assertNotIn("修改图池", recorder.get(path).get_data(as_text=True))
+        self.assertEqual(self.post(recorder, path, **update).status_code, 403)
+        self.post(self.admin, path, action="grant_recorder", user=uid)
+        for pool in ([], [2, 999999]):
+            self.post(recorder, path, action="update_pool", pool=pool)
+        self.post(recorder, path, version="expired", **update)
+        self.assertEqual(json.loads(self.scalar("SELECT pool FROM matches")), [1, 2])
+        self.post(recorder, path, **update)
+        self.assertEqual(json.loads(self.scalar("SELECT pool FROM matches")), [2, 3])
+        page = recorder.get(path).get_data(as_text=True)
+        self.assertIn('data-track-browse="2,3"', page)
+        self.assertIn('data-archived selected', page)
+        self.assertIn("修改图池", page)
+        self.assertEqual(self.scalar("SELECT map FROM games"), 1)
+        self.post(recorder, path, **game)
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 1)
+        self.post(recorder, path, action="edit_game", stage=1, game=1, map=1, time0="1.19.00")
+        self.assertEqual(json.loads(self.scalar("SELECT times FROM games"))[0], "1.19.00")
+        self.post(recorder, path, **dict(game, map=3))
+        self.post(recorder, path, action="edit_game", stage=1, game=2, map=1, time0="1.18.00")
+        self.assertEqual(self.scalar("SELECT map FROM games WHERE id=2"), 3)
+        self.post(recorder, path, action="finish", pos0=1, pos1=2)
+        self.post(self.admin, path, action="update_pool", pool=[1])
+        self.assertEqual(json.loads(self.scalar("SELECT pool FROM matches")), [2, 3])
+        self.assertNotIn("修改图池", self.admin.get(path).get_data(as_text=True))
+
     def test_match_recorder_permissions(self):
         _, host = self.person("12341002", "记分车手")
         uid, recorder = self.person("12341003", "记分员")

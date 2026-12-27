@@ -1,11 +1,14 @@
 {% from 'ui.html' import icon %}
 
-{% macro mapselect(maps, name, label, selected=none, multiple=false, minimum=1, textfield=false) %}
+{% macro mapselect(maps, name, label, selected=none, multiple=false, minimum=1, textfield=false, archived=none) %}
   <div class="track-field" data-minimum="{{ minimum }}"{% if textfield %} data-sync-names hidden{% endif %}>
     <span class="track-label">{{ label }}</span>
     <select class="track-value" aria-label="{{ label }}"{% if not textfield %} name="{{ name }}"{% endif %}
             {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
       {% if not multiple and (selected is none or not minimum) %}<option value="">请选择地图</option>{% endif %}
+      {% if archived %}
+        <option value="{{ archived.map }}" data-archived selected>{{ archived.name }}（已移出图池）</option>
+      {% endif %}
       {% for m in maps %}
         <option value="{{ m.id }}" data-name="{{ m.name }}"{% if m.id==selected %} selected{% endif %}>{{ m.name }} · {{ m.stars }} 星</option>
       {% endfor %}

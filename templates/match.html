@@ -142,7 +142,8 @@
     </div>
     {% endif %}
     <div class="round-map">
-      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none) }}
+      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none,
+                   archived=game if game and game.map not in m.pool else none) }}
       <button type="button" class="small light random-map">从图池抽图</button>
     </div>
     <h3>选手成绩</h3>
@@ -258,7 +259,22 @@
     {% elif can and g.user.id != m.owner %}
       <p class="muted">你已获本场记分权限。</p>
     {% endif %}
-    <button type="button" class="light" data-track-browse aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
+    <div class="inline">
+      <button type="button" class="light" data-track-browse="{{ m.pool|join(',') }}" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
+      {% if can_update_pool %}
+        <form method="post" class="track-field" data-minimum="1" data-edit-pool>
+          {{ token() }}{{ act('update_pool') }}
+          <input type="hidden" name="version" value="{{ version }}">
+          <select name="pool" class="track-value" aria-label="比赛图池" multiple required>
+            {% for track in picker_maps %}
+              <option value="{{ track.id }}" {% if track.id in m.pool %}selected{% endif %}>{{ track.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="button" class="track-trigger" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false" hidden><span class="track-label">修改图池</span></button>
+          <noscript><button>保存图池</button></noscript>
+        </form>
+      {% endif %}
+    </div>
     <noscript>{{ pool|map(attribute='name')|join('、') }}</noscript>
   </div>
   {% set editing = can and m.state in ('live','finished') %}
@@ -482,5 +498,5 @@
       {% endif %}
     </section>
   {% endif %}
-  {{ dialog(pool,tags) }}
+  {{ dialog(picker_maps,tags) }}
 {% endblock %}

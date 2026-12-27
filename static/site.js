@@ -264,7 +264,7 @@ if (byId("kind")) {
 for (const btn of document.querySelectorAll(".random-map")) {
   btn.addEventListener("click", () => {
     const select = btn.form.elements.map;
-    const options = Array.from(select.options).filter((option) => option.value);
+    const options = Array.from(select.options).filter((option) => option.value && !option.hasAttribute("data-archived"));
     if (options.length) {
       select.value = options[randomIndex(options.length)].value;
       select.dispatchEvent(new Event("change", { bubbles: true }));

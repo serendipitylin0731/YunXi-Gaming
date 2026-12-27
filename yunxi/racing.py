@@ -319,6 +319,14 @@ def mask_hidden_drivers(m, stages):
         stage["drivers"] = masked(stage["drivers"])
 
 
+def read_pool(use_all=False):
+    catalog = {m["id"] for m in rows("SELECT id FROM maps")}
+    pool = catalog if use_all else {num(k, "地图") for k in request.form.getlist("pool")}
+    if not pool or not pool <= catalog:
+        raise Invalid("图池至少需要一张有效赛道，请重新选择。")
+    return json.dumps(sorted(pool))
+
+
 def editable(m):
     if not g.user or g.user["status"] != "approved" or not g.user["city"]:
         return False
@@ -403,14 +411,7 @@ def routes(app):
                 raise Invalid(
                     "请填写不重复的参赛昵称，每人最多 30 字；双方对战每边至少一人。"
                 )
-            catalog = {m["id"] for m in rows("SELECT id FROM maps")}
-            pool = (
-                catalog
-                if request.form.get("pool_mode") == "all"
-                else {num(k, "地图") for k in request.form.getlist("pool")}
-            )
-            if not pool or not pool <= catalog:
-                raise Invalid("请至少选择一张图池内的赛道。")
+            pool = read_pool(request.form.get("pool_mode") == "all")
             mid = run(
                 "INSERT INTO matches(owner,name,start,kind,target,sides,players,pool,mode,state) VALUES(?,?,?,?,?,?,?,?,?,'live')",
                 (
@@ -421,7 +422,7 @@ def routes(app):
                     0,  # Legacy NOT NULL column. Matches have no score limit.
                     json.dumps(sides),
                     json.dumps(players),
-                    json.dumps(sorted(pool)),
+                    pool,
                     mode,
                 ),
             ).lastrowid
@@ -492,6 +493,11 @@ def routes(app):
                 raise Invalid("当前比赛无法记分。")
             elif request.form.get("version") != version:
                 raise Invalid("赛况已更新，请核对最新记录后再提交。")
+            elif action == "update_pool":
+                if m["state"] != "live":
+                    raise Invalid("只能修改进行中比赛的图池。")
+                run("UPDATE matches SET pool=? WHERE id=?", (read_pool(), key))
+                flash("比赛图池已更新，已记录的小局保持不变。")
             elif action == "finish":
                 if m["kind"] == "duel":
                     if not stages or not ready:
@@ -544,13 +550,16 @@ def routes(app):
                             raise Invalid("该大局已结束，可更正已有记录。")
                         if action != "add_game":
                             gid = num(request.form.get("game"), "小局")
-                            if not any(r["id"] == gid for r in stage["games"]):
+                            original = next((r for r in stage["games"] if r["id"] == gid), None)
+                            if original is None:
                                 abort(404)
                         if action == "remove_game":
                             run("DELETE FROM games WHERE id=?", (gid,))
                         else:
                             map_id = num(request.form.get("map"), "赛道")
-                            if map_id not in m["pool"]:
+                            if map_id not in m["pool"] and not (
+                                action == "edit_game" and map_id == original["map"]
+                            ):
                                 raise Invalid("该赛道不在本场图池内。")
                             results = read_times(stage["drivers"])
                             alerts = city_warnings(key, map_id, stage, results)
@@ -630,7 +639,10 @@ def routes(app):
             ):
                 saved.setdefault(row["game_id"], {})[row["mode"]] = json.loads(row["data"])
         mask_hidden_drivers(m, stages)
-        pool = [p for p in ordered_maps() if p["id"] in m["pool"]]
+        catalog = ordered_maps()
+        pool = [p for p in catalog if p["id"] in m["pool"]]
+        can_update_pool = can and m["state"] == "live"
+        recorded = {game["map"] for stage in stages for game in stage["games"]}
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])
         recorders = []
@@ -670,6 +682,10 @@ def routes(app):
             candidates=candidates,
             version=version,
             pool=pool,
+            can_update_pool=can_update_pool,
+            picker_maps=catalog if can_update_pool else [
+                p for p in catalog if p["id"] in m["pool"] or p["id"] in recorded
+            ],
             labels=labels,
             order=order,
         )

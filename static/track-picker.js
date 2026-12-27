@@ -112,6 +112,7 @@ function setupTrackPicker(dialog) {
     Array.from(select.selectedOptions).filter((o) => o.value);
 
   function renderTrigger(field) {
+    if (field.hasAttribute("data-edit-pool")) return;
     const select = selectOf(field);
     const selected = valuesOf(select);
     const button = field.querySelector(".track-trigger");
@@ -192,11 +193,12 @@ function setupTrackPicker(dialog) {
     const select = field && selectOf(field);
     allowed = select
       ? new Set(Array.from(select.options, (o) => o.value))
-      : new Set(byTrack.keys());
+      : new Set(document.querySelector("[data-track-browse]").dataset.trackBrowse.split(","));
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
     query.resetFilters();
     tools.hidden = !select?.multiple;
     confirm.hidden = !select;
+    confirm.textContent = field?.hasAttribute("data-edit-pool") ? "保存图池" : "确认选择";
     dialog.querySelector("#track-title").textContent = field
       ? field.querySelector(".track-label").textContent
       : "比赛图池";
@@ -295,6 +297,7 @@ function setupTrackPicker(dialog) {
     }
     select.dispatchEvent(new Event("change", { bubbles: true }));
     dialog.close();
+    if (field.hasAttribute("data-edit-pool")) select.form.requestSubmit();
   });
   dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
 }
