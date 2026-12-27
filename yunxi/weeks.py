@@ -76,7 +76,7 @@ def publish_all(week, map_id):
     publish(week, map_id)
     # Separate week IDs keep submissions, leaderboards and prizes team-specific.
     g.db.executemany(
-        "INSERT INTO weeks(title,deadline,state,map,team) VALUES(?,?,'open',?,?)",
+        "INSERT INTO weeks(title,deadline,state,map,team,passcode_only) VALUES(?,?,'open',?,?,1)",
         [
             (week["title"], week["deadline"], map_id, team)
             for team in TEAM_IDS if team != week["team"]
@@ -184,13 +184,18 @@ def save_entry(week, uid):
         "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)
     )
     code = field("passcode", "口令码", 512, optional=True)
-    photo = upload(optional=True)
-    method = request.form.get("proof_type", "code" if code else "qr")
-    if not (
-        (method == "qr" and photo and not code)
-        or (method == "code" and code and not photo)
-    ):
-        raise Invalid("请上传二维码图片或填写口令码，二选一。")
+    if week["passcode_only"]:
+        if not code or request.files or request.form.get("proof_type", "code") != "code":
+            raise Invalid("本期作业仅接受口令码，请粘贴游戏分享口令。")
+        photo = None
+    else:
+        photo = upload(optional=True)
+        method = request.form.get("proof_type", "code" if code else "qr")
+        if not (
+            (method == "qr" and photo and not code)
+            or (method == "code" and code and not photo)
+        ):
+            raise Invalid("请上传二维码图片或填写口令码，二选一。")
     if week["deadline"] <= now():
         raise Invalid("本期提交已经截止。")
     run(
@@ -229,7 +234,7 @@ def routes(app):
             else None
         )
         key = run(
-            "INSERT INTO weeks(title,deadline,state,map,team) VALUES(?,?,?,?,?)",
+            "INSERT INTO weeks(title,deadline,state,map,team,passcode_only) VALUES(?,?,?,?,?,1)",
             (title, deadline, "open" if publish_now else "draft", map_id, g.week_team),
         ).lastrowid
         if action == "draw":

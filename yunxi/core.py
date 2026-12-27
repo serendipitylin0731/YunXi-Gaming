@@ -198,6 +198,11 @@ def setup(path):
         if "release_date" not in columns:
             db.execute("ALTER TABLE maps ADD COLUMN release_date TEXT")
         week_columns = {row["name"] for row in db.execute("PRAGMA table_info(weeks)")}
+        # Existing weeks keep their original proof options, including unpublished drafts.
+        if "passcode_only" not in week_columns:
+            db.execute(
+                "ALTER TABLE weeks ADD COLUMN passcode_only INTEGER NOT NULL DEFAULT 0 CHECK(passcode_only IN (0,1))"
+            )
         if "vote_deadline" not in week_columns:
             db.execute("ALTER TABLE weeks ADD COLUMN vote_deadline TEXT")
         if "team" not in week_columns:

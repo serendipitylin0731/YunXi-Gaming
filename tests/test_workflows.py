@@ -787,6 +787,7 @@ class Workflows(unittest.TestCase):
         self.post(
             self.admin, "/weeks", title="练习", deadline="2099-12-12T20:00", map=3
         )
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(racer, "/weeks/1", action="submit", time="1.12.34", photo=photo())
         self.post(
             self.admin, "/weeks/1", action="submit", time="1.13.34", passcode="口令"
@@ -1185,6 +1186,7 @@ class Workflows(unittest.TestCase):
             self.assertIn(f"练习第{team}组", self.admin.get("/").get_data(as_text=True))
         self.assertIn("暂未分队", waiting.get("/weeks").get_data(as_text=True))
         self.assertEqual(waiting.get("/weeks/1").status_code, 403)
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=2")  # Legacy week
         self.post(two, "/weeks/2", action="submit", time="1.12.34", photo=photo())
         proof = f"/media/{self.scalar('SELECT photo FROM entries')}"
         self.assertEqual(one.get(proof).status_code, 404)
@@ -1299,6 +1301,7 @@ class Workflows(unittest.TestCase):
             "AND deadline='2099-12-01T20:00:00' AND title='三队练习'"
         )}
         for team, client in members.items():
+            self.assertNotIn('name="photo"', client.get(paths[team]).get_data(as_text=True))
             self.post(client, paths[team], action="submit", time=f"1.4{team}.00", passcode="test")
             self.assertEqual(client.get(paths[team % 3 + 1]).status_code, 403)
         for team, client in members.items():
@@ -1665,6 +1668,7 @@ class Workflows(unittest.TestCase):
         week = member.get(path).get_data(as_text=True)
         self.assertRegex(week, r'name="time"\s+placeholder="2\.11\.52"')
         self.assertIn("成绩请按 分.秒.百分秒 填写，例如 2.11.52。", week)
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(member, path, action="submit", time="2.01.03", photo=photo())
         last = self.scalar("SELECT photo FROM entries")
         self.post(member, path, action="submit", time="1.20.03", photo=photo("red"))
@@ -1694,6 +1698,7 @@ class Workflows(unittest.TestCase):
         self.db.execute("INSERT INTO draws(week,map) VALUES(1,1)")
         self.db.execute("INSERT INTO options VALUES(1,1,1)")
         self.db.execute("INSERT INTO voters VALUES(1,?)", (user,))
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(member, "/weeks/1", action="submit", time="2.11.52", photo=photo())
         self.db.execute(
             "INSERT INTO prizes(week,round,user,place,lo,hi) VALUES(1,1,?,1,1,1)",
@@ -1702,6 +1707,7 @@ class Workflows(unittest.TestCase):
         screenshot = self.scalar("SELECT photo FROM entries WHERE week=1")
         self.post(self.admin, "/weeks", title="其他作业", deadline="2099-12-18T20:00")
         self.db.execute("UPDATE weeks SET state='open',map=2 WHERE id=2")
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=2")  # Legacy week
         self.post(member, "/weeks/2", action="submit", time="2.11.52", photo=photo())
         other_screenshot = self.scalar("SELECT photo FROM entries WHERE week=2")
 
@@ -1959,6 +1965,11 @@ class Workflows(unittest.TestCase):
         self.post(officer, record, **fields, submit_for=target, passcode="ABC")
         self.assertEqual(self.scalar("SELECT user FROM entries"), target)
         self.assertIn("1.34.56", driver.get(f"/members/{target}").get_data(as_text=True))
+        self.assertNotIn('name="photo"', page)
+        self.assertEqual(page.count('name="passcode" required'), 2)
+        self.post(self.admin, record, **fields, submit_for=target, photo=photo())
+        self.assertEqual(self.scalar("SELECT passcode FROM entries"), "ABC")
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(self.admin, record, **fields, submit_for=target, photo=photo())
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 1)
         page = driver.get(path).get_data(as_text=True)
@@ -1969,9 +1980,26 @@ class Workflows(unittest.TestCase):
         self.post(officer, record, **fields, submit_for=target, passcode="late")
         self.assertIsNone(self.scalar("SELECT passcode FROM entries"))
 
+    def test_new_week_requires_code_without_image(self):
+        _, client = self.person("12341002", "成员", team=1)
+        self.post(self.admin, "/weeks", title="新作业", deadline="2099-12-15T20:00", map=3)
+        path = "/weeks/1"
+        page = client.get(path).get_data(as_text=True)
+        self.assertNotIn("二维码图片", page)
+        self.assertIn('name="passcode" required', page)
+        self.post(client, path, action="submit", time="1.20.00", passcode="CODE")
+        before = self.scalar("SELECT count(*) FROM media")
+        for invalid in ({}, dict(passcode="  "), dict(photo=photo()), dict(photo=photo(), passcode="NEW"),
+                        dict(proof_type="qr", passcode="NEW")):
+            self.post(client, path, action="submit", time="1.00.00", **invalid)
+            self.assertEqual(self.scalar("SELECT passcode FROM entries"), "CODE")
+            self.assertEqual(self.scalar("SELECT time FROM entries"), "1.20.00")
+        self.assertEqual(self.scalar("SELECT count(*) FROM media"), before)
+
     def test_weekly_proof_replacement(self):
         self.post(self.admin, "/weeks", title="提交凭证", deadline="2099-12-15T20:00", map=3)
         path = "/weeks/1"
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         fields = dict(action="submit", time="1.01.02")
         self.post(self.admin, path, **fields, proof_type="qr", photo=photo())
         self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 1)
@@ -1999,7 +2027,7 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 0)
         self.post(
-            self.admin, "/weeks/1", action="submit", time="1.01.02", photo=photo()
+            self.admin, "/weeks/1", action="submit", time="1.01.02", passcode="CODE1"
         )
         page = self.admin.get("/members/1").get_data(as_text=True)
         self.assertNotIn("车队作业 · 手选", page)
@@ -2009,7 +2037,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("计时", page)
         self.assertIn("1.01.02", self.admin.get("/account").get_data(as_text=True))
         self.post(
-            self.admin, "/weeks/1", action="submit", time="1.00.02", photo=photo()
+            self.admin, "/weeks/1", action="submit", time="1.00.02", passcode="CODE2"
         )
         self.assertIn("1.00.02", self.admin.get("/team?team=4").get_data(as_text=True))
         self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))

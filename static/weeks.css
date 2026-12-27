@@ -198,7 +198,8 @@
     grid-template-columns: 1fr 1fr 1.7fr;
     align-items: center;
   }
-  #submit-week-result .stack small { grid-column: span 2; }
+  #submit-week-result .stack small,
+  #submit-week-result .stack:not(:has([data-proof-type])) label:has([name="passcode"]) { grid-column: span 2; }
   #submit-week-result .stack button { justify-self: end; }
   #submit-week-result input[type="file"] { padding-block: 6px; }
 }

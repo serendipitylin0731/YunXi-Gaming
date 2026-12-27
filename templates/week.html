@@ -3,19 +3,21 @@
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=9) }}">{% endblock %}
 {% macro result_fields(map_id) %}
   {{ token() }}
   <input type="hidden" name="submitted_map" value="{{ map_id }}">
   <label>成绩{{ timeinput("time") }}</label>
-  <label>提交凭证
-    <select name="proof_type" data-proof-type>
-      <option value="qr">二维码图片</option>
-      <option value="code">口令码</option>
-    </select>
-  </label>
-  <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
-  <label>口令码<input name="passcode" maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
+  {% if not w.passcode_only %}
+    <label>提交凭证
+      <select name="proof_type" data-proof-type>
+        <option value="qr">二维码图片</option>
+        <option value="code">口令码</option>
+      </select>
+    </label>
+    <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+  {% endif %}
+  <label>口令码<input name="passcode" {% if w.passcode_only %}required {% endif %}maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
   <small>凭证可在作业榜单中查看。重复提交会替换此前的成绩和凭证。</small>
 {% endmacro %}
 {% block content %}
@@ -125,7 +127,7 @@
       </div>
       {% if state=="open" and g.user and g.user.city %}
         {% call form_dialog('submit-week-result', '提交成绩') %}
-          <form method="post" enctype="multipart/form-data" class="stack">
+          <form method="post" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
             {{ act("submit") }}
             {{ result_fields(w.map) }}
             <button>提交成绩</button>
@@ -134,7 +136,7 @@
         {% if is_admin %}
           {% call member_dialog('record-week-result', '代录成绩 · ' ~ teams[w.team]) %}
             {% if submit_members %}
-              <form method="post" action="{{ url_for('submit_for_member',key=w.id) }}" enctype="multipart/form-data" class="stack">
+              <form method="post" action="{{ url_for('submit_for_member',key=w.id) }}" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
                 <label>选择成员
                   <select name="submit_for" required>
                     <option value="" disabled selected>请选择代录成员</option>
