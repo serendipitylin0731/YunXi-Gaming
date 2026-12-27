@@ -1083,7 +1083,8 @@ dialog#week-proof {
   margin-top: 10px;
   font-size: .9rem;
 }
-.poster + .poster { margin-top: 28px; }
+.match-tabs a { min-width: 96px; }
+@media (max-width: 940px) { .team-tabs.match-tabs a { grid-column: span 3; min-width: 0; } }
 @media (max-width: 620px) {
   .poster-name { display: none; }
   .poster figcaption { gap: 8px; font-size: .84rem; }

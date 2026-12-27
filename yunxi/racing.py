@@ -2,7 +2,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from random import sample
+from random import Random, choice
 
 from flask import (
     Response,
@@ -372,6 +372,46 @@ def update_recorder(match, action):
         flash("已撤销本场记分授权。")
 
 
+def report_parts(m, stages):
+    """Use stable initial artwork for finished matches, including older results."""
+    parts = {}
+    if m["kind"] == "ffa" or len(stages) > 1:
+        parts["summary"] = ("总战报", None)
+    if m["kind"] == "duel":
+        for number, stage in enumerate(stages, 1):
+            parts[str(stage["id"])] = (f"第 {number} 大局海报", stage)
+    rng = Random(f"{m['id']}-{m['start']}")
+    cars = list(range(len(REPORT_CARS)))
+    rng.shuffle(cars)
+    overrides = {
+        row["part"]: row for row in rows(
+            "SELECT part,car,track FROM poster_artwork WHERE match_id=?", (m["id"],)
+        )
+    }
+    reports = {}
+    for i, (part, (name, stage)) in enumerate(parts.items()):
+        count = len(poster_tracks(stages, stage))
+        car, track = cars[i % len(cars)], rng.randrange(count)
+        if part in overrides:
+            car = overrides[part]["car"] % len(cars)
+            track = overrides[part]["track"] % count
+        reports[part] = {"name": name, "stage": stage, "car": car, "track": track, "count": count}
+    return reports
+
+
+def refresh_artwork(key, part, reports):
+    current = reports[part]
+    used = {report["car"] for report in reports.values()}
+    cars = [i for i in range(len(REPORT_CARS)) if i not in used]
+    if not cars:
+        cars = [i for i in range(len(REPORT_CARS)) if i != current["car"]]
+    tracks = [i for i in range(current["count"]) if i != current["track"]]
+    run(
+        "INSERT OR REPLACE INTO poster_artwork(match_id,part,car,track) VALUES(?,?,?,?)",
+        (key, part, choice(cars) if cars else current["car"], choice(tracks) if tracks else 0),
+    )
+
+
 def routes(app):
     @app.get("/matches")
     def matches_page():
@@ -486,6 +526,7 @@ def routes(app):
                     (key,),
                 )
                 run("DELETE FROM sets WHERE match=?", (key,))
+                run("DELETE FROM poster_artwork WHERE match_id=?", (key,))
                 run("DELETE FROM match_drivers WHERE match_id=?", (key,))
                 run("DELETE FROM match_recorders WHERE match_id=?", (key,))
                 # Keep the ID reserved so old links cannot point at a new match.
@@ -676,8 +717,6 @@ def routes(app):
             saved=saved,
             warnings=warnings,
             scoring_mode=scoring_mode,
-            poster_cars=sample(range(len(REPORT_CARS)), len(REPORT_CARS)) if m["state"] == "finished" else (),
-            poster_tracks=poster_tracks,
             stages=stages,
             overall=overall,
             can=can,
@@ -699,22 +738,34 @@ def routes(app):
             order=order,
         )
 
+    @app.route("/matches/<int:key>/posters", methods=["GET", "POST"])
+    def match_posters(key):
+        system = admin() and g.user["admin_role"] == "system"
+        if request.method == "POST" and not system:
+            abort(403)
+        m, stages, _ = snapshot(key)
+        if m["state"] != "finished":
+            abort(404)
+        reports = report_parts(m, stages)
+        if request.method == "POST":
+            part = request.form.get("part")
+            if part not in reports:
+                abort(404)
+            refresh_artwork(key, part, reports)
+            return redirect(url_for("match_posters", key=key, _anchor=f"poster-{part}"), code=303)
+        return render_template("match_posters.html", m=m, reports=reports, system=system)
+
     @app.get("/matches/<int:key>/posters/<part>.png")
     def race_poster(key, part):
         m, stages, overall = snapshot(key)
         if m["state"] != "finished":
             abort(404)
-        stage = None
-        if part == "summary" and m["kind"] == "duel" and len(stages) < 2:
+        report = report_parts(m, stages).get(part)
+        if not report:
             abort(404)
-        if part != "summary":
-            stage = next((s for s in stages if str(s["id"]) == part), None)
-            if not stage or m["kind"] != "duel":
-                abort(404)
         mask_hidden_drivers(m, stages)
         image = poster(
-            m, stages, overall, stage,
-            car=request.args.get("car", type=int),
-            track=request.args.get("track", type=int),
+            m, stages, overall, report["stage"],
+            car=report["car"], track=report["track"],
         )
         return Response(image, mimetype="image/png")

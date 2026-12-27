@@ -78,46 +78,6 @@ function randomIndex(length) {
   return sample[0] % length;
 }
 
-for (const button of document.querySelectorAll("[data-poster-refresh]")) {
-  const figure = button.closest(".poster");
-  const error = figure.querySelector('[role="status"]');
-  const cars = Array.from({ length: Number(button.dataset.cars) }, (_, i) => i);
-  const seen = new Set();
-  button.hidden = false;
-  button.addEventListener("click", async () => {
-    const current = figure.querySelector("img");
-    const url = new URL(current.src);
-    if (cars.length > 1) {
-      const previous = Number(url.searchParams.get("car"));
-      seen.add(previous);
-      if (seen.size === cars.length) seen.clear();
-      const available = cars.filter(i => i !== previous && !seen.has(i));
-      url.searchParams.set("car", available[randomIndex(available.length)]);
-    }
-    const tracks = Number(button.dataset.tracks);
-    if (tracks > 1) {
-      const previous = Number(url.searchParams.get("track"));
-      url.searchParams.set("track", (previous + 1 + randomIndex(tracks - 1)) % tracks);
-    }
-    button.disabled = true;
-    button.textContent = "生成中…";
-    error.hidden = true;
-    try {
-      const next = new Image();
-      next.alt = current.alt;
-      next.src = url.href;
-      await next.decode();
-      current.replaceWith(next);
-      for (const link of figure.querySelectorAll("a")) link.href = next.src;
-    } catch {
-      error.hidden = false;
-    } finally {
-      button.textContent = "重新生成";
-      button.disabled = false;
-    }
-  });
-}
-
 function drawStatus(output, message, isError = false) {
   output.classList.toggle("error", isError);
   output.textContent = message;

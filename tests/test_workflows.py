@@ -1912,7 +1912,13 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.post(host, path, **grant).status_code, 403)
         self.assertEqual(self.post(recorder, path, **game).status_code, 403)
         self.assertEqual(self.post(self.admin, path, **grant).status_code, 303)
-        self.assertIn("本场记分权限", recorder.get(path).get_data(as_text=True))
+        for client in (recorder, host):
+            page = client.get(path).get_data(as_text=True)
+            self.assertNotIn("记分权限", page)
+            self.assertNotIn('id="recorders"', page)
+            self.assertNotIn('/matches/1/posters', page)
+            self.assertEqual(client.get(path + "/posters").status_code, 404)
+        self.assertIn('id="recorders"', self.admin.get(path).get_data(as_text=True))
         self.assertEqual(self.post(recorder, path, **game).status_code, 302)
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 1)
         self.assertEqual(
@@ -2666,14 +2672,25 @@ class Workflows(unittest.TestCase):
         self.post(host, p, action="finish")
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
         page = host.get(p).get_data(as_text=True)
-        self.assertEqual(page.count("data-poster-refresh"), 3)
-        self.assertEqual(len(set(re.findall(r'<img [^>]+/posters/\w+\.png\?car=(\d+)', page))), 3)
-        # Both stages used the same track, so even the overview has only one background.
-        self.assertEqual(page.count('data-tracks="1"'), 3)
-        src = re.search(r'src="([^"]+/posters/summary\.png\?car=\d+&amp;track=\d+)"', page)[1]
-        self.assertEqual(page.count(f'href="{src}"'), 3)
-        pinned = src.replace("&amp;", "&")
-        self.assertEqual(host.get(pinned).data, host.get(pinned).data)
+        gallery = p + "/posters"
+        self.assertIn('href="/matches/1/posters"', page)
+        self.assertNotIn('class="poster"', page)
+        page = host.get(gallery).get_data(as_text=True)
+        self.assertNotIn("重新生成", page)
+        self.assertNotIn("scoreboard", page)
+        self.assertNotIn('id="recorders"', page)
+        urls = re.findall(r'<img [^>]+src="([^"]+/posters/\w+\.png\?v=\d+-0)"', page)
+        self.assertEqual(len(urls), 3)
+        self.assertEqual(len({url.split("?v=")[1] for url in urls}), 3)
+        self.assertEqual(page.count(f'href="{urls[0]}"'), 3)
+        self.assertEqual(host.get(urls[0]).data, host.get(urls[0] + "&car=1&track=2").data)
+        self.assertEqual(self.post(host, gallery, part="summary").status_code, 403)
+        self.assertEqual(self.admin.get(gallery).get_data(as_text=True).count("重新生成"), 3)
+        self.assertEqual(self.post(self.admin, gallery, part="summary").status_code, 303)
+        refreshed = host.get(gallery).get_data(as_text=True)
+        self.assertNotIn(urls[0], refreshed)
+        self.assertIn(urls[1], refreshed)
+        self.assertIn(urls[2], refreshed)
         for part in ("1", "2", "summary"):
             response = host.get(f"{p}/posters/{part}.png")
             with Image.open(io.BytesIO(response.data)) as image:
@@ -2681,7 +2698,7 @@ class Workflows(unittest.TestCase):
                 if part != "summary":
                     self.assertGreater(image.height, image.width)
                 image.verify()
-        self.assertIn("下载总战报", host.get(p).get_data(as_text=True))
+        self.assertIn("下载总战报", host.get(gallery).get_data(as_text=True))
         self.post(
             host,
             p,
@@ -2695,9 +2712,34 @@ class Workflows(unittest.TestCase):
             time1="2.11.52",
         )
         self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
+        self.assertEqual(host.get(gallery).status_code, 404)
         self.assertEqual(host.get(f"{p}/posters/2.png").status_code, 404)
         self.post(host, p, action="finish")
         self.assertEqual(self.scalar("SELECT scores FROM games WHERE id=2"), "[9, 1]")
+
+    def test_poster_refresh_is_system_only(self):
+        uid, officer = self.person("12341002", "管理", team=1)
+        _, viewer = self.person("12341003", "队员", team=1)
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        self.post(officer, "/matches", kind="ffa", name="练习", mode="个人竞速",
+                  start="2099-01-01T20:00", pool_mode="all", players="甲、乙")
+        path = "/matches/1"
+        gallery = path + "/posters"
+        self.assertEqual(self.post(self.admin, gallery, part="summary").status_code, 404)
+        for track in (1, 2):
+            self.post(officer, path, action="add_game", stage=1, map=track, time0="1.12.03")
+        self.post(officer, path, action="finish", pos0=1, pos1=2)
+        for client in (officer, viewer):
+            page = client.get(gallery).get_data(as_text=True)
+            self.assertIn("下载总战报", page)
+            self.assertNotIn("重新生成", page)
+            self.assertEqual(self.post(client, gallery, part="summary").status_code, 403)
+        self.assertEqual(self.scalar("SELECT count(*) FROM poster_artwork"), 0)
+        self.assertEqual(self.post(self.admin, gallery, part="1").status_code, 404)
+        self.assertEqual(self.post(self.admin, gallery, part="summary").status_code, 303)
+        self.assertEqual(self.scalar("SELECT count(*) FROM poster_artwork"), 1)
+        self.post(self.admin, path, action="delete")
+        self.assertEqual(self.scalar("SELECT count(*) FROM poster_artwork"), 0)
 
     def test_free_for_all_manual_ranking(self):
         _, viewer = self.person("12341002", "观众", team=1)

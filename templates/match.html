@@ -1,27 +1,7 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog,member_dialog with context %}
+{% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog,member_dialog,match_tabs with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
-{% macro report(part, name, stage=none, index=0) %}
-  {% set track_count = poster_tracks(stages, stage)|length %}
-  {% set car_count = poster_cars|length %}
-  {% set src = url_for('race_poster', key=m.id, part=part,
-                       car=poster_cars[index % car_count], track=range(track_count)|random) %}
-  <figure class="poster">
-    <a href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ name }}原图">
-      <img loading="lazy" alt="{{ m.name }} · {{ name }}" src="{{ src }}">
-    </a>
-    <figcaption>
-      <a class="button light small" download="{{ name }}.png" href="{{ src }}" aria-label="下载{{ name }} PNG">
-        <span>下载<span class="poster-name">{{ name }}</span> PNG</span>
-      </a>
-      <button type="button" class="light small" data-poster-refresh hidden
-              data-cars="{{ car_count }}" data-tracks="{{ track_count }}">重新生成</button>
-      <a href="{{ src }}" target="_blank" rel="noopener">查看原图</a>
-      <span role="status" class="error" hidden>生成失败，请重试。</span>
-    </figcaption>
-  </figure>
-{% endmacro %}
 {% macro driver_label(nick) -%}
   {%- set p = registered.get(nick) -%}
   {{- display_name(p.id, p.nick) if p else nick -}}
@@ -196,6 +176,7 @@
       {% endif %}
     </div>
   {% endcall %}
+  {{ match_tabs(m) }}
   <section class="scoreboard">
     {% if m.kind=="duel" %}
       <div class="eyebrow">双方对战 · {{ "最终大分" if m.state=="finished" else "当前大分" }}</div>
@@ -231,50 +212,46 @@
       </div>
     {% endif %}
   </section>
-  <div class="panel">
-    {% if is_admin and m.state in ('live','finished') %}
-      <details id="recorders" {% if request.args.get('recorders') %}open{% endif %}>
-        <summary>记分权限 · 已授权 {{ recorders|length }} 人</summary>
-        <p class="muted">管理员和发起人默认可记分。授权仅对本场有效，允许设置上场名单、记录及更正赛况、确认完赛。</p>
-        {% for person in recorders %}
-          <form method="post" class="bar">
-            {{ token() }}{{ act('revoke_recorder') }}
-            <input type="hidden" name="user" value="{{ person.id }}">
-            <b>{{ display_name(person.id, person.nick) }}</b><button class="small light">撤销授权</button>
-          </form>
-        {% endfor %}
-        {% if candidates %}
-          <form method="post" class="inline">
-            {{ token() }}{{ act('grant_recorder') }}
-            <select name="user" aria-label="选择记分员" required>
-              <option value="">选择记分员</option>
-              {% for person in candidates %}<option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}</option>{% endfor %}
-            </select>
-            <button class="small">授予记分权限</button>
-          </form>
-        {% else %}
-          <small>暂无其他可授权成员</small>
-        {% endif %}
-      </details>
-    {% elif can and g.user.id != m.owner %}
-      <p class="muted">你已获本场记分权限。</p>
-    {% endif %}
-    <div class="inline">
-      <button type="button" class="light" data-track-browse="{{ m.pool|join(',') }}" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
-      {% if can_update_pool %}
-        <form method="post" class="track-field" data-minimum="1" data-edit-pool>
-          {{ token() }}{{ act('update_pool') }}
-          <input type="hidden" name="version" value="{{ version }}">
-          <select name="pool" class="track-value" aria-label="比赛图池" multiple required>
-            {% for track in picker_maps %}
-              <option value="{{ track.id }}" {% if track.id in m.pool %}selected{% endif %}>{{ track.name }}</option>
-            {% endfor %}
-          </select>
-          <button type="button" class="track-trigger" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false" hidden><span class="track-label">修改图池</span></button>
-          <noscript><button>保存图池</button></noscript>
+  {% if is_admin and m.state in ('live','finished') %}
+    <details class="panel" id="recorders" {% if request.args.get('recorders') %}open{% endif %}>
+      <summary>记分权限 · 已授权 {{ recorders|length }} 人</summary>
+      <p class="muted">管理员和发起人默认可记分。授权仅对本场有效，允许设置上场名单、记录及更正赛况、确认完赛。</p>
+      {% for person in recorders %}
+        <form method="post" class="bar">
+          {{ token() }}{{ act('revoke_recorder') }}
+          <input type="hidden" name="user" value="{{ person.id }}">
+          <b>{{ display_name(person.id, person.nick) }}</b><button class="small light">撤销授权</button>
         </form>
+      {% endfor %}
+      {% if candidates %}
+        <form method="post" class="inline">
+          {{ token() }}{{ act('grant_recorder') }}
+          <select name="user" aria-label="选择记分员" required>
+            <option value="">选择记分员</option>
+            {% for person in candidates %}<option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}</option>{% endfor %}
+          </select>
+          <button class="small">授予记分权限</button>
+        </form>
+      {% else %}
+        <small>暂无其他可授权成员</small>
       {% endif %}
-    </div>
+    </details>
+  {% endif %}
+  <div class="inline panel-actions">
+    <button type="button" class="light" data-track-browse="{{ m.pool|join(',') }}" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false">查看比赛图池（{{ pool|length }}）</button>
+    {% if can_update_pool %}
+      <form method="post" class="track-field" data-minimum="1" data-edit-pool>
+        {{ token() }}{{ act('update_pool') }}
+        <input type="hidden" name="version" value="{{ version }}">
+        <select name="pool" class="track-value" aria-label="比赛图池" multiple required>
+          {% for track in picker_maps %}
+            <option value="{{ track.id }}" {% if track.id in m.pool %}selected{% endif %}>{{ track.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" class="track-trigger" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false" hidden><span class="track-label">修改图池</span></button>
+        <noscript><button>保存图池</button></noscript>
+      </form>
+    {% endif %}
     <noscript>{{ pool|map(attribute='name')|join('、') }}</noscript>
   </div>
   {% set editing = can and m.state in ('live','finished') %}
@@ -481,23 +458,10 @@
             <p>最终大分　{{ m.sides[0] }} {{ overall[0] }} : {{ overall[1] }} {{ m.sides[1] }}</p>
             {% if overall[0] == overall[1] %}<p>双方大分相同，确认后将以平局结束。</p>{% endif %}
           {% endif %}
-          <button>{{ '确认大分并生成战报' if m.kind=='duel' else '确认排名并生成海报' }}</button>
+          <button>{{ '确认大分并完赛' if m.kind=='duel' else '确认排名并完赛' }}</button>
         </form>
       {% endcall %}
     {% endif %}
-  {% endif %}
-  {% if m.state=="finished" %}
-    <section class="panel">
-      <h2>赛后战报</h2>
-      {% if m.kind=="ffa" or stages|length>1 %}
-        {{ report('summary', '总战报') }}
-      {% endif %}
-      {% if m.kind=="duel" %}
-        {% for s in stages %}
-          {{ report(s.id, '第 ' ~ loop.index ~ ' 大局海报', s, loop.index) }}
-        {% endfor %}
-      {% endif %}
-    </section>
   {% endif %}
   {{ dialog(picker_maps,tags) }}
 {% endblock %}

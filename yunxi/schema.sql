@@ -71,3 +71,11 @@ CREATE TABLE IF NOT EXISTS former_drivers(
     PRIMARY KEY(match_id,nick),
     FOREIGN KEY(match_id,nick) REFERENCES match_drivers(match_id,nick) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS poster_artwork(
+    match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    part TEXT NOT NULL,
+    car INTEGER NOT NULL,
+    track INTEGER NOT NULL,
+    PRIMARY KEY(match_id,part)
+);

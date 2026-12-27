@@ -173,3 +173,13 @@
 {% macro delete_dialog() %}
   {% call member_dialog('delete-account', '删除账号') %}{{ delete_form() }}{% endcall %}
 {% endmacro %}
+
+{% macro match_tabs(m) %}
+  {% if m.state=='finished' %}
+    <nav class="team-tabs match-tabs" aria-label="比赛详情">
+      {% for endpoint, label in [('match_page','赛果'), ('match_posters','海报')] %}
+        <a href="{{ url_for(endpoint,key=m.id) }}" aria-current="{{ 'page' if request.endpoint==endpoint else 'false' }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endmacro %}
