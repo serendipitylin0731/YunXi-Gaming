@@ -2030,3 +2030,14 @@ dialog#roster-picker {
   }
 }
 dialog[open]::backdrop { backdrop-filter: blur(4px); }
+
+.member-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 480px;
+  margin: 14px 0;
+}
+.member-search input { flex: 1; min-width: 0; }
+.member-search :is(button, a) { flex: none; }
+.member-note { display: block; overflow-wrap: anywhere; color: var(--link); }

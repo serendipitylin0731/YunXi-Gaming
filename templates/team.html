@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import avatar,token,act,head,empty,dialog_button,member_dialog,delete_form with context %}
 {% macro member_settings(p, number) %}
-  {% set system = is_admin and g.user.admin_role=='system' %}
   {% set assign = is_admin and (system or not p.admin_role) %}
   {% set examiner = not is_admin and not p.admin_role and g.user.role=='captain' and g.user.team==number and p.role in ('member','examiner') %}
   {% set remove = number in team_ids and can_remove(p) %}
@@ -12,6 +11,16 @@
     {% call member_dialog(key, '成员设置 · '~p.nick) %}
       <div class="member-settings">
         <small>UID {{ p.uid }} · {{ teams[number] }}</small>
+        {% if system %}
+          <form method="post" class="stack">
+            {{ token() }}{{ act('save_note') }}
+            <input type="hidden" name="user" value="{{ p.id }}">
+            <label>个人备注（仅自己可见）
+              <input name="note" value="{{ p.note }}" maxlength="60" autocomplete="off" placeholder="最多 60 个字符，留空保存可清除">
+            </label>
+            <button>保存备注</button>
+          </form>
+        {% endif %}
         {% if assign %}
           <form method="post" class="stack">
             {{ token() }}{{ act('save_settings') }}
@@ -84,11 +93,19 @@
 {% block content %}
   <nav class="team-tabs member-tabs" aria-label="成员队伍">
     {% for group in team_ids + ((admin_group, 0) if is_admin else ()) %}
-      <a href="{{ url_for('team',team=group) }}" aria-current="{{ 'page' if group==number else 'false' }}">{{ teams[group] }}</a>
+      <a href="{{ url_for('team',team=group) }}" aria-current="{{ 'page' if group==number and not query else 'false' }}">{{ teams[group] }}</a>
     {% endfor %}
   </nav>
-  {% set adding = controls(number, adding=true) %}
-  {% call head(teams[number]) %}
+  {% if system %}
+  <form class="member-search" role="search" method="get">
+    <input type="hidden" name="team" value="{{ number }}">
+    <input type="search" name="q" value="{{ query }}" maxlength="80" placeholder="跨队搜索昵称、UID 或备注" aria-label="搜索车队成员">
+    <button class="small">搜索</button>
+    {% if query %}<a href="{{ url_for('team', team=number) }}">清除</a>{% endif %}
+  </form>
+  {% endif %}
+  {% set adding = not query and controls(number, adding=true) %}
+  {% call head('搜索结果' if query else teams[number]) %}
     <div class="inline member-tools">
       <small class="muted">{{ members|length }} 人</small>
       {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
@@ -104,13 +121,12 @@
             <tr>
               <th>昵称</th>
               <th>11城</th>
-              {% if manage %}
-                <th class="team-actions">成员管理</th>
-              {% endif %}
+              {% if manage %}<th class="team-actions">成员管理</th>{% endif %}
             </tr>
           </thead>
           <tbody>
             {% for p in members %}
+              {% set group = (p.team or (admin_group if p.admin_role else 0)) if query else number %}
               <tr>
                 <td>
                   <div class="member-name">
@@ -126,23 +142,20 @@
                         {% endif %}
                       </div>
                       <small class="muted">UID {{ p.uid }}</small>
-                      {% if number==admin_group and p.team %}<small class="muted"> · {{ teams[p.team] }}</small>{% endif %}
+                      {% if query or (number==admin_group and p.team) %}<small class="muted"> · {{ teams[group if query else p.team] }}</small>{% endif %}
+                      {% if system and p.note %}<small class="member-note">备注 · {{ p.note }}</small>{% endif %}
                     </div>
                   </div>
                 </td>
                 <td class="digits">{{ p.city or '待登记' }}</td>
-                {% if manage %}
-                  <td>
-                    {{ member_settings(p, number) }}
-                  </td>
-                {% endif %}
+                {% if manage %}<td>{{ member_settings(p, group) }}</td>{% endif %}
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      {{ empty('暂无成员', '', 'people') }}
+      {{ empty('未找到匹配的成员' if query else '暂无成员', '', 'people') }}
     {% endif %}
     {% if adding %}
       {% call member_dialog('add-team-'~number, '添加成员 · '~teams[number]) %}

@@ -51,3 +51,9 @@ CREATE TABLE IF NOT EXISTS personal_times(
     time TEXT NOT NULL,
     PRIMARY KEY(user_id,map)
 );
+CREATE TABLE IF NOT EXISTS member_notes(
+    owner INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    target INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+    note TEXT NOT NULL CHECK(length(note) BETWEEN 1 AND 60),
+    PRIMARY KEY(owner,target)
+);

@@ -921,14 +921,42 @@ class Workflows(unittest.TestCase):
             ).status_code,
             404,
         )
-        self.assertIn(
-            "<b>3</b><span>已审核成员",
-            self.app.test_client().get("/").get_data(as_text=True),
-        )
-        self.assertIn(
-            "<b>4</b><span>已审核成员", self.admin.get("/").get_data(as_text=True)
-        )
+        for client, count in ((self.app.test_client(), 3), (self.admin, 4)):
+            page = client.get("/").get_data(as_text=True)
+            self.assertRegex(page, rf"(?s)<b>{count}</b><span><svg[^>]*>\s*<use href=\"#i-people\" />\s*</svg>车队成员</span>")
         self.assertEqual(self.login("12341002").get("/account").status_code, 200)
+
+    def test_member_search(self):
+        _, viewer = self.person("12341002", "一队车手", team=1)
+        key, _ = self.person("12341003", "SunRise", team=3)
+        self.person("12341004", "Sun未分队")
+        officer_id, officer = self.person("12341005", "管理", team=1)
+        self.post(self.admin, "/team", action="set_admin", user=officer_id, admin_role="admin")
+        page = self.admin.get("/team?q=sun").get_data(as_text=True)
+        self.assertIn("SunRise", page)
+        self.assertIn("Sun未分队", page)
+        self.assertIn("保存备注", page)
+        self.assertIn("SunRise", self.admin.get("/team?q=41003").get_data(as_text=True))
+        self.assertNotIn("SunRise", self.admin.get("/team?q=41004").get_data(as_text=True))
+        data = dict(action="save_note", user=key, note="  Morning伙伴  ")
+        result = self.post(self.admin, "/team?team=1&q=sun", **data)
+        self.assertEqual(result.location, "/team?team=1&q=sun")
+        self.assertIn("备注 · Morning伙伴", self.admin.get(result.location).get_data(as_text=True))
+        self.assertIn("SunRise", self.admin.get("/team?q=morning").get_data(as_text=True))
+        for client in (viewer, officer):
+            page = client.get("/team?team=3").get_data(as_text=True)
+            for hidden in ("Morning伙伴", "保存备注", "搜索车队成员"):
+                self.assertNotIn(hidden, page)
+            self.assertEqual(client.get("/team?q=sun").status_code, 403)
+            self.assertEqual(self.post(client, "/team", **data).status_code, 403)
+        self.post(self.admin, "/team", action="set_admin", user=officer_id, admin_role="system")
+        self.assertNotIn("SunRise", officer.get("/team?q=morning").get_data(as_text=True))
+        self.post(self.admin, "/team", **dict(data, note="x" * 61))
+        self.assertEqual(self.scalar("SELECT note FROM member_notes"), "Morning伙伴")
+        self.post(self.admin, "/team", **dict(data, note="新备注"))
+        self.assertEqual(self.scalar("SELECT note FROM member_notes"), "新备注")
+        self.post(self.admin, "/team", **dict(data, note=" "))
+        self.assertEqual(self.scalar("SELECT count(*) FROM member_notes"), 0)
 
     def test_combined_member_settings(self):
         key, officer = self.person("12341002", "管理车手")

@@ -130,6 +130,7 @@ def delete_account(*, registration=False):
     photos = rows(
         "SELECT photo FROM entries WHERE user=? AND photo IS NOT NULL", (uid,)
     )
+    run("DELETE FROM member_notes WHERE owner=? OR target=?", (uid, uid))
     run("DELETE FROM match_recorders WHERE user_id=?", (uid,))
     run("DELETE FROM personal_times WHERE user_id=?", (uid,))
     run(
@@ -187,7 +188,19 @@ def manage_member(action, me):
         abort(403)
     uid = target["id"]
     role = request.form.get("role")
-    if action == "reset_password":
+    if action == "save_note":
+        if not admin() or me["admin_role"] != "system":
+            abort(403)
+        note = field("note", "成员备注", 60, optional=True)
+        if note:
+            run(
+                """INSERT INTO member_notes(owner,target,note) VALUES(?,?,?)
+                   ON CONFLICT(owner,target) DO UPDATE SET note=excluded.note""",
+                (me["id"], uid, note),
+            )
+        else:
+            run("DELETE FROM member_notes WHERE owner=? AND target=?", (me["id"], uid))
+    elif action == "reset_password":
         if me["admin_role"] != "system":
             abort(403)
         replace_password(target)
@@ -458,6 +471,10 @@ def routes(app):
 
     @app.route("/team", methods=["GET", "POST"])
     def team():
+        system = admin() and g.user["admin_role"] == "system"
+        if "q" in request.args and not system:
+            abort(403)
+        query = request.args.get("q", "").strip()[:80]
         default_team = g.user["team"] or 1
         number = request.args.get("team", default_team)
         if str(number) not in map(str, (*TEAM_IDS, ADMIN_GROUP, 0)):
@@ -483,18 +500,29 @@ def routes(app):
                     flash("密码已重置，请使用新密码重新登录。")
                     return redirect(url_for("login"), code=303)
                 flash("密码已重置，该成员需重新登录。")
+            elif action == "save_note":
+                flash("个人备注已更新。")
             else:
                 flash("车队记录已更新。")
-            return redirect(url_for("team", team=number))
+            return redirect(url_for("team", team=number, q=query or None))
         people = rows(
-            f"""SELECT u.id,u.uid,u.nick,u.avatar,u.team,u.role,u.admin_role,u.status,b.time AS city
+            f"""SELECT u.id,u.uid,u.nick,u.avatar,u.team,u.role,u.admin_role,u.status,b.time AS city,
+                       coalesce(n.note, '') AS note
                 FROM visible_users u LEFT JOIN (
                     SELECT uid,min(time) AS time FROM ({RESULTS})
                     WHERE map=(SELECT id FROM maps WHERE name='11城') GROUP BY uid
                 ) b ON b.uid=u.id
-                WHERE u.status='approved' ORDER BY u.team,u.nick"""
+                LEFT JOIN member_notes n ON n.target=u.id AND n.owner=?
+                WHERE u.status='approved' ORDER BY u.team,u.nick""",
+            (g.user["id"] if system else None,),
         )
-        if number == ADMIN_GROUP:
+        if query:
+            term = query.casefold()
+            members = [
+                p for p in people
+                if any(term in p[k].casefold() for k in ("nick", "uid", "note"))
+            ]
+        elif number == ADMIN_GROUP:
             members = [p for p in people if p["admin_role"]]
         else:
             members = [
@@ -514,6 +542,8 @@ def routes(app):
             "team.html",
             number=number,
             members=members,
+            query=query,
+            system=system,
             people=people,
             controls=controls,
             can_add=can_add,
