@@ -208,20 +208,26 @@ def round_card(game, number, sides):
     if "round_winner" in game:
         side = game["round_winner"]
         label(card, 150, 422, f"{sides[side]} 胜", 52, 274, TEAM[side], "center", italic=True)
-    elif "team_losses" in game:
-        losses = [(i, loss) for i, loss in enumerate(game["team_losses"]) if loss]
-        if not losses:
-            label(card, 150, 422, "本局未扣血", 33, 270, SOFT, "center")
-        for row, (side, loss) in enumerate(losses):
-            y = 399 + row * 45 if len(losses) == 2 else 422
-            label(card, 13, y, sides[side], 30, 162, TEAM[side])
-            label(card, 287, y, f"扣 {loss} 血", 31, 108, TEAM[side], "right")
     else:
         scores = game["scores"]
         for side, color in enumerate(TEAM):
             label(card, 76 + side * 148, 422, scores[side], 58, 114, color, "center", italic=True)
         for y in (408, 428):
             slash(card, 144, y, 12, 9, SOFT, 3)
+    return card
+
+
+def hp_card(game, number, stage, height):
+    card = track_card(game, number, height, 288)
+    losses = game["losses"]
+    if not losses:
+        label(card, 150, 422, "—", 33, 270, SOFT, "center")
+    for row, (index, loss) in enumerate(losses):
+        color = TEAM[0 if index < len(stage["lineup"][0]) else 1]
+        y = 422 if len(losses) == 1 else 399 + row * 45
+        width = 52 if loss < 10 else 94
+        label(card, 15, y, stage["drivers"][index], 31, 258 - width, color)
+        label(card, 285, y, f"-{loss}", 34, width, color, "right", italic=True)
     return card
 
 
@@ -256,6 +262,9 @@ def stage_grid(stage, drivers=None, *, sides=None):
     if drivers:
         most = max(len(game["places"] or game["scores"]) for game in games)
         card_height = 350 + 48 * max(3, most)
+    elif stage["initial_hp"]:
+        most = max(len(game["losses"]) for game in games)
+        card_height += 45 * max(0, most - 2)
     w = cols * (CARD_W + GAP) - GAP
     h = len(sizes) * (card_height + GAP) - GAP
     grid = Image.new("RGB", (w, h), NIGHT)
@@ -266,6 +275,8 @@ def stage_grid(stage, drivers=None, *, sides=None):
             game = games[i]
             if drivers:
                 card = individual_card(game, i + 1, drivers, card_height)
+            elif stage["initial_hp"]:
+                card = hp_card(game, i + 1, stage, card_height)
             else:
                 card = round_card(game, i + 1, sides)
             grid.paste(card, (x, row * (card_height + GAP)))

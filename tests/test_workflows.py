@@ -2254,11 +2254,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         page = record("add_game", **game, damage0=5)
         self.assertIn("血量 0 / 3", page)
-        self.assertIn("蓝队</span><b>扣 3 血", page)
-        self.assertIn("红队</span><b>扣 1 血", page)
+        self.assertIn("甲</span><b>-3", page)
+        self.assertIn("丙</span><b>-1", page)
         self.assertIn("累计伤害 1", page)
         self.assertIn("累计伤害 3", page)
-        self.assertIn("扣 3 · 余 0", page)
+        self.assertNotIn("乙</span><b>-", page)
         self.assertNotIn("扣血 · 局前", page)
         self.assertIn('name="damage0"', page)
         self.assertIsNone(self.scalar("SELECT winner FROM sets"))
@@ -2266,8 +2266,8 @@ class Workflows(unittest.TestCase):
         page = record("add_game", **game, damage0=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
         self.assertIn("血量 3 / 5", page)
-        self.assertEqual(page.count("蓝队</span><b>扣"), 1)
-        self.assertEqual(page.count("红队</span><b>扣 1 血"), 2)
+        self.assertEqual(page.count("甲</span><b>-"), 1)
+        self.assertEqual(page.count("丙</span><b>-1"), 2)
         self.assertIn("累计伤害 2", page)
         self.assertIn("累计伤害 3", page)
         page = record("edit_game", **game, game=1, damage0=1)
@@ -2518,7 +2518,7 @@ class Workflows(unittest.TestCase):
             ])
             self.assertGreater(labels[-1][1], labels[-2][1])
 
-    def test_duel_posters_show_team_results_only(self):
+    def test_duel_posters_show_damaged_drivers_without_times(self):
         _, viewer = self.person("12341002", "观众", team=1)
         self.post(
             self.admin, "/matches", kind="duel", name="车队练习", target=2,
@@ -2557,16 +2557,18 @@ class Workflows(unittest.TestCase):
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "扣 1 血", "本局未扣血", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "车手甲", "-1", "—", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
-        for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
+        for value in ("匿名车手", "1.59.95", "+0.10", "未完成"):
             self.assertNotIn(value, content)
             self.assertIn(value, page)
         self.assertNotIn("A", labels)
         self.assertNotIn("B", labels)
         self.assertNotIn("队务", content)
         self.assertNotIn("替补", content)
+        self.assertNotIn("车手乙", content)
+        self.assertEqual(labels.count("-1"), 5)
 
     def test_duel_corrections_and_posters(self):
         host_id, host = self.person("12341002", "记分车手")
