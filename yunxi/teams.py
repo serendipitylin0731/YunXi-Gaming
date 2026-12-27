@@ -172,6 +172,20 @@ def delete_account(*, registration=False):
     return redirect(request.path, code=303)
 
 
+def set_team(target, team, role):
+    if target["team"] in TEAM_IDS and team == 0:
+        # Retain the original race identity, never a link to the private profile.
+        run(
+            """INSERT OR IGNORE INTO former_drivers(match_id,nick)
+               SELECT d.match_id,d.nick FROM match_drivers d
+               JOIN sets s ON s.match=d.match_id JOIN games g ON g.stage=s.id
+               JOIN race_times t ON t.game_id=g.id AND t.nick=d.nick
+               WHERE d.user_id=?""",
+            (target["id"],),
+        )
+    run("UPDATE users SET team=?, role=? WHERE id=?", (team, role, target["id"]))
+
+
 def manage_member(action, me):
     if action == "add" and not admin() and "member_uid" in request.form:
         dest = num(request.form.get("team"), "队伍", 1, max(TEAM_IDS))
@@ -224,7 +238,7 @@ def manage_member(action, me):
         dest = num(request.form.get("team"), "队伍", 0, max(TEAM_IDS))
         if role not in ROLES or (role != "member" and not dest):
             raise Invalid("队长和副队长须先分配到队伍。")
-        run("UPDATE users SET team=?, role=? WHERE id=?", (dest, role, uid))
+        set_team(target, dest, role)
     elif action == "set_examiner":
         if not (
             me["role"] == "captain"
@@ -245,7 +259,7 @@ def manage_member(action, me):
         )
         if not (can_add(target, dest) if dest else can_remove(target)):
             abort(403)
-        run("UPDATE users SET team=?, role='member' WHERE id=?", (dest, uid))
+        set_team(target, dest, "member")
     else:
         abort(400)
 

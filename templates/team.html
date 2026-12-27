@@ -74,7 +74,7 @@
             <form method="post" class="stack">
               {{ token() }}{{ act('remove') }}
               <input type="hidden" name="user" value="{{ p.id }}">
-              <p>确定将 {{ display_name(p.id, p.nick) }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。</p>
+              <p>确定将 {{ display_name(p.id, p.nick) }} 移出{{ teams[number] }}？队内职务将被解除，管理员身份保留。已有成绩的比赛将保留参赛昵称和成绩。</p>
               <button>确认退队</button>
             </form>
           </details>

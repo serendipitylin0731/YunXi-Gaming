@@ -63,3 +63,11 @@ CREATE TABLE IF NOT EXISTS saved_round_scores(
     data TEXT NOT NULL,
     PRIMARY KEY(game_id,mode)
 );
+
+-- Retain the race name only for matches recorded before a member left.
+CREATE TABLE IF NOT EXISTS former_drivers(
+    match_id INTEGER NOT NULL,
+    nick TEXT NOT NULL,
+    PRIMARY KEY(match_id,nick),
+    FOREIGN KEY(match_id,nick) REFERENCES match_drivers(match_id,nick) ON DELETE CASCADE
+);

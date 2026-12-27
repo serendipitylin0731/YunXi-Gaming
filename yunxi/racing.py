@@ -254,9 +254,11 @@ def snapshot(mid):
 def mask_hidden_drivers(m, stages):
     # Keep the real lineup for score updates and version checks.
     hidden = rows(
-        """SELECT nick FROM match_drivers WHERE match_id=?
-                     AND user_id IS NOT NULL AND user_id NOT IN (SELECT id FROM visible_users)
-                     ORDER BY nick""",
+        """SELECT d.nick FROM match_drivers d JOIN users u ON u.id=d.user_id
+           LEFT JOIN former_drivers f ON f.match_id=d.match_id AND f.nick=d.nick
+           WHERE d.match_id=? AND d.user_id NOT IN (SELECT id FROM visible_users)
+             AND (f.match_id IS NULL OR u.system_only=1 OR u.status!='approved')
+           ORDER BY d.nick""",
         (m["id"],),
     )
     if not hidden:

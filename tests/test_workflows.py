@@ -1906,6 +1906,34 @@ class Workflows(unittest.TestCase):
             "测试删除", self.admin.get("/matches").get_data(as_text=True)
         )
 
+    def test_departure_keeps_race_names_without_profile_access(self):
+        uid, _ = self.person("12341002", "原队员", team=1)
+        second, _ = self.person("12341003", "转出成员", team=2)
+        _, viewer = self.person("12341004", "观众", team=3)
+        self.post(self.admin, "/team", action="save_note", user=uid, note="私人代号")
+        self.post(self.admin, "/matches", kind="ffa", name="练习",
+                  start="2099-01-01T12:00", mode="测试", category="个人竞速",
+                  players_ids=[uid, second], pool_mode="all")
+        path = "/matches/1"
+        self.post(self.admin, path, action="add_game", stage=1, map=3, score0=5,
+                  time0="1.09.20", time1="1.10.01")
+        self.post(self.admin, path, action="finish", pos0=1, pos1=2)
+        self.post(self.admin, "/team", action="remove", user=uid)
+        self.post(self.admin, "/team", action="assign", user=second, team=0, role="member")
+        page = viewer.get(path).get_data(as_text=True)
+        for value in ("原队员", "转出成员", "1.09.20", "1.10.01", "5 分"):
+            self.assertIn(value, page)
+        for value in ("私人代号", "12341002", f'href="/members/{uid}"'):
+            self.assertNotIn(value, page)
+        self.assertEqual(viewer.get(f"/members/{uid}").status_code, 404)
+        self.assertNotIn("原队员", viewer.get("/team").get_data(as_text=True))
+        self.assertIn("1.09.20", self.admin.get(f"/members/{uid}").get_data(as_text=True))
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 2)
+        self.db.execute("UPDATE users SET system_only=1 WHERE id=?", (uid,))
+        self.assertNotIn("原队员", viewer.get(path).get_data(as_text=True))
+        self.post(self.admin, path, action="delete")
+        self.assertEqual(self.scalar("SELECT count(*) FROM former_drivers"), 0)
+
     def test_external_transfer_is_scoped_and_private(self):
         uid, viewer = self.person("12341002", "新队员", team=2)
         other, officer = self.person("12341003", "管理", team=1)
