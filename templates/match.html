@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'roster_picker.html' import roster,roster_picker with context %}
 {% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog,member_dialog,match_tabs with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
@@ -28,7 +29,7 @@
     <small>勾选后可单独调整初始血量。每打掉对方 1 点血量得 1 分，血量归零后仍可上场，胜方由记分员判定。</small>
   </div>
   <div class="fields">
-    {% for roster in m.players %}
+    {% for roster in lineup_choices(m,stage) %}
       {% set side = loop.index0 %}
       <fieldset class="race-roster">
         <legend>{{ m.sides[side] }} · 上场选手</legend>
@@ -185,11 +186,20 @@
         <label>比赛名称<input name="name" value="{{ m.name }}" maxlength="80" required></label>
         <label>开始时间<input type="datetime-local" name="start" value="{{ m.start[:16] }}" required></label>
         {% if m.kind=='duel' %}
-          {% for side in m.sides %}
-            <label>{{ '蓝方' if loop.first else '红方' }}队名
-              <input name="side{{ loop.index0 }}" value="{{ side }}" maxlength="30" required>
-            </label>
-          {% endfor %}
+          <input type="hidden" id="kind" value="duel">
+          <div class="fields">
+            {% for side in m.sides %}
+              {% set team = rosters[loop.index0] %}
+              <div class="stack">
+                <label>{{ '蓝方' if loop.first else '红方' }}队名
+                  <input name="side{{ loop.index0 }}" value="{{ side }}" maxlength="30" required>
+                </label>
+                {{ roster('roster'~loop.index0, team.selected, team.guests, team.locked) }}
+              </div>
+            {% endfor %}
+          </div>
+          {% if stages %}<small>新名单用于后续大局，已有大局的上场名单和成绩保留。当前大局换人请使用「调整本局设置」。</small>{% endif %}
+          <p class="notice error" id="roster-error" hidden role="alert"></p>
         {% else %}
           <label>模式名称<input name="mode" value="{{ stages[0].mode }}" maxlength="80" required></label>
         {% endif %}
@@ -197,6 +207,7 @@
       </form>
     {% endcall %}
   {% endif %}
+  {% if rosters %}{{ roster_picker() }}{% endif %}
   {{ match_tabs(m) }}
   <section class="scoreboard">
     {% if m.kind=="duel" %}

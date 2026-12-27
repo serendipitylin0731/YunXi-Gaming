@@ -62,6 +62,79 @@ def names(key, registered_ids):
     ]
 
 
+def roster_choices():
+    return rows("SELECT id,uid,nick,team FROM visible_users WHERE status='approved' ORDER BY nick,id")
+
+
+def validate_rosters(players, duel, *, allow_empty=False):
+    all_names = players[0] + players[1] if duel else players
+    if (
+        (not allow_empty and len(all_names) < 2)
+        or any(not p or len(p) > 30 for p in all_names)
+        or len({unicodedata.normalize("NFKC", name).lower() for name in all_names}) != len(all_names)
+        or (duel and not allow_empty and not all(players))
+    ):
+        raise Invalid("请填写不重复的参赛昵称，每人最多 30 字；双方对战每边至少一人。")
+    return all_names
+
+
+def lineup_choices(match, stage=None):
+    if not stage or not stage["lineup"]:
+        return match["players"]
+    # Keep past appearances on their original side, even after a transfer.
+    return [
+        [name for name in roster if name not in stage["lineup"][1 - side]]
+        + [name for name in stage["lineup"][side] if name not in roster]
+        for side, roster in enumerate(match["players"])
+    ]
+
+
+def edit_rosters(match, stages):
+    mid = match["id"]
+    old = dict(rows("SELECT nick,user_id FROM match_drivers WHERE match_id=?", (mid,)))
+    aliases = {uid: name for name, uid in old.items() if uid is not None}
+    visible = {p["id"] for p in roster_choices()}
+    registered = {}
+    requested = [names(f"roster{i}", registered) for i in range(2)]
+    validate_rosters(requested, True, allow_empty=True)
+    players = []
+    bindings = {}
+    historical = {n for stage in stages for n in stage["drivers"]}
+    missing = (historical | {n for side in match["players"] for n in side}) - old.keys()
+    for i, roster in enumerate(requested):
+        side = []
+        for name in roster:
+            uid = registered.get(name)
+            # A migrated guest can have a different race name from their account.
+            alias = aliases.get(uid, name)
+            if alias in missing or (alias in old and old[alias] != uid):
+                raise Invalid("该昵称已关联其他参赛身份，请核对名单或使用外部车手迁移。")
+            side.append(alias)
+            bindings[alias] = uid
+        # Do not expose or remove a participant hidden from this editor.
+        for name in match["players"][i]:
+            if name not in old or (old[name] is not None and old[name] not in visible):
+                side.append(name)
+        # Retain order for existing drivers so a metadata edit never reshuffles them.
+        players.append([n for n in match["players"][i] if n in side]
+                       + [n for n in side if n not in match["players"][i]])
+    validate_rosters(players, True)
+    if players == match["players"]:
+        return
+    for stage in stages:
+        if stage["games"]:
+            run("UPDATE sets SET lineup=? WHERE id=? AND lineup IS NULL",
+                (json.dumps(stage["lineup"]), stage["id"]))
+    for name in old.keys() - bindings.keys() - historical:
+        if old[name] is None or old[name] in visible:
+            run("DELETE FROM match_drivers WHERE match_id=? AND nick=?", (mid, name))
+    g.db.executemany(
+        "INSERT INTO match_drivers(match_id,nick,user_id) VALUES(?,?,?)",
+        [(mid, name, uid) for name, uid in bindings.items() if name not in old],
+    )
+    run("UPDATE matches SET players=? WHERE id=?", (json.dumps(players), mid))
+
+
 def read_lineup(match, stage=None):
     default = scoring_mode(stage) if stage else "points"
     scoring = request.form.get("scoring", default)
@@ -69,7 +142,7 @@ def read_lineup(match, stage=None):
         raise Invalid("请选择积分、滴血或胜局制。")
     hp = []
     lineup = []
-    for side, roster in enumerate(match["players"]):
+    for side, roster in enumerate(lineup_choices(match, stage)):
         indices = [
             num(value, "上场选手", 0, len(roster) - 1)
             for value in request.form.getlist(f"lineup{side}")
@@ -421,6 +494,8 @@ def edit_match(m, stages):
     sides = list(m["sides"])
     mode = m["mode"]
     if m["kind"] == "duel":
+        if any(key in request.form for key in ("roster0", "roster1", "roster0_ids", "roster1_ids")):
+            edit_rosters(m, stages)
         for i in range(2):
             if f"side{i}" in request.form:
                 sides[i] = field(f"side{i}", "队名", 30)
@@ -472,22 +547,9 @@ def routes(app):
                     names("roster0", registered_ids),
                     names("roster1", registered_ids),
                 ]
-                all_names = players[0] + players[1]
             else:
                 players = names("players", registered_ids)
-                all_names = players
-            if (
-                len(all_names) < 2
-                or any(not p or len(p) > 30 for p in all_names)
-                or len(
-                    {unicodedata.normalize("NFKC", name).lower() for name in all_names}
-                )
-                != len(all_names)
-                or (kind == "duel" and not all(players))
-            ):
-                raise Invalid(
-                    "请填写不重复的参赛昵称，每人最多 30 字；双方对战每边至少一人。"
-                )
+            all_names = validate_rosters(players, kind == "duel")
             pool = read_pool(request.form.get("pool_mode") == "all")
             mid = run(
                 "INSERT INTO matches(owner,name,start,kind,target,sides,players,pool,mode,state) VALUES(?,?,?,?,?,?,?,?,?,'live')",
@@ -520,15 +582,16 @@ def routes(app):
             "new_match.html",
             default_sides=DEFAULT_SIDES,
             maps=ordered_maps(),
-            nicks=rows(
-                "SELECT id,uid,nick,team FROM visible_users WHERE status='approved' ORDER BY nick,id"
-            ),
+            nicks=roster_choices(),
         )
 
     @app.route("/matches/<int:key>", methods=["GET", "POST"])
     def match_page(key):
         m, stages, overall = snapshot(key)
-        version = hashlib.sha256(json.dumps([m, stages]).encode()).hexdigest()
+        bindings = dict(rows(
+            "SELECT nick,user_id FROM match_drivers WHERE match_id=? ORDER BY nick", (key,)
+        ))
+        version = hashlib.sha256(json.dumps([m, stages, bindings]).encode()).hexdigest()
         can = editable(m)
         can_edit_match = m["state"] in ("live", "finished") and (
             admin() or m["owner"] == g.user["id"]
@@ -725,6 +788,16 @@ def routes(app):
                    JOIN sets s ON s.id=g.stage WHERE s.match=?""", (key,)
             ):
                 saved.setdefault(row["game_id"], {})[row["mode"]] = json.loads(row["data"])
+        rosters = []
+        choices = []
+        if can_edit_match and m["kind"] == "duel":
+            choices = roster_choices()
+            by_id = {p["id"]: p for p in choices}
+            for side in m["players"]:
+                selected = [by_id[bindings[n]] for n in side if bindings.get(n) in by_id]
+                guests = [n for n in side if n in bindings and bindings[n] is None]
+                rosters.append({"selected": selected, "guests": guests,
+                                "locked": len(side) - len(selected) - len(guests)})
         mask_hidden_drivers(m, stages)
         catalog = ordered_maps()
         pool = [p for p in catalog if p["id"] in m["pool"]]
@@ -769,6 +842,9 @@ def routes(app):
             pool=pool,
             can_update_pool=can_update_pool,
             can_edit_match=can_edit_match,
+            lineup_choices=lineup_choices,
+            rosters=rosters,
+            nicks=choices,
             picker_maps=catalog if can_update_pool else [
                 p for p in catalog if p["id"] in m["pool"] or p["id"] in recorded
             ],

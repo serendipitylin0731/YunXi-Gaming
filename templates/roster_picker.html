@@ -1,0 +1,39 @@
+{% from 'ui.html' import member_dialog with context %}
+{% macro roster(key,selected=(),guests=(),locked=0) %}
+  <div class="roster-field">
+    <button type="button" class="light" data-roster="{{ key }}" aria-haspopup="dialog"
+            aria-controls="roster-picker" aria-expanded="false">{% if selected %}已选 {{ selected|length }} 人 · 修改{% else %}选择注册车手{% endif %}</button>
+    <select multiple hidden name="{{ key }}_ids">
+      {% for p in selected %}<option selected value="{{ p.id }}">{{ p.nick }}</option>{% endfor %}
+    </select>
+    <div class="roster-summary" aria-live="polite">{% for p in selected %}{{ display_name(p.id,p.nick) }}{{ "、" if not loop.last }}{% else %}尚未选择{% endfor %}</div>
+  </div>
+  <label>外部车手
+    <textarea name="{{ key }}" data-locked="{{ locked }}" rows="2" placeholder="每行一个昵称，也可用逗号分隔">{{ guests|join('\n') }}</textarea>
+  </label>
+  {% if locked %}<small>另有 {{ locked }} 名不可编辑的车手，将保留在本队。</small>{% endif %}
+{% endmacro %}
+{% macro roster_picker() %}
+  {% call member_dialog('roster-picker', '选择注册车手') %}
+    <input type="search" class="roster-search" placeholder="搜索昵称、UID{{ ' 或备注' if g.user.admin_role=='system' else '' }}" aria-label="搜索昵称、UID{{ ' 或备注' if g.user.admin_role=='system' else '' }}">
+    <div class="roster-tabs" role="group" aria-label="按队伍筛选">
+      <button type="button" class="small light" data-team="" aria-pressed="true">全部</button>
+      {% for team in team_ids %}
+        <button type="button" class="small light" data-team="{{ team }}" aria-pressed="false">{{ teams[team] }}</button>
+      {% endfor %}
+    </div>
+    <div class="roster-list">
+      {% for n in nicks %}
+        <label data-team="{{ n.team }}" data-nick="{{ n.nick }}" data-label="{{ display_name(n.id, n.nick) }}" data-uid="{{ n.uid }}">
+          <input type="checkbox" value="{{ n.id }}">
+          <span>{{ display_name(n.id, n.nick) }}<small>UID {{ n.uid }} · {{ teams[n.team] }}</small></span>
+        </label>
+      {% endfor %}
+      <p class="muted" hidden>没有符合条件的车手</p>
+    </div>
+    <div class="inline">
+      <strong aria-live="polite" data-count></strong>
+      <button type="button" data-apply>确认选择</button>
+    </div>
+  {% endcall %}
+{% endmacro %}

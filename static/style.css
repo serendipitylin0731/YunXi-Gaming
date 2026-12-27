@@ -1970,6 +1970,7 @@ button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white
   font-size: .9rem;
   color: var(--muted);
 }
+dialog#edit-match:has([data-roster]),
 dialog#roster-picker {
   width: min(760px, calc(100vw - 24px));
 }

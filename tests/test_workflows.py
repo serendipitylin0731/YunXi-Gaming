@@ -1857,6 +1857,30 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_edit_duel_rosters(self):
+        uid, viewer = self.person("12341002", "车手一", team=1)
+        other, _ = self.person("12341003", "车手二", team=2)
+        self.post(self.admin, "/matches", kind="duel", name="训练", roster0_ids=[uid],
+                  roster1="外援", start="2099-01-01T20:00", pool_mode="all")
+        path = "/matches/1"
+        self.assertNotIn('id="roster-picker"', viewer.get(path).get_data(as_text=True))
+        self.post(self.admin, path, action="add_set", lineup0=[0], lineup1=[0], category="个人竞速")
+        self.post(self.admin, path, action="add_game", stage=1, map=3, time0="1.10.01", time1="1.12.01")
+        for bad in ({"roster0": "", "roster1": "乙"}, {"roster0_ids": [uid], "roster1_ids": [uid]},
+                    {"roster0": "车手一", "roster1": "外援"}):
+            self.post(self.admin, path, action="edit_match", name="无效修改", **bad)
+            self.assertEqual(self.scalar("SELECT name FROM matches"), "训练")
+        self.post(self.admin, "/team/external", match=1, driver="外援", user=other)
+        self.post(self.admin, path, action="edit_match", roster0_ids=[other], roster1_ids=[uid])
+        self.assertEqual(json.loads(self.scalar("SELECT players FROM matches")), [["外援"], ["车手一"]])
+        self.post(self.admin, path, action="edit_match", roster0_ids=[other], roster1="新人")
+        self.assertEqual(json.loads(self.scalar("SELECT lineup FROM sets")), [["车手一"], ["外援"]])
+        self.assertEqual(self.scalar("SELECT user_id FROM match_drivers WHERE nick='车手一'"), uid)
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 2)
+        self.post(self.admin, path, action="set_winner", stage=1, winner=0)
+        self.post(self.admin, path, action="add_set", lineup0=[0], lineup1=[0], category="个人竞速")
+        self.assertEqual(json.loads(self.scalar("SELECT lineup FROM sets WHERE id=2")), [["外援"], ["新人"]])
+
     def test_match_info_editing(self):
         uid, recorder = self.person("12341002", "记分员", team=1)
         self.post(self.admin, "/matches", kind="duel", name="旧名称", roster0="甲",

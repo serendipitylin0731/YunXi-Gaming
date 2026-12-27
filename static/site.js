@@ -158,7 +158,9 @@ if (byId("kind")) {
     let message = "";
     const all = teams.flat();
     if (new Set(all).size !== all.length) message = "车手不能重复参赛，请检查注册及外部车手名单。";
-    else if (submitting && teams.some((team) => team.length < (duel ? 1 : 2)))
+    else if (submitting && teams.some((team, i) => duel
+      ? !team.length && !Number(raceForm.elements["roster" + i].dataset.locked)
+      : team.length < 2))
       message = duel ? "双方各需至少一名车手。" : "混战至少需要两名车手。";
     raceError.textContent = message;
     raceError.hidden = !message;
@@ -196,10 +198,21 @@ if (byId("kind")) {
   // Keep the list and its scroll position intact while toggling checkboxes.
   list.addEventListener("change", countDrivers);
   for (const button of raceForm.querySelectorAll("[data-roster]")) {
+    const key = button.dataset.roster;
+    const select = raceForm.elements[key + "_ids"];
+    const summary = button.closest(".roster-field").querySelector(".roster-summary");
+    const initial = select.cloneNode(true);
+    const caption = button.textContent;
+    const names = summary.textContent;
+    raceForm.addEventListener("reset", () => {
+      select.replaceChildren(...initial.cloneNode(true).children);
+      button.textContent = caption;
+      summary.textContent = names;
+      raceError.hidden = true;
+    });
     button.addEventListener("click", () => {
       trigger = button;
-      const key = button.dataset.roster;
-      target = raceForm.elements[key + "_ids"];
+      target = select;
       const selected = new Set(Array.from(target.selectedOptions, (o) => o.value));
       const other = new Set(key === "players" ? [] :
         rosterNames(key === "roster0" ? "roster1" : "roster0"));
@@ -253,9 +266,11 @@ if (byId("kind")) {
     if (!custom && picker?.open) picker.close();
   };
   byId("kind").addEventListener("change", syncKind);
-  byId("pool-mode").addEventListener("change", syncPool);
-  syncKind();
-  syncPool();
+  if (byId("pool-mode")) {
+    byId("pool-mode").addEventListener("change", syncPool);
+    syncKind();
+    syncPool();
+  }
 }
 for (const btn of document.querySelectorAll(".random-map")) {
   btn.addEventListener("click", () => {
