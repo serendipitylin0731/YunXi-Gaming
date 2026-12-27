@@ -95,6 +95,11 @@
     {% if game %}
       <input type="hidden" name="game" value="{{ game.id }}">
     {% endif %}
+    <div class="round-map">
+      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none,
+                   archived=game if game and game.map not in m.pool else none) }}
+      <button type="button" class="small light random-map">从图池抽图</button>
+    </div>
     {% if s.win_mode %}
     <fieldset class="round-winner">
       <legend>本局胜方</legend>
@@ -121,11 +126,6 @@
       {% endfor %}
     </div>
     {% endif %}
-    <div class="round-map">
-      {{ mapselect(pool, 'map', '小局赛道', game.map if game else none,
-                   archived=game if game and game.map not in m.pool else none) }}
-      <button type="button" class="small light random-map">从图池抽图</button>
-    </div>
     <h3>选手成绩</h3>
     <small>留空表示未上场，未完赛填「未完成」。</small>
     <div class="round-inputs round-times">
@@ -360,7 +360,7 @@
               </div>
               {% if editing %}
                 <details class="round-editor" id="edit-game-{{ r.id }}">
-                  <summary>更正小局</summary>
+                  <summary>更正小局<span class="editing-number"> · {{ "%02d"|format(loop.index) }}</span></summary>
                   {{ gameform(s,r) }}
                   <form method="post" data-confirm="确定删除本小局？">
                     {{ token() }}{{ act("remove_game") }}

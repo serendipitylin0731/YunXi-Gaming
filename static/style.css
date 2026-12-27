@@ -1714,8 +1714,8 @@ article.round-column {
   flex-basis: min(248px, 100%);
   border: 1px solid var(--focus);
 }
-.round-column:has(.round-editor[open]) .round-summary { display: none; }
-.round-column:has(.round-editor[open]) .round-cover { flex: none; min-height: 0; }
+.round-column:has(.round-editor[open]) .round-cover,
+.round-editor:not([open]) .editing-number { display: none; }
 .round-column .game-form, .round-editor > form[data-confirm] {
   padding: 0 12px 12px;
   gap: 8px;
@@ -1736,6 +1736,28 @@ article.round-column {
 }
 .round-map .track-trigger { white-space: normal; font-size: .84rem; }
 .round-map .track-selection { min-width: 0; overflow-wrap: anywhere; }
+.round-map .track-field:has(.track-trigger:not([hidden])) .track-label { display: none; }
+.round-map .track-trigger:has(.track-thumb:not([hidden])) {
+  position: relative;
+  isolation: isolate;
+  width: calc(100% + 24px);
+  margin-inline: -12px;
+  padding: 108px 12px 6px;
+  background: var(--paper);
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: .98rem;
+}
+.round-map .track-thumb {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 119px;
+  border-radius: 0;
+  z-index: -1;
+  mask-image: linear-gradient(to bottom, black 35%, #000b 60%, transparent 99%);
+}
 .round-editor .confirm-action { flex-wrap: wrap; }
 
 #track-dialog {
