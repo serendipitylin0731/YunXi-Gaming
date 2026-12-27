@@ -596,7 +596,7 @@ def routes(app):
         can_edit_match = m["state"] in ("live", "finished") and (
             admin() or m["owner"] == g.user["id"]
         )
-        ready = m["kind"] == "duel" and m["state"] == "live" and all(
+        ready = m["kind"] == "duel" and m["state"] in ("live", "finished") and all(
             s["winner"] is not None and s["games"] for s in stages
         )
         if m["state"] in ("pending", "rejected") and not can:
@@ -644,8 +644,6 @@ def routes(app):
                 edit_match(m, stages)
                 flash("比赛信息已更新。")
             elif action == "update_pool":
-                if m["state"] != "live":
-                    raise Invalid("只能修改进行中比赛的图池。")
                 run("UPDATE matches SET pool=? WHERE id=?", (read_pool(), key))
                 flash("比赛图池已更新，已记录的小局保持不变。")
             elif action == "finish":
@@ -675,7 +673,7 @@ def routes(app):
             else:
                 if action == "add_set":
                     if not ready:
-                        raise Invalid("仅可在比赛进行中且已记录的大局均已判胜时新增大局。")
+                        raise Invalid("请先记录已有大局的成绩并判胜。")
                     lineup, hp, win_mode = read_lineup(m)
                     mode = field("mode", "大局名称", optional=True) or f"第 {len(stages) + 1} 大局"
                     run(
@@ -696,8 +694,6 @@ def routes(app):
                             (lineup, hp, win_mode, sid),
                         )
                     elif action in ("add_game", "edit_game", "remove_game"):
-                        if action == "add_game" and stage["winner"] is not None:
-                            raise Invalid("该大局已结束，可更正已有记录。")
                         if action != "add_game":
                             gid = num(request.form.get("game"), "小局")
                             original = next((r for r in stage["games"] if r["id"] == gid), None)
@@ -766,11 +762,13 @@ def routes(app):
                     else:
                         abort(400)
                 if m["state"] == "finished":
-                    run(
-                        "UPDATE matches SET state='live',ranking=NULL WHERE id=?",
-                        (key,),
-                    )
-                    flash("更正已保存，请重新确认完赛以更新海报。")
+                    # Only an incomplete stage invalidates a manually confirmed result.
+                    if action == "add_set" or (action == "remove_game" and len(stage["games"]) == 1):
+                        run("UPDATE matches SET state='live',ranking=NULL WHERE id=?", (key,))
+                        flash("当前大局尚未完成，比赛已恢复进行中。请补录后重新完赛。")
+                    elif action in ("add_game", "edit_game", "remove_game", "rename_set"):
+                        decision = "大局胜方" if m["kind"] == "duel" else "最终排名"
+                        flash(f"战况已更新，已保留原{decision}，请核对。")
             anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
             return redirect(url_for("match_page", key=key, _anchor=anchor))
         warnings = []
@@ -801,7 +799,7 @@ def routes(app):
         mask_hidden_drivers(m, stages)
         catalog = ordered_maps()
         pool = [p for p in catalog if p["id"] in m["pool"]]
-        can_update_pool = can and m["state"] == "live"
+        can_update_pool = can and m["state"] in ("live", "finished")
         recorded = {game["map"] for stage in stages for game in stage["games"]}
         labels = m["sides"] if m["kind"] == "duel" else m["players"]
         order = m["ranking"] or sorted(range(len(overall)), key=lambda i: -overall[i])

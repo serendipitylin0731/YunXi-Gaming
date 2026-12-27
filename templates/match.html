@@ -373,7 +373,7 @@
                 <details class="round-editor" id="edit-game-{{ r.id }}">
                   <summary>更正小局<span class="editing-number"> · {{ "%02d"|format(loop.index) }}</span></summary>
                   {{ gameform(s,r) }}
-                  <form method="post" data-confirm="确定删除本小局？">
+                  <form method="post" data-confirm="{{ '删除后比赛将恢复进行中，需补录后重新完赛。确定删除？' if m.state=='finished' and s.games|length==1 else '确定删除本小局？' }}">
                     {{ token() }}{{ act("remove_game") }}
                     <input type="hidden" name="version" value="{{ version }}">
                     <input type="hidden" name="stage" value="{{ s.id }}">
@@ -384,9 +384,9 @@
               {% endif %}
             </article>
           {% endfor %}
-          {% if editing and s.winner is none %}
+          {% if editing %}
             <details class="round-editor round-column round-next" id="add-game-{{ s.id }}" {% if not s.games %}open{% endif %}>
-              <summary>＋ 添加第 {{ s.games|length + 1 }} 小局</summary>
+              <summary>＋ {{ '补录' if s.winner is not none or m.state=='finished' else '添加' }}第 {{ s.games|length + 1 }} 小局</summary>
               {{ gameform(s) }}
             </details>
           {% endif %}
@@ -445,7 +445,7 @@
       {% endif %}
     </section>
   {% endfor %}
-  {% set can_finish = stages and (can_add_stage or (editing and m.kind=="ffa")) %}
+  {% set can_finish = stages and ((can_add_stage and m.state=="live") or (editing and m.kind=="ffa")) %}
   {% if can_add_stage or can_finish %}
     <div class="inline">
       {% if can_add_stage %}{{ dialog_button('add-stage', '新增大局') }}{% endif %}
@@ -457,6 +457,7 @@
           {{ token() }}
           <input type="hidden" name="version" value="{{ version }}">
           {{ act("add_set") }}
+          {% if m.state=='finished' %}<p class="notice">新增大局后比赛将恢复进行中，记分并判胜后需重新完赛。</p>{% endif %}
           <label>
             大局名称（可选）<input name="mode" maxlength="80">
           </label>
@@ -490,7 +491,7 @@
             <p>最终大分　{{ m.sides[0] }} {{ overall[0] }} : {{ overall[1] }} {{ m.sides[1] }}</p>
             {% if overall[0] == overall[1] %}<p>双方大分相同，确认后将以平局结束。</p>{% endif %}
           {% endif %}
-          <button>{{ '确认大分并完赛' if m.kind=='duel' else '确认排名并完赛' }}</button>
+          <button>{{ '保存最终排名' if m.state=='finished' else '确认大分并完赛' if m.kind=='duel' else '确认排名并完赛' }}</button>
         </form>
       {% endcall %}
     {% endif %}

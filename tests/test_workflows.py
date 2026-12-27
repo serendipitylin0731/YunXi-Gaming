@@ -1957,8 +1957,43 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT map FROM games WHERE id=2"), 3)
         self.post(recorder, path, action="finish", pos0=1, pos1=2)
         self.post(self.admin, path, action="update_pool", pool=[1])
-        self.assertEqual(json.loads(self.scalar("SELECT pool FROM matches")), [2, 3])
-        self.assertNotIn("修改图池", self.admin.get(path).get_data(as_text=True))
+        self.assertEqual(json.loads(self.scalar("SELECT pool FROM matches")), [1])
+        self.assertIn("修改图池", recorder.get(path).get_data(as_text=True))
+        self.post(recorder, path, **game)
+        self.assertEqual(self.scalar("SELECT count(*) FROM games"), 3)
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        self.assertEqual(json.loads(self.scalar("SELECT ranking FROM matches")), [0, 1])
+        for gid in (3, 2, 1):
+            self.post(recorder, path, action="remove_game", stage=1, game=gid)
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
+        self.assertIsNone(self.scalar("SELECT ranking FROM matches"))
+
+    def test_finished_duel_corrections(self):
+        uid, recorder = self.person("12341002", "记分员", team=1)
+        self.post(self.admin, "/matches", kind="duel", name="训练", roster0_ids=[uid],
+                  roster1="乙", start="2099-01-01T20:00", pool_mode="all")
+        path = "/matches/1"
+        lineup = {"action": "add_set", "lineup0": [0], "lineup1": [0], "category": "个人竞速"}
+        game = {"action": "add_game", "stage": 1, "map": 3, "time0": "1.20.00", "score0": 1}
+        self.post(self.admin, path, **lineup)
+        self.post(self.admin, path, **game)
+        self.post(self.admin, path, action="set_winner", stage=1, winner=0)
+        self.post(self.admin, path, action="finish")
+        self.assertEqual(self.post(recorder, path, **game).status_code, 403)
+        self.post(self.admin, path, action="grant_recorder", user=uid)
+        page = recorder.get(path).get_data(as_text=True)
+        self.assertIn("补录第 2 小局", page)
+        self.assertNotIn("更正最终排名", page)
+        self.post(recorder, path, **game)
+        self.post(recorder, path, action="set_winner", stage=1, winner=1)
+        self.assertEqual(self.scalar("SELECT winner FROM sets"), 1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 2)
+        self.post(recorder, path, action="remove_game", stage=1, game=2)
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 1)
+        self.post(recorder, path, **lineup)
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 2)
 
     def test_match_recorder_permissions(self):
         _, host = self.person("12341002", "记分车手")
@@ -2468,12 +2503,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.post(viewer, path, action="finish").status_code, 403)
         self.post(recorder, path, action="finish")
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
-        self.assertNotIn('id="add-stage"', recorder.get(path).get_data(as_text=True))
-        self.post(recorder, path, action="add_set", lineup0=[0], lineup1=[0])
-        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 3)
+        self.assertIn('id="add-stage"', recorder.get(path).get_data(as_text=True))
+        self.assertNotIn('id="add-stage"', viewer.get(path).get_data(as_text=True))
         self.post(recorder, path, action="remove_set", stage=2)
-        self.assertIn("平局", recorder.get(path).get_data(as_text=True))
-        self.post(recorder, path, action="finish")
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 2)
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
         with patch.object(posters, "scoreboard", wraps=posters.scoreboard) as board:
             self.assertEqual(viewer.get(path + "/posters/summary.png").status_code, 200)
             self.assertIsNone(board.call_args.args[2])
@@ -2786,10 +2820,9 @@ class Workflows(unittest.TestCase):
             time0="2.09.22",
             time1="2.11.52",
         )
-        self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
-        self.assertEqual(host.get(gallery).status_code, 404)
-        self.assertEqual(host.get(f"{p}/posters/2.png").status_code, 404)
-        self.post(host, p, action="finish")
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        self.assertEqual(host.get(gallery).status_code, 200)
+        self.assertEqual(host.get(f"{p}/posters/2.png").status_code, 200)
         self.assertEqual(self.scalar("SELECT scores FROM games WHERE id=2"), "[9, 1]")
 
     def test_poster_refresh_is_system_only(self):
