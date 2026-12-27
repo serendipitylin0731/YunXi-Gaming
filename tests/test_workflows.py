@@ -2218,6 +2218,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         page = record("add_game", **game, damage0=5)
         self.assertIn("血量 0 / 3", page)
+        self.assertNotIn("扣血 · 局前", page)
+        self.assertIn('name="damage0"', page)
         self.assertIsNone(self.scalar("SELECT winner FROM sets"))
         record("lineup", scoring="points", **lineup)
         page = record("add_game", **game, damage0=1)

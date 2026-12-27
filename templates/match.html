@@ -158,7 +158,7 @@
         </label>
         {% if s.initial_hp %}
           <label class="damage-field">
-            <span>扣血 · 局前 {{ game.before_hp[i] if game else s.remaining_hp[i] }}</span>
+            <span>扣血</span>
             <input type="number" min="0" max="9999" name="damage{{ i }}" placeholder="0"
               aria-label="{{ driver_label(s.drivers[i]) }}扣血量" value="{{ game.damage[i] if game else '' }}">
           </label>
