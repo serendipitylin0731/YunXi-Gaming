@@ -2686,8 +2686,15 @@ class Workflows(unittest.TestCase):
         self.assertEqual(host.get(urls[0]).data, host.get(urls[0] + "&car=1&track=2").data)
         self.assertEqual(self.post(host, gallery, part="summary").status_code, 403)
         self.assertEqual(self.admin.get(gallery).get_data(as_text=True).count("重新生成"), 3)
-        self.assertEqual(self.post(self.admin, gallery, part="summary").status_code, 303)
+        with self.admin.session_transaction() as session:
+            csrf = session["csrf"]
+        response = self.admin.post(
+            gallery, data={"_csrf": csrf, "part": "summary"},
+            headers={"Accept": "application/json"},
+        )
+        self.assertEqual(response.status_code, 200)
         refreshed = host.get(gallery).get_data(as_text=True)
+        self.assertEqual(refreshed.count(response.json["src"]), 4)
         self.assertNotIn(urls[0], refreshed)
         self.assertIn(urls[1], refreshed)
         self.assertIn(urls[2], refreshed)

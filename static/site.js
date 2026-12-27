@@ -78,6 +78,41 @@ function randomIndex(length) {
   return sample[0] % length;
 }
 
+for (const form of document.querySelectorAll("[data-poster-refresh]")) {
+  const figure = form.closest(".poster");
+  const button = form.querySelector("button");
+  const error = form.querySelector('[role="alert"]');
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = "生成中…";
+    error.hidden = true;
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: new FormData(form),
+        redirect: "error",
+      });
+      if (!response.ok) throw new Error("Poster update failed");
+      const { src } = await response.json();
+      const current = figure.querySelector("img");
+      const next = new Image();
+      next.alt = current.alt;
+      next.src = src;
+      await next.decode();
+      current.replaceWith(next);
+      for (const link of figure.querySelectorAll("a")) link.href = src;
+    } catch {
+      error.hidden = false;
+    } finally {
+      button.textContent = "重新生成";
+      button.disabled = false;
+    }
+  });
+}
+
 function drawStatus(output, message, isError = false) {
   output.classList.toggle("error", isError);
   output.textContent = message;

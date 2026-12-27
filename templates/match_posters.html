@@ -17,9 +17,11 @@
             <span>下载<span class="poster-name">{{ report.name }}</span> PNG</span>
           </a>
           {% if system %}
-            <form method="post">
+            <form method="post" data-poster-refresh>
               {{ token() }}
-              <button class="light small" name="part" value="{{ part }}">重新生成</button>
+              <input type="hidden" name="part" value="{{ part }}">
+              <button class="light small">重新生成</button>
+              <small role="alert" class="error" hidden>海报更新失败，请重试。</small>
             </form>
           {% endif %}
           <a href="{{ src }}" target="_blank" rel="noopener">查看原图</a>

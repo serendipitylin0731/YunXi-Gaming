@@ -406,10 +406,13 @@ def refresh_artwork(key, part, reports):
     if not cars:
         cars = [i for i in range(len(REPORT_CARS)) if i != current["car"]]
     tracks = [i for i in range(current["count"]) if i != current["track"]]
+    car = choice(cars) if cars else current["car"]
+    track = choice(tracks) if tracks else 0
     run(
         "INSERT OR REPLACE INTO poster_artwork(match_id,part,car,track) VALUES(?,?,?,?)",
-        (key, part, choice(cars) if cars else current["car"], choice(tracks) if tracks else 0),
+        (key, part, car, track),
     )
+    return car, track
 
 
 def routes(app):
@@ -751,7 +754,9 @@ def routes(app):
             part = request.form.get("part")
             if part not in reports:
                 abort(404)
-            refresh_artwork(key, part, reports)
+            car, track = refresh_artwork(key, part, reports)
+            if request.accept_mimetypes.best == "application/json":
+                return {"src": url_for("race_poster", key=key, part=part, v=f"{car}-{track}")}
             return redirect(url_for("match_posters", key=key, _anchor=f"poster-{part}"), code=303)
         return render_template("match_posters.html", m=m, reports=reports, system=system)
 
