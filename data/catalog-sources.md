@@ -1,6 +1,6 @@
 # 赛道资料来源
 
-2026 年 12 月 10 日核对腾讯《QQ 飞车手游》赛道图鉴。其页面按数据数组倒序展示，首张为三星「荒墟日月」（ID 209）。`maps.json` 按官网顺序收录了当时全部 140 张地图的名称、星级与配图。`static/tracks` 下的 WebP 文件按官方 ID 命名。荒墟日月使用官方横幅，其余使用官方列表配图。[腾讯赛道图鉴](https://speedm.qq.com/web201712/map_list.shtml) · [图鉴数据](https://speedm.qq.com/zlkdatasys/data/map_list/list.json) · [荒墟日月详情](https://speedm.qq.com/zlkdatasys/data/maps/209.html)
+2026 年 12 月 10 日核对腾讯《QQ 飞车手游》赛道图鉴。其页面按数据数组倒序展示，首张为三星「荒墟日月」（ID 209）。`maps.json` 按官网顺序收录了当时全部 140 张地图的名称、星级与配图。`static/tracks` 下的 WebP 文件按官方 ID 命名。全部使用官方列表配图。[荒墟日月原图](https://game.gtimg.cn/images/speedm/zlkdatasys/images/image/20261117/17948784233171.png)不带详情页横幅左侧的蓝色蒙版。[腾讯赛道图鉴](https://speedm.qq.com/web201712/map_list.shtml) · [图鉴数据](https://speedm.qq.com/zlkdatasys/data/map_list/list.json) · [荒墟日月详情](https://speedm.qq.com/zlkdatasys/data/maps/209.html)
 
 ## 网页与战报赛车皮肤
 
