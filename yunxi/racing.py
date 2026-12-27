@@ -303,11 +303,9 @@ def routes(app):
                     names("roster1", registered_ids),
                 ]
                 all_names = players[0] + players[1]
-                target = num(request.form.get("target"), "大分目标", 1, 99)
             else:
                 players = names("players", registered_ids)
                 all_names = players
-                target = 1
             if (
                 len(all_names) < 2
                 or any(not p or len(p) > 30 for p in all_names)
@@ -335,7 +333,7 @@ def routes(app):
                     title,
                     start,
                     kind,
-                    target,
+                    0,  # Legacy NOT NULL column. Matches have no score limit.
                     json.dumps(sides),
                     json.dumps(players),
                     json.dumps(sorted(pool)),
@@ -368,6 +366,9 @@ def routes(app):
         m, stages, overall = snapshot(key)
         version = hashlib.sha256(json.dumps([m, stages]).encode()).hexdigest()
         can = editable(m)
+        ready = m["kind"] == "duel" and m["state"] == "live" and all(
+            s["winner"] is not None and s["games"] for s in stages
+        )
         if m["state"] in ("pending", "rejected") and not can:
             abort(403)
         if request.method == "POST":
@@ -408,20 +409,8 @@ def routes(app):
                 raise Invalid("赛况已更新，请核对最新记录后再提交。")
             elif action == "finish":
                 if m["kind"] == "duel":
-                    if (
-                        not stages
-                        or any(s["winner"] is None or not s["games"] for s in stages)
-                        or max(overall) != m["target"]
-                        or min(overall) >= m["target"]
-                    ):
-                        raise Invalid(
-                            "请完成每一大局的记分与判胜，直至一方先达到目标大分。"
-                        )
-                    winner = overall.index(max(overall))
-                    if stages[-1]["winner"] != winner:
-                        raise Invalid(
-                            "达到目标大分的大局须为最后一局，请检查各局判胜。"
-                        )
+                    if not stages or not ready:
+                        raise Invalid("请先完成所有大局的记分和判胜。")
                 else:
                     if not stages[0]["games"]:
                         raise Invalid("请先记录至少一局比赛。")
@@ -444,12 +433,8 @@ def routes(app):
                 flash("比赛已结束，战报海报已生成。")
             else:
                 if action == "add_set":
-                    if (
-                        m["kind"] != "duel"
-                        or any(s["winner"] is None for s in stages)
-                        or max(overall) >= m["target"]
-                    ):
-                        raise Invalid("请先判定已记录大局的胜方，并检查目标大分。")
+                    if not ready:
+                        raise Invalid("仅可在比赛进行中且已记录的大局均已判胜时新增大局。")
                     lineup, hp, win_mode = read_lineup(m)
                     mode = field("mode", "大局名称", optional=True) or f"第 {len(stages) + 1} 大局"
                     run(
@@ -561,6 +546,7 @@ def routes(app):
         return render_template(
             "match.html",
             m=m,
+            can_add_stage=can and ready,
             poster_cars=sample(range(len(REPORT_CARS)), len(REPORT_CARS)) if m["state"] == "finished" else (),
             poster_tracks=poster_tracks,
             stages=stages,

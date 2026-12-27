@@ -2119,7 +2119,7 @@ class Workflows(unittest.TestCase):
     def test_duel_first_set_after_match_creation(self):
         _, viewer = self.person("12341002", "观众", team=1)
         result = self.post(
-            self.admin, "/matches", kind="duel", name="先建比赛", target=2,
+            self.admin, "/matches", kind="duel", name="先建比赛",
             start="2099-01-01T20:00", pool_mode="custom", pool=[1, 2],
             roster0="甲、乙", roster1="丙、丁",
         )
@@ -2141,6 +2141,39 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 1)
         self.assertEqual(json.loads(self.scalar("SELECT lineup FROM sets")), [["乙"], ["丙"]])
         self.assertEqual(self.scalar("SELECT category FROM sets"), "个人竞速")
+
+    def test_duel_recorder_can_continue_or_finish_regardless_of_legacy_target(self):
+        uid, recorder = self.person("12341002", "记分员", team=1)
+        _, viewer = self.person("12341003", "观众", team=1)
+        self.assertNotIn('name="target"', self.admin.get("/matches/new").get_data(as_text=True))
+        self.post(self.admin, "/matches/new", kind="duel", name="自由大分",
+                  start="2099-01-01T20:00", pool_mode="all", roster0="甲", roster1="乙")
+        path = "/matches/1"
+        self.db.execute("UPDATE matches SET target=1")
+        self.post(self.admin, path, action="grant_recorder", user=uid)
+        for stage, winner in enumerate((0, 0, 1), 1):
+            self.post(recorder, path, action="add_set", lineup0=[0], lineup1=[0])
+            self.post(recorder, path, action="add_game", stage=stage, map=1,
+                      score0=2, score1=1, time0="2.11.52", time1="2.12.53")
+            self.post(recorder, path, action="finish")
+            self.assertEqual(self.scalar("SELECT state FROM matches"), "live")
+            self.post(recorder, path, action="set_winner", stage=stage, winner=winner)
+            page = recorder.get(path).get_data(as_text=True)
+            self.assertIn('id="add-stage"', page)
+            self.assertIn('id="finish-match"', page)
+            self.assertNotIn("大分抢", page)
+        self.assertEqual(self.post(viewer, path, action="finish").status_code, 403)
+        self.post(recorder, path, action="finish")
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        self.assertNotIn('id="add-stage"', recorder.get(path).get_data(as_text=True))
+        self.post(recorder, path, action="add_set", lineup0=[0], lineup1=[0])
+        self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 3)
+        self.post(recorder, path, action="remove_set", stage=2)
+        self.assertIn("平局", recorder.get(path).get_data(as_text=True))
+        self.post(recorder, path, action="finish")
+        with patch.object(posters, "scoreboard", wraps=posters.scoreboard) as board:
+            self.assertEqual(viewer.get(path + "/posters/summary.png").status_code, 200)
+            self.assertIsNone(board.call_args.args[2])
 
     def test_duel_disallows_shared_drivers(self):
         for rosters in (

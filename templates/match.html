@@ -143,7 +143,7 @@
   {% endcall %}
   <section class="scoreboard">
     {% if m.kind=="duel" %}
-      <div class="eyebrow">双方对战 · 大分抢 {{ m.target }}</div>
+      <div class="eyebrow">双方对战 · {{ "最终大分" if m.state=="finished" else "当前大分" }}</div>
       <div class="versus">
         <div>
           <h2>{{ m.sides[0] }}</h2>
@@ -373,8 +373,7 @@
       {% endif %}
     </section>
   {% endfor %}
-  {% set can_add_stage = editing and m.kind=="duel" and overall|max<m.target and (not stages or stages[-1].winner is not none) %}
-  {% set can_finish = editing and stages and (m.kind=="ffa" or (m.state!="finished" and overall|max==m.target and stages[-1].winner is not none)) %}
+  {% set can_finish = stages and (can_add_stage or (editing and m.kind=="ffa")) %}
   {% if can_add_stage or can_finish %}
     <div class="inline">
       {% if can_add_stage %}{{ dialog_button('add-stage', '新增大局') }}{% endif %}
@@ -415,6 +414,9 @@
                 </label>
               {% endfor %}
             </div>
+          {% else %}
+            <p>最终大分　{{ m.sides[0] }} {{ overall[0] }} : {{ overall[1] }} {{ m.sides[1] }}</p>
+            {% if overall[0] == overall[1] %}<p>双方大分相同，确认后将以平局结束。</p>{% endif %}
           {% endif %}
           <button>{{ '确认大分并生成战报' if m.kind=='duel' else '确认排名并生成海报' }}</button>
         </form>

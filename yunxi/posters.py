@@ -350,7 +350,10 @@ def poster(m, stages, scores, stage, *, car=None, track=None):
     elif m["kind"] == "duel":
         title, detail = "总战报", f"双方对战   /   {len(stages)} 大局"
         body = overview(m, stages)
-        bar = scoreboard(m, scores, scores.index(max(scores)))
+        tied = scores[0] == scores[1]
+        if tied:
+            detail += "   /   平局"
+        bar = scoreboard(m, scores, None if tied else scores.index(max(scores)))
     else:
         stage = stages[0]
         title = "个人总分"
