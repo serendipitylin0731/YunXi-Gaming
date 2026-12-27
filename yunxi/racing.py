@@ -4,13 +4,25 @@ import re
 import unicodedata
 from random import sample
 
-from flask import Response, abort, flash, g, redirect, render_template, request, url_for
+from flask import (
+    Response,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from .core import (
     Invalid,
     admin,
+    centiseconds,
     date_input,
     field,
+    format_time,
     get,
     member,
     num,
@@ -20,9 +32,10 @@ from .core import (
     rows,
     run,
     timing,
+    valid_time,
 )
 from .posters import REPORT_CARS, poster, poster_tracks
-from .records import CATEGORIES, sync_times
+from .records import CATEGORIES, TEAM_ALLOWANCE, city_limit, city_results, sync_times
 
 
 def category(mode):
@@ -155,6 +168,34 @@ def apply_health(stage):
         game["team_hp"] = [sum(hp[:split]), sum(hp[split:])]
     stage["remaining_hp"] = hp
     stage["totals"] = [sum(hp[:split]), sum(hp[split:])]
+
+
+def city_warnings(mid, map_id, stage, results):
+    """Compare with the pre-edit limit, including the round being corrected."""
+    category = stage["category"]
+    if category not in ("个人竞速", "组队竞速") or not one(
+        "SELECT 1 FROM maps WHERE id=? AND name='11城'", (map_id,)
+    ):
+        return []
+    drivers = dict(rows(
+        """SELECT d.nick,u.id FROM match_drivers d JOIN visible_users u ON u.id=d.user_id
+           WHERE d.match_id=? AND u.status='approved'""", (mid,)
+    ))
+    alerts = []
+    allowance = TEAM_ALLOWANCE if category == "组队竞速" else 0
+    for nick, time in zip(stage["drivers"], results):
+        if nick not in drivers or not valid_time(time):
+            continue
+        uid = drivers[nick]
+        city = city_results(uid)
+        if not valid_time(city["personal"]):
+            continue
+        limit, _ = city_limit(city)
+        actual = centiseconds(time)
+        if actual + allowance < limit:
+            alerts.append((uid, city["personal"], time, category,
+                           format_time(actual + allowance)))
+    return alerts
 
 
 def read_times(drivers):
@@ -512,6 +553,7 @@ def routes(app):
                             if map_id not in m["pool"]:
                                 raise Invalid("该赛道不在本场图池内。")
                             results = read_times(stage["drivers"])
+                            alerts = city_warnings(key, map_id, stage, results)
                             times = json.dumps(results)
                             damage = read_damage(results) if stage["initial_hp"] else None
                             scores = json.dumps(read_scores(stage, m["kind"] == "duel", results))
@@ -526,6 +568,8 @@ def routes(app):
                                     (map_id, scores, times, damage, gid),
                                 )
                             sync_times(g.db, gid, stage["drivers"], results)
+                            if alerts:
+                                session["city_warning"] = (g.user["id"], key, alerts)
                         if action == "remove_game" and len(stage["games"]) == 1:
                             run(
                                 "UPDATE sets SET winner=NULL,lineup=coalesce(lineup,?) WHERE id=?",
@@ -570,6 +614,14 @@ def routes(app):
                     flash("更正已保存，请重新确认完赛以更新海报。")
             anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
             return redirect(url_for("match_page", key=key, _anchor=anchor))
+        warnings = []
+        notice = session.pop("city_warning", None)
+        if notice and can and notice[:2] == (g.user["id"], key):
+            for uid, reported, actual, kind, bound in notice[2]:
+                driver = one("SELECT nick FROM visible_users WHERE id=?", (uid,))
+                if driver:
+                    diff = (centiseconds(reported) - centiseconds(actual)) / 100
+                    warnings.append((uid, driver["nick"], reported, actual, kind, bound, f"{diff:.2f}"))
         saved = {}
         if can and m["kind"] == "duel":
             for row in rows(
@@ -601,6 +653,7 @@ def routes(app):
             m=m,
             can_add_stage=can and ready,
             saved=saved,
+            warnings=warnings,
             scoring_mode=scoring_mode,
             poster_cars=sample(range(len(REPORT_CARS)), len(REPORT_CARS)) if m["state"] == "finished" else (),
             poster_tracks=poster_tracks,

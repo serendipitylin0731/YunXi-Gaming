@@ -66,6 +66,8 @@ document.addEventListener("click", (event) => {
   }
 });
 
+byId("city-warning")?.showModal();
+
 function randomIndex(length) {
   const space = 2 ** 32;
   const limit = space - (space % length);

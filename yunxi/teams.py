@@ -11,7 +11,6 @@ from .core import (
     TEAM_IDS,
     Invalid,
     admin,
-    centiseconds,
     field,
     format_time,
     get,
@@ -26,7 +25,7 @@ from .core import (
     valid_time,
 )
 from .racing import snapshot
-from .records import RESULTS
+from .records import RESULTS, city_limit, city_results
 
 
 def validate_uid(uid):
@@ -82,18 +81,6 @@ def can_remove(target):
         target["role"] == "member"
         or (g.user["role"] == "captain" and target["role"] == "examiner")
     )
-
-
-def city_limit(city):
-    limits = []
-    for key, label, allowance in (
-        ("personal", "上次申报", 0),
-        ("solo", "个人竞速最佳", 0),
-        ("team", "组队竞速最佳加 1.50 秒", 150),
-    ):
-        if valid_time(city[key]):
-            limits.append((centiseconds(city[key]) + allowance, label))
-    return min(limits, default=(None, None))
 
 
 def replace_password(target):
@@ -262,17 +249,6 @@ def manage_member(action, me):
         set_team(target, dest, "member")
     else:
         abort(400)
-
-
-def city_results(uid):
-    return one(
-        f"""SELECT min(time) AS best,
-            min(CASE WHEN category='自报' THEN time END) AS personal,
-            min(CASE WHEN category='个人竞速' THEN time END) AS solo,
-            min(CASE WHEN category='组队竞速' THEN time END) AS team
-            FROM ({RESULTS}) WHERE uid=? AND map=(SELECT id FROM maps WHERE name='11城')""",
-        (uid,),
-    )
 
 
 def save_city(uid):

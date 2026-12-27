@@ -189,6 +189,41 @@ class Workflows(unittest.TestCase):
             )
             self.assertEqual(client.get("/team").location, "/login")
 
+    def test_city_warning_only_for_recorder_when_limit_drops(self):
+        uid, driver = self.person("12341002", "参赛车手", team=1)
+        rid, recorder = self.person("12341003", "记分员", team=1)
+        track = self.scalar("SELECT id FROM maps WHERE name='11城'")
+        for mid, category in enumerate(("组队竞速", "个人竞速", "其他", "计时"), 1):
+            self.post(self.admin, "/matches", kind="ffa", name="练习", category=category,
+                      start="2099-01-01T12:00", mode="测试", players_ids=[uid, rid],
+                      players="外援", pool_mode="all")
+            path = f"/matches/{mid}"
+            self.post(self.admin, path, action="grant_recorder", user=rid)
+            fields = dict(action="add_game", stage=mid, map=track, time2="0.59.00")
+            def record(**values):
+                self.post(recorder, path, **(fields | values))
+                return recorder.get(path).get_data(as_text=True)
+
+            marker = 'id="city-warning"'
+            if mid == 1:
+                self.assertNotIn(marker, record(time0="1.31.50", time1="未完成"))
+                page = record(time0="1.31.49", time1="1.31.00")
+                self.assertEqual(page.count(marker), 1)
+                modal = page.split(marker)[1].split("</dialog>")[0]
+                for text in ("参赛车手", "记分员", "1.32.00", "0.51 秒", "1.31.99"):
+                    self.assertIn(text, modal)
+                self.assertNotIn("外援", modal)
+                for client in (recorder, driver, self.admin):
+                    self.assertNotIn(marker, client.get(path).get_data(as_text=True))
+                self.assertNotIn(marker, record(time0="1.31.49"))
+                self.assertIn(marker, record(action="edit_game", game=2, time0="1.31.10"))
+            elif mid == 2:
+                self.assertIn(marker, record(time0="1.31.59"))
+                self.assertNotIn(marker, record(time0="1.31.89"))
+            else:
+                self.assertNotIn(marker, record(time0="1.25.00"))
+        self.assertEqual(self.scalar("SELECT city FROM users WHERE id=?", uid), "1.32.00")
+
     def test_city_report_limits(self):
         track = self.scalar("SELECT id FROM maps WHERE name='11城'")
         query = "SELECT time FROM personal_times WHERE user_id=1 AND map=?"
@@ -197,7 +232,7 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, "/account", action="city", city="1.32.00")
         self.assertEqual(self.scalar(query, track), "1.31.99")
         for n, category, result, limit, over in (
-            (1, "组队竞速", "0.59.75", "1.01.25", "1.01.26"),
+            (1, "组队竞速", "0.59.75", "1.00.25", "1.00.26"),
             (2, "个人竞速", "1.00.12", "1.00.12", "1.00.13"),
         ):
             self.post(

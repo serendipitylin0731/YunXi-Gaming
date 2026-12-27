@@ -2,7 +2,7 @@ import json
 
 from flask import abort, render_template
 
-from .core import get, ordered_maps, rows
+from .core import centiseconds, get, one, ordered_maps, rows, valid_time
 
 CATEGORIES = ("计时", "个人竞速", "组队竞速", "其他")
 
@@ -81,6 +81,32 @@ RESULTS = """
     SELECT p.user_id,u.nick,p.map,p.time,'自报','',0,0
     FROM personal_times p JOIN users u ON u.id=p.user_id
 """
+
+
+TEAM_ALLOWANCE = 50  # hundredths of a second
+
+
+def city_results(uid):
+    return one(
+        f"""SELECT min(time) AS best,
+            min(CASE WHEN category='自报' THEN time END) AS personal,
+            min(CASE WHEN category='个人竞速' THEN time END) AS solo,
+            min(CASE WHEN category='组队竞速' THEN time END) AS team
+            FROM ({RESULTS}) WHERE uid=? AND map=(SELECT id FROM maps WHERE name='11城')""",
+        (uid,),
+    )
+
+
+def city_limit(city):
+    limits = []
+    for key, label, allowance in (
+        ("personal", "上次申报", 0),
+        ("solo", "个人竞速最佳", 0),
+        ("team", f"组队竞速最佳加 {TEAM_ALLOWANCE / 100:.2f} 秒", TEAM_ALLOWANCE),
+    ):
+        if valid_time(city[key]):
+            limits.append((centiseconds(city[key]) + allowance, label))
+    return min(limits, default=(None, None))
 
 
 def routes(app):

@@ -38,7 +38,7 @@
           {{ act('city') }}
           <label>自报成绩{{ timeinput('city',city.personal) }}</label>
           {% if bound %}<small>本次用时不得超过 <b class="digits">{{ bound }}</b>（{{ reason }}）。</small>{% endif %}
-          <small>自报用时不能超过上次申报、个人竞速最佳或组队竞速最佳加 1.50 秒。没有纪录的项目不参与限制。</small>
+          <small>自报用时不能超过上次申报、个人竞速最佳或组队竞速最佳加 0.50 秒。没有纪录的项目不参与限制。</small>
           <button>保存成绩</button>
         </form>
       </section>

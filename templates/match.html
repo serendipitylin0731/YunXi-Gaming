@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog with context %}
+{% from 'ui.html' import head,token,act,badge,result_category,empty,dialog_button,form_dialog,member_dialog with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}比赛详情{% endblock %}
 {% macro report(part, name, stage=none, index=0) %}
@@ -170,6 +170,19 @@
   </form>
 {% endmacro %}
 {% block content %}
+  {% if warnings %}
+    {% call member_dialog('city-warning', '11 城成绩疑似虚报') %}
+      <p>小局已保存。以下车手的自报用时超过实战允许的上限，请核实。</p>
+      {% for uid,nick,reported,actual,kind,bound,diff in warnings %}
+        <section class="panel">
+          <strong>{{ display_name(uid, nick) }}</strong>
+          <div class="city-best"><span>自报 <b class="digits">{{ reported }}</b></span>
+            <span>{{ kind }} <b class="digits">{{ actual }}</b></span></div>
+          <small>实战快 {{ diff }} 秒，自报用时最多为 {{ bound }}。</small>
+        </section>
+      {% endfor %}
+    {% endcall %}
+  {% endif %}
   {% call head(m.name,('双方对战' if m.kind=='duel' else '多人混战')~' · '~m.start[:16]|replace('T',' ')) %}
     <div class="inline">
       {{ badge(states[m.state]) }}
