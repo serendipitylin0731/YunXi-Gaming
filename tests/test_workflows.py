@@ -1857,6 +1857,50 @@ class Workflows(unittest.TestCase):
         self.assertIn("登录后可见的作业", self.admin.get("/").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/media/{private}").headers["Cache-Control"], "no-store")
 
+    def test_match_info_editing(self):
+        uid, recorder = self.person("12341002", "记分员", team=1)
+        self.post(self.admin, "/matches", kind="duel", name="旧名称", roster0="甲",
+                  roster1="乙", start="2099-01-01T20:00", pool_mode="all")
+        path = "/matches/1"
+        self.post(self.admin, path, action="grant_recorder", user=uid)
+        info = dict(action="edit_match", name="冬季赛", start="2099-02-01T18:15",
+                    side0="竞速组", side1="娱乐组")
+        self.assertNotIn("编辑比赛", recorder.get(path).get_data(as_text=True))
+        self.assertEqual(self.post(recorder, path, **info).status_code, 403)
+        for invalid in (dict(name=" "), dict(version="expired"), dict(start="bad"), dict(side1="")):
+            self.post(self.admin, path, **(info | invalid))
+            self.assertEqual(self.scalar("SELECT name FROM matches"), "旧名称")
+        self.post(self.admin, path, **info)
+        page = recorder.get(path).get_data(as_text=True)
+        for value in ("冬季赛", "2099-02-01 18:15", "竞速组", "娱乐组"):
+            self.assertIn(value, page)
+        self.post(self.admin, path, action="add_set", lineup0=[0], lineup1=[0], category="个人竞速")
+        self.post(self.admin, path, action="add_game", stage=1, map=3, time0="1.10.52")
+        self.post(self.admin, path, action="set_winner", stage=1, winner=0)
+        self.post(self.admin, path, action="finish")
+        before = self.admin.get(path + "/posters").get_data(as_text=True)
+        src = re.search(r'<img [^>]+src="([^"]+/posters/1.png[^"]+)"', before)[1]
+        self.post(self.admin, path, **(info | dict(start="2099-03-01T16:00", name="决赛")))
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+        self.assertEqual(self.scalar("SELECT winner FROM sets"), 0)
+        self.assertIn("1.10.52", self.scalar("SELECT times FROM games"))
+        after = self.admin.get(path + "/posters").get_data(as_text=True)
+        self.assertIn(src, after)
+        self.assertIn("决赛", after)
+        self.assertIn("决赛", recorder.get("/matches").get_data(as_text=True))
+
+    def test_finished_ffa_info_editing(self):
+        self.post(self.admin, "/matches", kind="ffa", name="混战", mode="计时", players="甲、乙",
+                  start="2099-01-01T20:00", pool_mode="all")
+        path = "/matches/1"
+        self.post(self.admin, path, action="add_game", stage=1, map=3, time0="1.10.52")
+        self.post(self.admin, path, action="finish", pos0=2, pos1=1)
+        self.post(self.admin, path, action="edit_match", name="新混战", mode="个人挑战")
+        self.assertEqual(self.scalar("SELECT mode FROM sets"), "个人挑战")
+        self.assertEqual(self.scalar("SELECT category FROM sets"), "计时")
+        self.assertEqual(self.scalar("SELECT ranking FROM matches"), "[1, 0]")
+        self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
+
     def test_live_match_pool_updates(self):
         uid, recorder = self.person("12341002", "记分员", team=1)
         self.post(self.admin, "/matches", kind="ffa", name="图池测试", mode="竞速",

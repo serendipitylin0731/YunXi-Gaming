@@ -415,6 +415,32 @@ def refresh_artwork(key, part, reports):
     return car, track
 
 
+def edit_match(m, stages):
+    title = field("name", "比赛名称") if "name" in request.form else m["name"]
+    start = date_input("start") if "start" in request.form else m["start"]
+    sides = list(m["sides"])
+    mode = m["mode"]
+    if m["kind"] == "duel":
+        for i in range(2):
+            if f"side{i}" in request.form:
+                sides[i] = field(f"side{i}", "队名", 30)
+    elif "mode" in request.form:
+        mode = field("mode", "模式名称")
+        run("UPDATE sets SET mode=? WHERE match=?", (mode, m["id"]))
+
+    # The initial artwork is seeded by the original start time.
+    if start != m["start"] and m["state"] == "finished":
+        g.db.executemany(
+            "INSERT OR IGNORE INTO poster_artwork(match_id,part,car,track) VALUES(?,?,?,?)",
+            [(m["id"], part, art["car"], art["track"])
+             for part, art in report_parts(m, stages).items()],
+        )
+    run(
+        "UPDATE matches SET name=?,start=?,sides=?,mode=? WHERE id=?",
+        (title, start, json.dumps(sides), mode, m["id"]),
+    )
+
+
 def routes(app):
     @app.get("/matches")
     def matches_page():
@@ -504,6 +530,9 @@ def routes(app):
         m, stages, overall = snapshot(key)
         version = hashlib.sha256(json.dumps([m, stages]).encode()).hexdigest()
         can = editable(m)
+        can_edit_match = m["state"] in ("live", "finished") and (
+            admin() or m["owner"] == g.user["id"]
+        )
         ready = m["kind"] == "duel" and m["state"] == "live" and all(
             s["winner"] is not None and s["games"] for s in stages
         )
@@ -514,6 +543,8 @@ def routes(app):
             if not can:
                 abort(403)
             action = request.form.get("action")
+            if action == "edit_match" and not can_edit_match:
+                abort(403)
             if action in ("grant_recorder", "revoke_recorder"):
                 update_recorder(m, action)
                 return redirect(
@@ -546,6 +577,9 @@ def routes(app):
                 raise Invalid("当前比赛无法记分。")
             elif request.form.get("version") != version:
                 raise Invalid("赛况已更新，请核对最新记录后再提交。")
+            elif action == "edit_match":
+                edit_match(m, stages)
+                flash("比赛信息已更新。")
             elif action == "update_pool":
                 if m["state"] != "live":
                     raise Invalid("只能修改进行中比赛的图池。")
@@ -734,6 +768,7 @@ def routes(app):
             version=version,
             pool=pool,
             can_update_pool=can_update_pool,
+            can_edit_match=can_edit_match,
             picker_maps=catalog if can_update_pool else [
                 p for p in catalog if p["id"] in m["pool"] or p["id"] in recorded
             ],
