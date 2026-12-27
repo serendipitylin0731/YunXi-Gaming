@@ -37,7 +37,7 @@
         {% for n in (0,1) %}
           <div class="stack">
             <label>
-              {{'A' if n==0 else 'B'}} 队名称（可选）<input name="side{{ n }}" maxlength="30">
+              队伍名称（可选）<input name="side{{ n }}" placeholder="{{ default_sides[n] }}" maxlength="30">
             </label>
             {{ roster('roster'~n) }}
           </div>

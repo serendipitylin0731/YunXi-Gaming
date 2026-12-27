@@ -172,12 +172,9 @@ def scoreboard(match, totals, winner):
     for i, (side, color) in enumerate(zip(match["sides"], TEAM)):
         x = 0 if not i else w - 12
         ImageDraw.Draw(bar).rectangle((x, 0, x + 12, h), color)
-        pos = 54 if not i else w - 136
-        slash(bar, pos, 38, 82, 66, color, 17)
-        label(bar, pos + 41, 71, "AB"[i], 45, 64, NIGHT, "center", italic=True)
-        pos = 165 if not i else w - 165
+        pos = 56 if not i else w - 56
         align = "left" if not i else "right"
-        label(bar, pos, 70, side, 51, 393, WHITE, align, italic=True)
+        label(bar, pos, 70, side, 51, 500, WHITE, align, italic=True)
         if i == winner:
             left = 577 if not i else w - 677
             slash(bar, left, 48, 100, 46, GOLD, 14)
@@ -206,11 +203,11 @@ def track_card(game, number, height, stars_y):
     return card
 
 
-def round_card(game, number):
+def round_card(game, number, sides):
     card = track_card(game, number, CARD_H, 288)
     if "round_winner" in game:
         side = game["round_winner"]
-        label(card, 150, 422, f"{'AB'[side]} 胜", 52, 224, TEAM[side], "center", italic=True)
+        label(card, 150, 422, f"{sides[side]} 胜", 52, 274, TEAM[side], "center", italic=True)
     else:
         scores = game.get("cumulative", game["scores"])
         for side, color in enumerate(TEAM):
@@ -238,12 +235,12 @@ def individual_card(game, number, drivers, height):
 
 def row_sizes(count):
     """Keep short sets on one line and balance long sets without losing the order."""
-    rows = 1 if count <= 6 else max(2, ceil(count / 10))
+    rows = 1 if count <= 9 else max(2, ceil(count / 10))
     size, extra = divmod(count, rows)
     return [size + 1] * extra + [size] * (rows - extra)
 
 
-def stage_grid(stage, drivers=None):
+def stage_grid(stage, drivers=None, *, sides=None):
     games = stage["games"]
     sizes = row_sizes(len(games))
     cols = max(sizes[0], 2 if drivers else 1)
@@ -262,7 +259,7 @@ def stage_grid(stage, drivers=None):
             if drivers:
                 card = individual_card(game, i + 1, drivers, card_height)
             else:
-                card = round_card(game, i + 1)
+                card = round_card(game, i + 1, sides)
             grid.paste(card, (x, row * (card_height + GAP)))
             x += CARD_W + GAP
             i += 1
@@ -345,7 +342,7 @@ def poster(m, stages, scores, stage, *, car=None, track=None):
         else:
             mode = "小局积分"
         detail = f"{stage_name(stage, number)}  /  {mode}  /  {len(stage['games'])} 局"
-        body = stage_grid(stage)
+        body = stage_grid(stage, sides=m["sides"])
         bar = scoreboard(m, stage["totals"], stage["winner"])
     elif m["kind"] == "duel":
         title, detail = "总战报", f"双方对战   /   {len(stages)} 大局"

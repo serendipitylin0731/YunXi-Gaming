@@ -2495,7 +2495,7 @@ class Workflows(unittest.TestCase):
 
     def test_duel_poster_row_sizes(self):
         for count, expected in [
-            (1, [1]), (6, [6]), (7, [4, 3]), (15, [8, 7]),
+            (1, [1]), (6, [6]), (7, [7]), (9, [9]), (10, [5, 5]), (15, [8, 7]),
             (18, [9, 9]), (20, [10, 10]), (21, [7, 7, 7]),
         ]:
             self.assertEqual(row_sizes(count), expected)
@@ -2503,9 +2503,9 @@ class Workflows(unittest.TestCase):
     def test_win_card_shows_only_winner_below_track_name(self):
         game = dict(self.db.execute("SELECT name, stars, image FROM maps LIMIT 1").fetchone())
         game["cumulative"] = [8, 7]
-        for side, result in enumerate(("A 胜", "B 胜")):
+        for side, result in enumerate(("竞速组 胜", "娱乐组 胜")):
             with patch("yunxi.posters.label") as draw:
-                round_card({**game, "round_winner": side, "scores": [1 - side, side]}, 15)
+                round_card({**game, "round_winner": side, "scores": [1 - side, side]}, 15, ["竞速组", "娱乐组"])
             labels = [(call.args[3], call.args[2]) for call in draw.call_args_list]
             self.assertEqual([text for text, _ in labels], [
                 "R 15", "★" * game["stars"], game["name"], result,
@@ -2517,7 +2517,7 @@ class Workflows(unittest.TestCase):
         self.post(
             self.admin, "/matches", kind="duel", name="车队练习", target=2,
             start="2099-01-01T20:00", pool_mode="all", roster0_ids=[1],
-            roster0="替补", roster1="车手甲、车手乙",
+            roster0="替补", roster1="车手甲、车手乙", side0="竞速组", side1="娱乐组",
         )
         path = "/matches/1"
         for stage, count, winner in [(1, 1, 0), (2, 2, 1), (3, 15, 0)]:
@@ -2551,12 +2551,14 @@ class Workflows(unittest.TestCase):
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "胜局制", "B 胜", "累计伤害", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
         for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
             self.assertNotIn(value, content)
             self.assertIn(value, page)
+        self.assertNotIn("A", labels)
+        self.assertNotIn("B", labels)
         self.assertNotIn("队务", content)
         self.assertNotIn("替补", content)
 

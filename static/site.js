@@ -213,7 +213,8 @@ if (byId("kind")) {
         box.disabled = !box.checked && other.has(name);
         label.title = box.disabled ? "已在对方名单中" : "";
       }
-      const side = key === "roster0" ? "A 队" : key === "roster1" ? "B 队" : "多人混战";
+      const teamName = raceForm.elements[key.replace("roster", "side")];
+      const side = key === "players" ? "多人混战" : teamName.value.trim() || teamName.placeholder;
       picker.querySelector("h2").textContent = side + " · 选择注册车手";
       query.clear();
       selectTeam(tabs[0]);

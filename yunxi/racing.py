@@ -37,6 +37,8 @@ from .core import (
 from .posters import REPORT_CARS, poster, poster_tracks
 from .records import CATEGORIES, TEAM_ALLOWANCE, city_limit, city_results, sync_times
 
+DEFAULT_SIDES = ("蓝队", "红队")
+
 
 def category(mode):
     value = request.form.get("category", mode if mode in CATEGORIES else "其他")
@@ -263,6 +265,10 @@ def snapshot(mid):
     for k in ("players", "sides", "pool", "ranking"):
         if m[k]:
             m[k] = json.loads(m[k])
+    if m["kind"] == "duel":
+        for i, old in enumerate(("A 队", "B 队")):
+            if m["sides"][i] == old:
+                m["sides"][i] = DEFAULT_SIDES[i]
     stages = stage_data(mid)
     width = 2 if m["kind"] == "duel" else len(m["players"])
     overall = [0] * width
@@ -392,8 +398,8 @@ def routes(app):
             sides = []
             if kind == "duel":
                 sides = [
-                    field("side0", "队名", 30, True) or "A 队",
-                    field("side1", "队名", 30, True) or "B 队",
+                    field("side0", "队名", 30, True) or DEFAULT_SIDES[0],
+                    field("side1", "队名", 30, True) or DEFAULT_SIDES[1],
                 ]
                 players = [
                     names("roster0", registered_ids),
@@ -445,6 +451,7 @@ def routes(app):
             return redirect(url_for("match_page", key=mid))
         return render_template(
             "new_match.html",
+            default_sides=DEFAULT_SIDES,
             maps=ordered_maps(),
             nicks=rows(
                 "SELECT id,uid,nick,team FROM visible_users WHERE status='approved' ORDER BY nick,id"
