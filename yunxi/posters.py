@@ -186,14 +186,11 @@ def scoreboard(match, totals, winner):
 
 
 def track_card(game, number, height, stars_y):
-    card = track_image(game["image"], (CARD_W, height))
-    # Leave the middle of the track clear, fading to solid navy behind the scores.
-    stops = [155, 0, 0, 42, 130, 200, 240, 255]
-    if height != CARD_H:
-        stops = [155, 0, 0, 72, 165, 218, 233, 240, 248, 255]
-    mask = Image.new("L", (1, len(stops)))
-    mask.putdata(stops)
-    card.paste(NIGHT, (0, 0, CARD_W, height), mask.resize(card.size, Image.Resampling.BILINEAR))
+    # Keep the crop fixed as the results area grows with the number of drivers.
+    card = Image.new("RGB", (CARD_W, height), NIGHT)
+    scene = track_image(game["image"], (CARD_W, stars_y + 30))
+    fade_bottom(scene, 146, NIGHT)
+    card.paste(scene)
     slash(card, -20, 0, 120, 54, "#0d1b33", 17)
     slash(card, 88, 0, 24, 54, BLUE, 17)
     label(card, 14, 27, f"R {number:02}", 27, 69, italic=True)
