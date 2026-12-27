@@ -45,7 +45,7 @@
       <label>统一初始血量<input type="number" min="1" max="9999" value="3" data-all-hp required></label>
       <button type="button" class="light small" data-fill-hp>一键设置全部</button>
     </div>
-    <small>勾选后可单独调整初始血量。每小局手动扣血，归零仍可上场，胜方由记分员判定。</small>
+    <small>勾选后可单独调整初始血量。每打掉对方 1 点血量得 1 分，血量归零后仍可上场，胜方由记分员判定。</small>
   </div>
   <div class="fields">
     {% for roster in m.players %}
@@ -215,7 +215,7 @@
       {% if stages %}
         <div class="score-minor">
           <strong>{{ stages[-1].totals[0] }}</strong>
-          <span>第 {{ stages|length }} 大局 · {{ "胜场" if stages[-1].win_mode else "剩余总血量" if stages[-1].initial_hp else "累计小分" }}</span>
+          <span>第 {{ stages|length }} 大局 · {{ "胜场" if stages[-1].win_mode else "累计伤害" if stages[-1].initial_hp else "累计小分" }}</span>
           <strong>{{ stages[-1].totals[1] }}</strong>
         </div>
       {% else %}
@@ -299,7 +299,7 @@
               <div>
                 <strong>{{ m.sides[loop.index0] }}</strong>
                 {% if s.initial_hp %}
-                  <b class="lineup-score">剩余总血量 {{ s.totals[loop.index0] }}</b>
+                  <b class="lineup-score">累计伤害 {{ s.totals[loop.index0] }}</b>
                   {% for driver in side %}
                     {% set i = s.drivers.index(driver) %}
                     <div class="driver-health">{{ driver_name(driver) }}<b>血量 {{ s.remaining_hp[i] }} / {{ s.initial_hp[i] }}</b></div>
@@ -329,9 +329,7 @@
                       <div><span>{{ labels[r.round_winner] }} 胜</span><b>+1</b></div>
                       <div>累计 {{ r.cumulative[0] }} : {{ r.cumulative[1] }}</div>
                     {% elif s.initial_hp %}
-                      {% for hp in r.team_hp %}
-                        <div><span>{{ labels[loop.index0] }}</span><b>余 {{ hp }}</b></div>
-                      {% endfor %}
+                      <div>累计 {{ r.cumulative[0] }} : {{ r.cumulative[1] }}</div>
                     {% else %}
                       {% for delta in r.scores %}
                         {% if delta %}<div><span>{{ driver_label(labels[loop.index0]) if m.kind=="ffa" else labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}
@@ -350,7 +348,7 @@
                       {{ driver_name(s.drivers[i]) }}
                       <span class="rank-result">
                         <b class="digits">{{ r.times[i] }}</b>
-                        {% if s.initial_hp %}<small>扣 {{ r.damage[i] }} · 余 {{ r.remaining_hp[i] }}</small>{% endif %}
+                        {% if s.initial_hp %}<small>扣 {{ r.actual_damage[i] }} · 余 {{ r.remaining_hp[i] }}</small>{% endif %}
                         {% if i in r.gaps %}<small>{{ r.gaps[i] }}</small>{% endif %}
                       </span>
                     </div>

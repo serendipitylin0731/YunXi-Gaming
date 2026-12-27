@@ -160,14 +160,18 @@ def apply_health(stage):
     # Replaying the rounds also handles corrections and deleted games.
     hp = stage["initial_hp"].copy()
     split = len(stage["lineup"][0])
+    stage["totals"] = [0, 0]
     for game in stage["games"]:
-        game["before_hp"] = hp.copy()
         game["damage"] = json.loads(game["damage"])
-        hp = [max(0, left - loss) for left, loss in zip(hp, game["damage"])]
+        # Credit the opposing side only for HP actually lost, even after a knockout.
+        losses = [min(left, loss) for left, loss in zip(hp, game["damage"])]
+        hp = [left - loss for left, loss in zip(hp, losses)]
+        game["actual_damage"] = losses
         game["remaining_hp"] = hp.copy()
-        game["team_hp"] = [sum(hp[:split]), sum(hp[split:])]
+        stage["totals"][0] += sum(losses[split:])
+        stage["totals"][1] += sum(losses[:split])
+        game["cumulative"] = stage["totals"].copy()
     stage["remaining_hp"] = hp
-    stage["totals"] = [sum(hp[:split]), sum(hp[split:])]
 
 
 def city_warnings(mid, map_id, stage, results):

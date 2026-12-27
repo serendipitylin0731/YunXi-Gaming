@@ -212,7 +212,7 @@ def round_card(game, number):
         side = game["round_winner"]
         label(card, 150, 422, f"{'AB'[side]} 胜", 52, 224, TEAM[side], "center", italic=True)
     else:
-        scores = game.get("team_hp", game["scores"])
+        scores = game.get("cumulative", game["scores"])
         for side, color in enumerate(TEAM):
             label(card, 76 + side * 148, 422, scores[side], 58, 114, color, "center", italic=True)
         for y in (408, 428):
@@ -293,7 +293,7 @@ def overview(match, stages):
         slash(row, -20, 0, 176, 60, NIGHT, 16)
         label(row, 18, 29, f"SET {i + 1:02}", 29, 121, italic=True)
         label(row, 500, 67, stage_name(stage, i + 1), 45, 355, italic=True)
-        mode = "滴血 · 剩余血量" if stage["initial_hp"] else "积分"
+        mode = "滴血 · 累计伤害" if stage["initial_hp"] else "积分"
         if stage["win_mode"]:
             mode = "胜局制"
         label(row, 500, 132, f"{len(stage['games'])} 小局   /   {mode}", 29, 376, SOFT)
@@ -341,7 +341,7 @@ def poster(m, stages, scores, stage, *, car=None, track=None):
         if stage["win_mode"]:
             mode = "胜局制"
         elif stage["initial_hp"]:
-            mode = "滴血 · 剩余血量"
+            mode = "滴血 · 累计伤害"
         else:
             mode = "小局积分"
         detail = f"{stage_name(stage, number)}  /  {mode}  /  {len(stage['games'])} 局"

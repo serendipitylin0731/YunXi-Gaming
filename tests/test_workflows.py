@@ -2247,12 +2247,15 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM sets"), 0)
         page = record("add_set", **lineup, **health)
         self.assertIn("血量 4 / 4", page)
+        self.assertEqual(page.count("累计伤害 0"), 2)
         game = dict(map=1, time0="1.10.00", time2="未完成", damage2=1)
         record("add_game", **game, damage1=1)
         record("add_game", **game, damage0=-1)
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         page = record("add_game", **game, damage0=5)
         self.assertIn("血量 0 / 3", page)
+        self.assertIn("累计 1 : 3", page)
+        self.assertIn("扣 3 · 余 0", page)
         self.assertNotIn("扣血 · 局前", page)
         self.assertIn('name="damage0"', page)
         self.assertIsNone(self.scalar("SELECT winner FROM sets"))
@@ -2260,14 +2263,16 @@ class Workflows(unittest.TestCase):
         page = record("add_game", **game, damage0=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
         self.assertIn("血量 3 / 5", page)
+        self.assertIn("累计 2 : 3", page)
         page = record("edit_game", **game, game=1, damage0=1)
         self.assertIn("血量 1 / 3", page)
+        self.assertIn("累计 2 : 2", page)
         page = record("remove_game", game=1)
         self.assertIn("血量 2 / 3", page)
         record("set_winner", winner=0)
         page = record("add_set", scoring="points", **lineup)
         self.assertIn("第 2 大局 · 累计小分", page)
-        self.assertIn("剩余总血量 6", page)
+        self.assertEqual(page.count("累计伤害 1"), 2)
         self.assertIsNone(self.scalar("SELECT initial_hp FROM sets WHERE id=2"))
 
     def test_duel_win_mode_requires_one_winner_and_recounts_rounds(self):
@@ -2546,7 +2551,7 @@ class Workflows(unittest.TestCase):
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "胜局制", "B 胜", "剩余血量", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制", "B 胜", "累计伤害", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
         for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):
