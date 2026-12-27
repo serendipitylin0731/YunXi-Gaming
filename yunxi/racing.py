@@ -170,9 +170,9 @@ def apply_health(stage):
         hp = [left - loss for left, loss in zip(hp, losses)]
         game["actual_damage"] = losses
         game["remaining_hp"] = hp.copy()
-        stage["totals"][0] += sum(losses[split:])
-        stage["totals"][1] += sum(losses[:split])
-        game["cumulative"] = stage["totals"].copy()
+        game["team_losses"] = [sum(losses[:split]), sum(losses[split:])]
+        stage["totals"][0] += game["team_losses"][1]
+        stage["totals"][1] += game["team_losses"][0]
     stage["remaining_hp"] = hp
 
 

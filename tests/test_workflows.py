@@ -2254,7 +2254,10 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 0)
         page = record("add_game", **game, damage0=5)
         self.assertIn("血量 0 / 3", page)
-        self.assertIn("累计 1 : 3", page)
+        self.assertIn("蓝队</span><b>扣 3 血", page)
+        self.assertIn("红队</span><b>扣 1 血", page)
+        self.assertIn("累计伤害 1", page)
+        self.assertIn("累计伤害 3", page)
         self.assertIn("扣 3 · 余 0", page)
         self.assertNotIn("扣血 · 局前", page)
         self.assertIn('name="damage0"', page)
@@ -2263,10 +2266,13 @@ class Workflows(unittest.TestCase):
         page = record("add_game", **game, damage0=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM games"), 2)
         self.assertIn("血量 3 / 5", page)
-        self.assertIn("累计 2 : 3", page)
+        self.assertEqual(page.count("蓝队</span><b>扣"), 1)
+        self.assertEqual(page.count("红队</span><b>扣 1 血"), 2)
+        self.assertIn("累计伤害 2", page)
+        self.assertIn("累计伤害 3", page)
         page = record("edit_game", **game, game=1, damage0=1)
         self.assertIn("血量 1 / 3", page)
-        self.assertIn("累计 2 : 2", page)
+        self.assertEqual(page.count("累计伤害 2"), 2)
         page = record("remove_game", game=1)
         self.assertIn("血量 2 / 3", page)
         record("set_winner", winner=0)
@@ -2551,7 +2557,7 @@ class Workflows(unittest.TestCase):
                 with Image.open(io.BytesIO(response.data)) as image:
                     image.verify()
         content = "".join(labels)
-        for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "R 15", "21", "15", "荒墟日月"):
+        for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "扣 1 血", "本局未扣血", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
         for value in ("匿名车手", "车手甲", "1.59.95", "+0.10", "未完成"):

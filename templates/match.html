@@ -329,7 +329,10 @@
                       <div><span>{{ labels[r.round_winner] }} 胜</span><b>+1</b></div>
                       <div>累计 {{ r.cumulative[0] }} : {{ r.cumulative[1] }}</div>
                     {% elif s.initial_hp %}
-                      <div>累计 {{ r.cumulative[0] }} : {{ r.cumulative[1] }}</div>
+                      {% for loss in r.team_losses %}
+                        {% if loss %}<div><span>{{ labels[loop.index0] }}</span><b>扣 {{ loss }} 血</b></div>{% endif %}
+                      {% endfor %}
+                      {% if not r.team_losses|sum %}<div>本局未扣血</div>{% endif %}
                     {% else %}
                       {% for delta in r.scores %}
                         {% if delta %}<div><span>{{ driver_label(labels[loop.index0]) if m.kind=="ffa" else labels[loop.index0] }}</span><b>{{ '%+d'|format(delta) }}</b></div>{% endif %}

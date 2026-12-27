@@ -208,8 +208,16 @@ def round_card(game, number, sides):
     if "round_winner" in game:
         side = game["round_winner"]
         label(card, 150, 422, f"{sides[side]} 胜", 52, 274, TEAM[side], "center", italic=True)
+    elif "team_losses" in game:
+        losses = [(i, loss) for i, loss in enumerate(game["team_losses"]) if loss]
+        if not losses:
+            label(card, 150, 422, "本局未扣血", 33, 270, SOFT, "center")
+        for row, (side, loss) in enumerate(losses):
+            y = 399 + row * 45 if len(losses) == 2 else 422
+            label(card, 13, y, sides[side], 30, 162, TEAM[side])
+            label(card, 287, y, f"扣 {loss} 血", 31, 108, TEAM[side], "right")
     else:
-        scores = game.get("cumulative", game["scores"])
+        scores = game["scores"]
         for side, color in enumerate(TEAM):
             label(card, 76 + side * 148, 422, scores[side], 58, 114, color, "center", italic=True)
         for y in (408, 428):
