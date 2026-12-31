@@ -1,0 +1,206 @@
+/* The score sheet uses its own scroll area so controls stay in reach. */
+.round-edit.light {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  font-size: .84rem;
+}
+.round-column:target {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 24%, transparent);
+}
+dialog.round-dialog {
+  --pad: clamp(14px, 3vw, 24px);
+  --side-one: #5686c6;
+  --side-two: #cf716a;
+  margin: auto;
+  padding: 0;
+  width: min(656px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.round-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.round-dialog .form-dialog-head {
+  padding-inline: var(--pad);
+  background: linear-gradient(105deg, var(--paper), var(--white));
+}
+.round-dialog .form-dialog-head h2 { outline: none; margin-top: 3px; }
+.round-dialog .form-dialog-head small {
+  font-size: .77rem;
+  font-weight: 600;
+  color: var(--link);
+}
+.round-dialog .form-dialog-head button { width: 36px; padding: 0; }
+.round-dialog .game-form {
+  gap: 16px;
+  padding: 18px var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.round-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 12px var(--pad);
+}
+.round-actions form { margin-right: auto; }
+.round-actions .textbtn { color: var(--danger); }
+.round-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.round-map .track-field:has(.track-trigger:not([hidden])) .track-label { display: none; }
+.round-map button { min-height: 52px; }
+.round-map .track-thumb { width: 72px; height: 36px; }
+.round-map .track-selection { min-width: 0; white-space: normal; }
+.round-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.round-sides legend, .entry-heading h3 {
+  padding: 0;
+  font-weight: 700;
+  font-size: .95rem;
+}
+.round-sides legend { padding-bottom: 8px; }
+.round-sides label {
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--paper);
+  flex-direction: row;
+  align-items: center;
+  border: 1px solid transparent;
+}
+.round-sides label span { flex: 1; }
+.round-sides label:first-of-type, .entry-name[data-side="0"] { --side: var(--side-one); }
+.round-sides label:last-of-type, .entry-name[data-side="1"] { --side: var(--side-two); }
+.round-sides label::before {
+  content: "";
+  width: 5px;
+  align-self: stretch;
+  transform: skew(-10deg);
+  background: var(--side);
+  border-radius: 1px;
+  margin: 6px;
+}
+.round-sides label:has([type="radio"]) { cursor: pointer; min-height: 46px; }
+.round-sides label:has(:checked) {
+  border-color: var(--side);
+  background: color-mix(in srgb, var(--side) 15%, var(--white));
+}
+.round-sides input[type="radio"] {
+  order: 1;
+  min-height: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--side);
+}
+.round-sides input[type="number"] { width: min(6.5rem, 46%); }
+.game-form input:not([type="checkbox"], [type="radio"]) {
+  min-height: 36px;
+  padding: 6px 8px;
+  text-align: center;
+  font: 650 1rem/1.3 var(--numbers);
+  font-variant-numeric: tabular-nums;
+  border-radius: 7px;
+}
+.entry-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.entry-heading small { font-size: .78rem; }
+.entry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 126px 74px;
+  gap: 12px;
+  align-items: center;
+  padding: 3px 8px;
+  min-height: 46px;
+  border-radius: 7px;
+}
+.with-change .entry-row { grid-template-columns: minmax(0, 1fr) 126px 74px 92px; }
+.entry-row:focus-within { background: var(--paper); }
+.entry-labels {
+  font-size: .76rem;
+  font-weight: 600;
+  min-height: 30px;
+  text-align: center;
+  background: var(--paper);
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.entry-labels > span:first-child { text-align: left; }
+.entry-name {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  cursor: text;
+}
+.entry-name .live-place {
+  background: var(--paper);
+  box-shadow: inset 0 -3px var(--side, var(--line));
+  height: 23px;
+  width: 20px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font: 700 .86rem var(--numbers);
+}
+.entry-name .live-gap:not(:empty) { line-height: 1.25; font-weight: 500; }
+.entry-dnf {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  cursor: pointer;
+}
+.entry-dnf input { accent-color: var(--link); width: 17px; height: 17px; cursor: pointer; }
+
+@media (max-width: 580px) {
+  dialog.round-dialog { width: calc(100% - 12px); max-height: calc(100dvh - 16px); --pad: 12px; }
+  .round-dialog .game-form { gap: 14px; padding-block: 12px; }
+  .round-map { gap: 6px; }
+  .round-map button { min-height: 46px; gap: 6px; font-size: .83rem; padding: 6px 9px; }
+  .round-map .track-thumb { width: 44px; height: 30px; }
+  .round-sides { gap: 6px; }
+  .round-sides label { font-size: .8rem; flex-wrap: wrap; padding: 6px; gap: 4px; }
+  .round-sides label::before { margin: 4px; }
+  .round-sides input[type="number"] { width: 100%; }
+  .entry-row { gap: 5px; padding-inline: 0; grid-template-columns: minmax(0, 1fr) 98px 52px; }
+  .with-change .entry-row { grid-template-columns: minmax(0, 1fr) 88px 46px 62px; }
+  .entry-labels { font-size: .73rem; }
+  .entry-labels > span:first-child { padding-left: 5px; }
+  .entry-name { gap: 4px; font-size: .8rem; }
+  .game-form input:not([type="checkbox"], [type="radio"]) { padding-inline: 2px; }
+  .game-form input[type="number"] { appearance: textfield; }
+  .game-form input::-webkit-inner-spin-button { appearance: none; }
+  .round-actions { gap: 6px; }
+  .round-actions button { padding-inline: 10px; }
+  .round-actions .textbtn { padding-inline: 2px; }
+}
+@media (max-width: 374px) {
+  .round-map button svg { display: none; }
+  .with-change .entry-row { grid-template-columns: minmax(0, 1fr) 78px 40px 54px; gap: 3px; }
+}
+@media (max-height: 540px) {
+  .round-dialog .form-dialog-head, .round-actions { padding-block: 6px; }
+  .round-dialog .form-dialog-head small { display: none; }
+}

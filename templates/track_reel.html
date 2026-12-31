@@ -6,13 +6,24 @@
       <div class="reel-strip"></div>
       <span class="reel-marker"></span>
       <template><div class="reel-card reel-cover">
-        <svg class="reel-gauge" viewBox="0 0 400 240" fill="none" stroke="currentColor">
-          <path d="M114 199a107 107 0 1 1 172 0" opacity=".46" />
-          <path d="M121 194a98 98 0 1 1 158 0" stroke-width="7" stroke-dasharray="2 5" opacity=".66" />
-          <path d="M129 188a88 88 0 1 1 142 0" stroke-width="2" opacity=".54" />
-          <path d="M114 199a107 107 0 0 1 10-140" stroke-width="4" />
-          <path d="M269 54a107 107 0 0 1 34 51" stroke-width="7" stroke-dasharray="14 3" stroke="#f8ce82" />
-          <path d="m39 116 9 12-9 12m15-24 9 12-9 12m15-24 9 12-9 12M361 116l-9 12 9 12m-15-24-9 12 9 12m-15-24-9 12 9 12" stroke-width="5" opacity=".62" />
+        <svg class="reel-gauge" viewBox="0 0 400 240" fill="none" stroke="currentColor" aria-hidden="true">
+          <g opacity=".46">
+            <path d="M0 208 108 101H16l93-93M400 208 292 101h92L291 8" stroke-opacity=".35"/>
+            <path d="M-1 124h47m-56 5h36m328-5h47m-37 5h48" stroke-width="2"/>
+            <path d="M0 109h39l18-18h47m296 18h-39l-18-18h-47" stroke-dasharray="2 4"/>
+            <circle cx="200" cy="124" r="113" stroke-dasharray="1 4"/>
+          </g>
+          <circle cx="200" cy="124" r="96" stroke-width="17" stroke="#081831" stroke-opacity=".64"/>
+          <path d="M115 194a110 110 0 1 1 170 0" stroke-opacity=".6"/>
+          <path d="M122 188a101 101 0 1 1 156 0" stroke-width="9" stroke-dasharray="2 5.2" opacity=".73"/>
+          <path d="M129 182a92 92 0 1 1 142 0" stroke-width="2" opacity=".56"/>
+          <path d="M135 178a84 84 0 1 1 130 0" stroke-opacity=".54" stroke-dasharray="22 8 3 8"/>
+          <path class="gauge-needle" d="M116 194a109 109 0 0 1 90-179" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M247 35a101 101 0 0 1 51 65" stroke-width="9.5" stroke-dasharray="3 4" stroke="#f9d097"/>
+          <path d="M84 104 94 94h-9L75 104zM316 104l-10-10h9l10 10z" stroke="none" fill="currentColor"/>
+          <g class="gauge-arrows" stroke-width="4" opacity=".86">
+            <path d="m49 113 9 12-9 12m15-24 9 12-9 12M351 113l-9 12 9 12m-15-24-9 12 9 12"/>
+          </g>
         </svg>
         <span class="reel-mystery">?</span>
         <span class="reel-cover-title">随机赛道</span>

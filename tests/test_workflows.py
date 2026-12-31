@@ -2721,7 +2721,12 @@ class Workflows(unittest.TestCase):
         )
         self.post(self.admin, path, action="add_game", **data)
         page = self.admin.get(path).get_data(as_text=True)
-        card = page.split('<article class="round-column"', 1)[1].split("<details", 1)[0]
+        card = page.split('<article class="round-column"', 1)[1].split("</article>", 1)[0]
+        self.assertNotIn("<form", card)
+        self.assertIn('data-open-dialog="edit-game-1"', card)
+        for target in ("add-game-1", "edit-game-1"):
+            self.assertIn(f'<dialog class="form-dialog round-dialog" id="{target}"', page)
+            self.assertIn(f'form="{target}-form"', page)
         self.assertNotIn("乙", card)
         self.assertLess(card.index("戊"), card.index("甲"))
         self.assertLess(card.index("庚"), card.index("丙"))
@@ -2811,6 +2816,16 @@ class Workflows(unittest.TestCase):
         self.post(self.admin, path, action="finish")
         self.db.execute("UPDATE users SET system_only=1 WHERE id=1")
 
+        gallery = viewer.get(path + "/posters").get_data(as_text=True)
+        sizes = {
+            int(key): (int(width), int(height))
+            for width, height, key in re.findall(
+                r'<img [^>]*width="(\d+)" height="(\d+)"[^>]+src="[^"]+/posters/(\d+)\.png', gallery
+            )
+        }
+        self.assertEqual(set(sizes), {1, 2, 3})
+        self.assertGreater(sizes[1][1], sizes[1][0])
+
         # Check the rendered labels without relying on a particular installed font.
         labels = []
         draw_text = ImageDraw.ImageDraw.text
@@ -2824,11 +2839,13 @@ class Workflows(unittest.TestCase):
                 response = viewer.get(f"{path}/posters/{stage}.png")
                 self.assertEqual(response.mimetype, "image/png")
                 with Image.open(io.BytesIO(response.data)) as image:
+                    self.assertEqual(image.size, sizes[stage])
                     image.verify()
         content = "".join(labels)
         for value in ("小局积分", "胜局制", "娱乐组 胜", "累计伤害", "车手甲", "-1", "—", "R 15", "21", "15", "荒墟日月"):
             self.assertIn(value, labels if value.isdigit() else content)
         page = viewer.get(path).get_data(as_text=True)
+        self.assertNotIn("round-dialog", page)
         for value in ("匿名车手", "1.59.95", "+0.10", "未完成"):
             self.assertNotIn(value, content)
             self.assertIn(value, page)

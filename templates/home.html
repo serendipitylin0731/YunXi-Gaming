@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, empty, board with context %}
 {% block page_styles %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='home.css',v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css',v=4) }}">
   <script defer src="{{ url_for('static', filename='home.js',v=2) }}"></script>
 {% endblock %}
 {% block content %}
@@ -10,6 +10,9 @@
       <div class="home-scenery" aria-hidden="true">
         <img class="hero-track" src="{{ hero_track }}" alt="" fetchpriority="high">
         <img class="hero-car" src="{{ url_for('static',filename='report-cars/'~hero_car~'.webp',v=2) }}" alt="" fetchpriority="high">
+        {% if car_details %}
+          <span class="hero-model">{{ car_details[0] }}{% if car_details[1] != '原皮' %} · {{ car_details[1] }}{% endif %}</span>
+        {% endif %}
       </div>
       <h1 class="home-welcome">
         <span class="welcome-intro">欢迎来到</span>
@@ -103,12 +106,16 @@
                 {% if week.image %}<img src="{{ week.image }}" alt="">{% endif %}
                 <div>
                   <strong>{{ week.title }}</strong>
-                  <span>{{ week.name or '赛道票选中' }}{% if week.stars %} <span class="track-level" aria-label="{{ week.stars }} 星">{{ '★' * week.stars }}</span>{% endif %}{% if week.unified %} · 三队统一{% endif %}</span>
+                  <span>{{ week.name or '赛道票选中' }}{% if week.stars %} <span class="track-level" aria-label="{{ week.stars }} 星">{{ '★' * week.stars }}</span>{% endif %}</span>
                 </div>
               </div>
               {% set voting = week.state=='vote' and week.vote_deadline %}
               {% set end = week.vote_deadline if voting else week.deadline %}
-              <p class="home-deadline">{{ icon('clock', 15) }}{{ '投票' if voting else '提交' }}截止 <time datetime="{{ end }}+08:00">{{ end[:16]|replace('T', ' ') }}</time></p>
+              <p class="home-deadline">
+                {{ icon('clock', 15) }}{{ '投票' if voting else '提交' }}截止
+                <time datetime="{{ end }}+08:00">{{ end[:16]|replace('T', ' ') }}</time>
+                {% if week.unified %}<span>三队统一</span>{% endif %}
+              </p>
             </div>
             {% if week.state=='open' %}
               <div class="home-board">

@@ -4,7 +4,7 @@
 {% block title %}公告栏{% endblock %}
 {% block content %}
   {% call head('车队公告', '车队通知与活动安排。') %}
-    {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '') }}{% endif %}
+    {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '', symbol='plus') }}{% endif %}
   {% endcall %}
   {% if is_admin %}
     {% call form_dialog('publish-announcement', '发布公告', wide=true) %}
@@ -13,7 +13,7 @@
   {% endif %}
   {% for a in news %}
     <article class="panel" id="news-{{ a.id }}">
-      <div class="eyebrow">{{ icon("calendar",16) }}{{ a.created[:10] }} · {{ display_name(a.author, a.nick) }}</div>
+      <div class="eyebrow">{{ icon("calendar",16) }}<time datetime="{{ a.created[:10] }}">{{ a.created[:10] }}</time> · {{ display_name(a.author, a.nick) }}</div>
       <h2>{{ a.title }}</h2>
       {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
       {% if a.photo %}
@@ -23,7 +23,7 @@
       {% endif %}
       {% if is_admin %}
         <div class="inline announcement-actions">
-          <a class="button light small" href="{{ url_for('edit_announcement', key=a.id) }}">编辑公告</a>
+          <a class="button light small" href="{{ url_for('edit_announcement', key=a.id) }}">{{ icon("edit",16) }}编辑公告</a>
           <form method="post" data-confirm="确定删除此公告？">
             {{ token() }}
             {{ act("delete") }}

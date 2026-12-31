@@ -4,7 +4,7 @@
 {% block content %}
   <div class="weekly-page">
   {% call head('车队作业', '进入作业提交成绩，查看各队排名。') %}
-    {% if is_admin %}<a class="button" href="{{ url_for('new_week') }}">创建车队作业</a>{% endif %}
+    {% if is_admin %}<a class="button" href="{{ url_for('new_week') }}">{{ icon('plus',17) }}创建车队作业</a>{% endif %}
   {% endcall %}
   {% if is_admin or g.user.team in team_ids %}{% include 'week_notice.html' %}{% endif %}
   {% if not is_admin and g.user.team not in team_ids %}

@@ -15,9 +15,10 @@
   display: grid;
   border-radius: var(--radius) 0 0 var(--radius);
   background:
-    url("hairpin.svg") left -80px top 40% / 290px auto no-repeat,
-    radial-gradient(ellipse at 95% 80%, #35679f61, transparent 68%),
-    linear-gradient(142deg, #213f67, #0d1e34 72%);
+    linear-gradient(118deg, transparent 74%, #92baff0b 74.2% 86%, transparent 86.2% 88%, #94beff12 88.2% 91%, transparent 91.2%),
+    url("hairpin.svg?v=2") left -86px top 36% / 306px auto no-repeat,
+    radial-gradient(ellipse at 95% 80%, #38659c78, transparent 68%),
+    linear-gradient(142deg, #1a335a, #0e1b32 72%);
   color: #f4f8ff;
 }
 .draw-heading,
@@ -221,11 +222,26 @@
   container-type: inline-size;
   min-width: 0;
   padding: 9px;
-  border: 1px solid #668cb5;
-  box-shadow: 0 12px 30px #05172e47;
-  border-radius: 12px;
-  background: #0b192d;
+  border: 1px solid #6986a9;
+  box-shadow: inset 0 2px 4px #02091483, 0 0 0 4px #abcfff0d, 0 12px 36px #03112755;
+  border-radius: 14px;
+  background: #09162a;
+  position: relative;
 }
+.track-reel::before, .track-reel::after {
+  content: "";
+  z-index: 1;
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 16%;
+  border-radius: 12px;
+  transform: translateY(-50%);
+  background: linear-gradient(#f9d09d, #fff2c9, #f9d09d);
+  box-shadow: 0 0 12px #ffc8727a;
+}
+.track-reel::before { left: 2px; }
+.track-reel::after { right: 2px; }
 .reel-viewport {
   --reel-card-height: calc(100cqw / 1.95 + 2.25rem);
   position: relative;
@@ -274,7 +290,7 @@
   overflow: hidden;
   min-width: 0;
   border-radius: 6px;
-  background: linear-gradient(112deg, #284b73, #182e4b);
+  background: linear-gradient(112deg, #23436d, #152943);
 }
 .reel-card img {
   display: block;
@@ -312,7 +328,8 @@
   inset: 50% 0 auto;
   height: var(--reel-card-height);
   transform: translateY(-50%);
-  outline: 2px solid #b7dfff;
+  outline: 1.5px solid #abcbe9;
+  box-shadow: 0 0 12px #78affd45;
   border-radius: 6px;
   pointer-events: none;
 }
@@ -394,7 +411,7 @@
 }
 
 dialog#reel-pool {
-  width: min(1080px, calc(100vw - 24px));
+  width: min(1080px, calc(100% - 24px));
   max-height: calc(100dvh - 32px);
 }
 #reel-pool[open] {
@@ -413,9 +430,9 @@ dialog#reel-pool {
   align-content: center;
   gap: 3.5cqw;
   background:
-    radial-gradient(ellipse at 50% 46%, #112946 12%, #244f82a8 34%, transparent 59%),
-    repeating-linear-gradient(157deg, transparent 0 4cqw, #b8e2ff0c 4cqw 4.7cqw),
-    linear-gradient(155deg, #122948, #366495 49%, #101f3b);
+    radial-gradient(circle at 50% 52%, #0a172f 12%, #112b4fe0 32%, transparent 52%),
+    repeating-linear-gradient(118deg, transparent 0 8cqw, #d9eaff0b 8cqw 9.5cqw),
+    linear-gradient(162deg, #142645, #2a5789 54%, #152644 86%);
 }
 .reel-cover::before {
   content: "";
@@ -431,22 +448,41 @@ dialog#reel-pool {
   z-index: -1;
   width: 100%;
   height: 100%;
-  color: #9edaff;
-  filter: drop-shadow(0 0 5px #7fb6ed80);
+  color: #b9ddff;
+  filter: drop-shadow(0 0 4px #80bcff74);
 }
 .reel-mystery {
-  margin-top: 7cqw;
-  font: italic 1000 24cqw/.98 Arial, sans-serif;
-  color: #edf8ff;
-  text-shadow: 0 .8cqw #77a9dc, 0 2cqw 5cqw #081529;
+  margin-top: 6.5cqw;
+  font: italic 800 28cqw/.96 var(--display);
+  color: #f2f8ff;
+  padding-inline: .13em;
+  text-shadow: 0 .8cqw #6b96c6, 0 1.5cqw 3cqw #030c25;
 }
 .reel-cover-title {
   padding: 1cqw 3.75cqw;
-  background: #c3e3ff;
-  color: #123258;
+  background: linear-gradient(115deg,#b0d3f6, #e1f0ff 48%, #accdf5);
+  color: #152e54;
+  border-radius: 1.8cqw .6cqw;
+  box-shadow: 0 .6cqw 0 #4d7cb3, 0 1.4cqw 4cqw #02081859;
   font-size: 4.6cqw;
   font-weight: 800;
   letter-spacing: .12em;
   text-indent: .12em;
   transform: skewX(-10deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reel-cover .gauge-needle {
+    stroke-dasharray: 80 210;
+    animation: gauge-sweep 4.8s ease-in-out alternate infinite;
+  }
+  .reel-cover .gauge-arrows { animation: gauge-flash 2.2s ease-in-out alternate infinite; }
+  @keyframes gauge-sweep { from { stroke-dashoffset: 8; } to { stroke-dashoffset: -176; } }
+  @keyframes gauge-flash { from { opacity: .36; } to { opacity: .97; } }
+  .track-reel:has(.reel-strip > :nth-child(4))::before,
+  .track-reel:has(.reel-strip > :nth-child(4))::after { animation: reel-running .24s ease-in-out infinite alternate; }
+  @keyframes reel-running { to { height: 45%; } }
+}
+@media (max-width: 375px) {
+  .draw-stage > .inline { gap: 5px; }
+  .draw-stage > .inline button, .draw-stage #spin { padding-inline: 7px; font-size: .8rem; }
 }

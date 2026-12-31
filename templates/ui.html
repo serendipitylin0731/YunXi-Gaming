@@ -11,6 +11,22 @@
     <use href="#i-{{ name }}" />
   </svg>
 {%- endmacro %}
+{% macro photo_input(required=false) %}
+  <span class="photo-input">
+    <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"{% if required %} required{% endif %}>
+    <span hidden aria-hidden="true"><b>{{ icon('image', 18) }}选择图片</b><span>未选择图片</span></span>
+  </span>
+{% endmacro %}
+{% macro password_toggle(id) %}
+  <button type="button" class="textbtn password-toggle" aria-label="显示密码" title="显示密码" aria-controls="{{ id }}" hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
+      <circle cx="12" cy="12" r="3"/>
+      <path class="eye-slash" d="M3 3l18 18"/>
+    </svg>
+  </button>
+{% endmacro %}
 {% macro token() %}
   <input type="hidden" name="_csrf" value="{{ csrf() }}">
 {% endmacro %}
@@ -42,8 +58,8 @@
     {{ caller() if caller is defined }}
   </div>
 {% endmacro %}
-{% macro dialog_button(id, label, style='light small') %}
-  <button type="button"{% if style %} class="{{ style }}"{% endif %} data-open-dialog="{{ id }}" aria-expanded="false" aria-controls="{{ id }}">{{ label }}</button>
+{% macro dialog_button(id, label, style='light small', symbol='') %}
+  <button type="button"{% if style %} class="{{ style }}"{% endif %} data-open-dialog="{{ id }}" aria-expanded="false" aria-controls="{{ id }}">{% if symbol %}{{ icon(symbol, 16) }}{% endif %}{{ label }}</button>
 {% endmacro %}
 {% macro form_dialog(id, title, wide=false) %}
   <section hidden tabindex="-1" id="{{ id }}" class="form-dialog{% if wide %} form-dialog-wide{% endif %}" aria-labelledby="{{ id }}-title">

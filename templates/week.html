@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import member_dialog,token,act,head,badge,timeinput,dialog_button,form_dialog,icon with context %}
+{% from 'ui.html' import member_dialog,token,act,head,badge,timeinput,dialog_button,form_dialog,icon,photo_input with context %}
 {% from 'week_board.html' import standings with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
@@ -15,7 +15,7 @@
         <option value="code">口令码</option>
       </select>
     </label>
-    <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+    <label>二维码图片{{ photo_input() }}</label>
   {% endif %}
   <label>口令码<input name="passcode" {% if w.passcode_only %}required {% endif %}maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
   <small>本队成员和管理员可查看凭证。重复提交会替换此前的成绩和凭证。</small>
@@ -36,7 +36,7 @@
       <span class="week-state">{{ '三队统一' if w.unified else teams[w.team] }}</span>
       <span class="week-state" data-state="{{ state }}">{{ states[state] }}</span>
       {% if is_admin %}
-        <a class="button small" href="{{ url_for('edit_week',key=w.id) }}">编辑作业</a>
+        <a class="button small" href="{{ url_for('edit_week',key=w.id) }}">{{ icon('edit',15) }}编辑作业</a>
         <form method="post" data-confirm="{{ '确定同时删除一、二、三队的本期作业？' if w.unified else '确定删除这期车队作业？' }}投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
           {{ token() }}{{ act('delete') }}
           <button class="small light">删除作业</button>
@@ -104,12 +104,7 @@
             <small>本期赛道 <span role="img" aria-label="{{ map.stars }} 星">{{ '★' * map.stars }}</span></small>
             <h2>{{ map.name }}</h2>
           </div>
-          <svg class="week-car" viewBox="0 0 320 88" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round">
-            <path d="M3 73h310M31 26h69M0 42h81M18 59h71M62 14h123" opacity=".42"/>
-            <path d="M99 34 86 22h38l-4 4H97l11 7M86 51l8-15 52-9q25-14 52-12 16 0 52 19l39 7 17 12 3 12-15 3h-5a23 23 0 0 0-46-2H150a23 23 0 0 0-46-2L82 60l7-6z" fill="currentColor" fill-opacity=".12" stroke-width="1.6"/>
-            <path d="M159 32q17-14 41-14 14 1 40 16l-48 1zM196 18l8 16M90 43l23-4 30-1 21 7 10 15 61-16-20 14-64 5M236 41l24-4 24 6 15 8-13-1-10-6M293 61l14-4M121 50l12 20m-16-4 20-12m-10-5v22m139-22v22m-10-5 20-12m-16-4 12 20"/>
-            <g stroke-width="4"><circle cx="127" cy="60" r="15"/><circle cx="266" cy="60" r="15"/></g>
-          </svg>
+          <img class="week-car" alt="" src="{{ url_for('static',filename='report-cars/'~week_car~'.webp',v=2) }}">
         </div>
       {% endif %}
       <div class="panel-head">

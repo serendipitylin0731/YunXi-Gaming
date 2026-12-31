@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,timeinput,icon with context %}
+{% from 'ui.html' import token,timeinput,icon,password_toggle with context %}
 {% block title %}{{ '成员注册' if signup else '成员登录' }}{% endblock %}
 {% block page_styles %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=3) }}">
-  <script defer src="{{ url_for('static', filename='auth.js', v=1) }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=4) }}">
+  <script defer src="{{ url_for('static', filename='auth.js', v=2) }}"></script>
 {% endblock %}
 {% macro city_field() %}
   <label class="auth-city" {% if bound %}data-limit="{{ bound }}"{% endif %}>
@@ -63,20 +63,13 @@
           {% endif %}
           <div class="auth-password">
             <label for="password">密码{% if signup %}<small>至少 8 个字符</small>{% endif %}</label>
-            <div class="auth-input">
+            <div class="auth-input password-input">
               {{ icon('lock', 18) }}
               <input id="password" type="password" required name="password" spellcheck="false" autocapitalize="none"
                      placeholder="{{ '请设置登录密码' if signup else '请输入密码' }}"
                      minlength="{{ 8 if signup else 1 }}" maxlength="128"
                      autocomplete="{{ 'new-password' if signup else 'current-password' }}">
-              <button type="button" class="textbtn" aria-label="显示密码" title="显示密码" aria-controls="password" hidden>
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                  <path class="auth-eye-slash" d="M3 3l18 18"/>
-                </svg>
-              </button>
+              {{ password_toggle("password") }}
             </div>
           </div>
           <button type="submit">{{ '提交注册' if signup else '登录' }}{{ icon('arrow', 19) }}</button>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token,act,head,badge,tagselect,icon,dialog_button,form_dialog,member_dialog with context %}
+{% from 'ui.html' import token,act,head,badge,tagselect,icon,dialog_button,form_dialog,member_dialog,photo_input with context %}
 {% from 'track_picker.html' import mapselect, dialog, cards, filters, tag_checkboxes %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}赛道图鉴{% endblock %}
@@ -7,7 +7,7 @@
   {% call head('赛道图鉴','点击赛道查看排名，勾选图片右上角自选图池。') %}
     <div class="inline">
       {{ badge(maps|length~' 张赛道') }}
-      {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '') }}{% endif %}
+      {% if is_admin %}{{ dialog_button('add-track', '新增赛道', '', symbol='plus') }}{% endif %}
     </div>
   {% endcall %}
   <section id="roulette" class="draw-panel panel" tabindex="-1" aria-label="赛道抽图">
@@ -55,7 +55,7 @@
         <small>日期未知时，赛道排在同星级末尾。</small>
         {{ tag_checkboxes(tags, 'tags', 'new-tag') }}
         <label>
-          赛道图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required>
+          赛道图片{{ photo_input(required=true) }}
         </label>
         <button>新增赛道</button>
       </form>

@@ -22,7 +22,7 @@
     document.documentElement.dataset.theme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#192436" : "#f8fafc");
+      ?.setAttribute("content", theme === "dark" ? "#101e34" : "#fbfdff");
     if (control) {
       control.querySelector(`[value="${preference}"]`).checked = true;
     }
@@ -51,7 +51,9 @@
     control.hidden = false;
     control.addEventListener("change", (event) => {
       preference = choice(event.target.value);
-      if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // A full-page snapshot during a rail resize would crossfade two layouts.
+      const resizing = document.querySelector(".workspace")?.getAnimations?.().length;
+      if (!resizing && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.startViewTransition(applyTheme);
       } else {
         applyTheme();

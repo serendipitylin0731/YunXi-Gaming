@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,empty,avatar with context %}
+{% from 'ui.html' import icon,head,empty,avatar with context %}
 {% from 'track_picker.html' import filters %}
 {% block title %}{{ display_name(person.id,nick) }}的赛道成绩{% endblock %}
 {% block content %}
@@ -7,7 +7,7 @@
     {{ avatar(person, 56) }}
   {% endcall %}
   <section class="panel">
-    <div class="panel-head"><h2>个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
+    <div class="panel-head"><h2>{{ icon("podium") }}个人最佳纪录</h2><small id="record-count" aria-live="polite">{{ tracks|length }} 张赛道</small></div>
     {% if tracks %}
       {{ filters('record',tags) }}
       <div class="map-grid record-grid">
@@ -15,12 +15,12 @@
           {% set records=history[track.id] %}
           <article class="map-card record-track" data-name="{{ track.name }}" data-stars="{{ track.stars }}" data-tag="{{ track.tag }}">
             <a href="{{ url_for('map_records',key=track.id) }}" title="查看{{ track.name }}成绩排行">
-              <img loading="lazy" alt="" src="{{ track.image }}">
+              <span class="map-art"><img loading="lazy" alt="" src="{{ track.image }}"></span>
               <span class="map-caption">
                 <b class="map-name">{{ track.name }}</b>
                 <small class="map-meta">
                   <span class="map-stars">{{ track.stars }} 星</span>
-                  {% for tag in track.tag.split(',') if tag %}<span class="map-tag">{{ tag }}</span>{% endfor %}
+                  {% for tag in track.tag.split(',') if tag %}<span class="map-tag" data-tag="{{ tag }}">{{ tag }}</span>{% endfor %}
                 </small>
               </span>
             </a>

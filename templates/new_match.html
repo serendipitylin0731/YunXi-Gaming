@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,result_category with context %}
+{% from 'ui.html' import head,icon,token,result_category with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% block title %}发起比赛{% endblock %}
 {% from 'roster_picker.html' import roster,roster_picker with context %}
 {% block content %}
   {% call head('发起比赛', '设置赛程、参赛车手和比赛图池。') %}{% endcall %}
-  <form method="post" class="panel stack">
+  <form method="post" class="panel stack new-race">
     {{ token() }}
     <div class="fields">
       <label>
@@ -25,9 +25,9 @@
       <p class="muted">发起比赛后，在比赛详情中新增大局，选择模式、成绩类型和上场选手。</p>
       <div class="fields">
         {% for n in (0,1) %}
-          <div class="stack">
+          <div class="stack new-side">
             <label>
-              队伍名称（可选）<input name="side{{ n }}" placeholder="{{ default_sides[n] }}" maxlength="30">
+              <span>{{ '蓝方' if not n else '红方' }}队伍名称（可选）</span><input name="side{{ n }}" placeholder="{{ default_sides[n] }}" maxlength="30">
             </label>
             {{ roster('roster'~n) }}
           </div>
@@ -51,7 +51,7 @@
       {{ mapselect(maps, 'pool', '按赛道或标签选择比赛图池', multiple=true) }}
     </div>
     <p class="notice error" id="roster-error" hidden role="alert"></p>
-    <button>确认发起</button>
+    <button>{{ icon('flag',17) }}确认发起</button>
   </form>
   {{ roster_picker() }}
   {{ dialog(maps,tags) }}

@@ -91,6 +91,8 @@ function setupTrackPicker(dialog) {
   });
   const cards = Array.from(dialog.querySelectorAll(".map-card"));
   const byTrack = new Map(cards.map((card) => [card.dataset.id, card]));
+  const browse = document.querySelector("[data-track-browse]");
+  const pool = browse?.dataset.trackBrowse.split(",") || [];
   const fields = document.querySelectorAll(".track-field");
   const search = dialog.querySelector("#picker-search");
   const query = bindTrackSearch(search, refreshResults);
@@ -111,6 +113,29 @@ function setupTrackPicker(dialog) {
   const valuesOf = (select) =>
     Array.from(select.selectedOptions).filter((o) => o.value);
 
+  // Only the current map is rendered for each round. Reuse the catalog and
+  // hydrate the full choice list once, when that particular round is edited.
+  function useMatchPool(select) {
+    if (!select?.hasAttribute("data-match-pool")) return;
+    const initial = select.value;
+    for (const id of pool) {
+      const track = byTrack.get(id);
+      if (track && id !== initial) select.add(new Option(track.dataset.name, id));
+    }
+    select.removeAttribute("data-match-pool");
+  }
+  for (const button of document.querySelectorAll(".random-map")) {
+    button.addEventListener("click", () => {
+      const select = button.form.elements.map;
+      useMatchPool(select);
+      const options = Array.from(select.options).filter((o) => o.value && !o.hasAttribute("data-archived"));
+      if (options.length) {
+        select.value = options[randomIndex(options.length)].value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+
   function renderTrigger(field) {
     if (field.hasAttribute("data-edit-pool")) return;
     const select = selectOf(field);
@@ -124,7 +149,8 @@ function setupTrackPicker(dialog) {
       selected.length > 1
         ? "已选 " + selected.length + " 张地图"
         : first
-          ? first.dataset.name + " · " + first.dataset.stars + " 星"
+          ? first.dataset.name + " · " + first.dataset.stars + " 星" +
+            (selected[0].hasAttribute("data-archived") ? "（已移出图池）" : "")
           : "选择地图";
     button.querySelector(".track-selection").textContent = summary;
     button.setAttribute(
@@ -191,9 +217,8 @@ function setupTrackPicker(dialog) {
   function open(nextField) {
     field = nextField;
     const select = field && selectOf(field);
-    allowed = select
-      ? new Set(Array.from(select.options, (o) => o.value))
-      : new Set(document.querySelector("[data-track-browse]").dataset.trackBrowse.split(","));
+    useMatchPool(select);
+    allowed = new Set(select ? Array.from(select.options, (o) => o.value) : pool);
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
     query.resetFilters();
     tools.hidden = !select?.multiple;
@@ -210,7 +235,7 @@ function setupTrackPicker(dialog) {
       card.querySelector(".map-check").hidden = !select;
     }
     refresh();
-    const trigger = field?.querySelector(".track-trigger") || document.querySelector("[data-track-browse]");
+    const trigger = field?.querySelector(".track-trigger") || browse;
     dialog.trigger = trigger;
     trigger.setAttribute("aria-expanded", "true");
     dialog.showModal();
@@ -251,9 +276,7 @@ function setupTrackPicker(dialog) {
         open(container);
     });
   }
-  document
-    .querySelector("[data-track-browse]")
-    ?.addEventListener("click", () => open(null));
+  browse?.addEventListener("click", () => open(null));
   const filterInputs = filters.querySelectorAll("input:not([type=search]), select");
   for (const control of [...filterInputs, selectedOnly]) {
     control.addEventListener("input", refreshResults);

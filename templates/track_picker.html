@@ -1,15 +1,15 @@
 {% from 'ui.html' import icon %}
 
-{% macro mapselect(maps, name, label, selected=none, multiple=false, minimum=1, textfield=false, archived=none) %}
+{% macro mapselect(maps, name, label, selected=none, multiple=false, minimum=1, textfield=false, archived=none, match_pool=false) %}
   <div class="track-field" data-minimum="{{ minimum }}"{% if textfield %} data-sync-names hidden{% endif %}>
     <span class="track-label">{{ label }}</span>
     <select class="track-value" aria-label="{{ label }}"{% if not textfield %} name="{{ name }}"{% endif %}
-            {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
+            {% if match_pool %}data-match-pool{% endif %} {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
       {% if not multiple and (selected is none or not minimum) %}<option value="">请选择地图</option>{% endif %}
       {% if archived %}
         <option value="{{ archived.map }}" data-archived selected>{{ archived.name }}（已移出图池）</option>
       {% endif %}
-      {% for m in maps %}
+      {% for m in maps if not match_pool or m.id==selected %}
         <option value="{{ m.id }}" data-name="{{ m.name }}"{% if m.id==selected %} selected{% endif %}>{{ m.name }} · {{ m.stars }} 星</option>
       {% endfor %}
     </select>
@@ -87,7 +87,7 @@
       {% if edit_tags %}<div class="map-card-entry" id="map-{{ m.id }}">{% endif %}
       <{{ "div" if catalog else "label" }} class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
         {% if catalog %}<a class="track-rank-link" href="{{ url_for('map_records',key=m.id) }}" aria-label="查看{{ m.name }}成绩排行"></a>{% endif %}
-        <img src="{{ m.image }}" alt="" loading="lazy">
+        <span class="map-art"><img src="{{ m.image }}" alt="" loading="lazy"></span>
         <{{ "label" if catalog else "span" }} class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></{{ "label" if catalog else "span" }}>
         <span class="map-caption">
           <b class="map-name">{{ m.name }}</b>
@@ -95,7 +95,7 @@
             <span class="map-stars">{{ m.stars }} 星</span>
             <span class="map-tags" data-track-tags>
               {% if m.tag %}
-                {% for tag in m.tag.split(',') %}<span class="map-tag">{{ tag }}</span>{% endfor %}
+                {% for tag in m.tag.split(',') %}<span class="map-tag" data-tag="{{ tag }}">{{ tag }}</span>{% endfor %}
               {% endif %}
             </span>
           </small>

@@ -50,6 +50,7 @@ document.addEventListener("click", (event) => {
         for (const form of panel.querySelectorAll("form")) form.reset();
         for (const details of panel.querySelectorAll("details[open]")) details.open = false;
         panel.scrollTop = 0;
+        panel.querySelector(".game-form")?.scrollTo(0, 0);
       }, { once: true });
       panel.showModal();
       return;
@@ -81,12 +82,14 @@ function randomIndex(length) {
 for (const form of document.querySelectorAll("[data-poster-refresh]")) {
   const figure = form.closest(".poster");
   const button = form.querySelector("button");
+  const caption = button.querySelector("span");
   const error = form.querySelector('[role="alert"]');
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (button.disabled) return;
     button.disabled = true;
-    button.textContent = "生成中…";
+    figure.setAttribute("aria-busy", "true");
+    caption.textContent = "生成中…";
     error.hidden = true;
     try {
       const response = await fetch(form.action, {
@@ -98,8 +101,8 @@ for (const form of document.querySelectorAll("[data-poster-refresh]")) {
       if (!response.ok) throw new Error("Poster update failed");
       const { src } = await response.json();
       const current = figure.querySelector("img");
-      const next = new Image();
-      next.alt = current.alt;
+      const next = current.cloneNode(false);
+      next.loading = "eager";
       next.src = src;
       await next.decode();
       current.replaceWith(next);
@@ -107,7 +110,8 @@ for (const form of document.querySelectorAll("[data-poster-refresh]")) {
     } catch {
       error.hidden = false;
     } finally {
-      button.textContent = "重新生成";
+      figure.removeAttribute("aria-busy");
+      caption.textContent = "重新生成";
       button.disabled = false;
     }
   });
@@ -283,15 +287,28 @@ if (byId("kind")) {
     syncPool();
   }
 }
-for (const btn of document.querySelectorAll(".random-map")) {
-  btn.addEventListener("click", () => {
-    const select = btn.form.elements.map;
-    const options = Array.from(select.options).filter((option) => option.value && !option.hasAttribute("data-archived"));
-    if (options.length) {
-      select.value = options[randomIndex(options.length)].value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-  });
+// Mouse users can page across a long set without a horizontal trackpad.
+for (const controls of document.querySelectorAll(".round-navigation")) {
+  const [prev, next] = controls.querySelectorAll("button");
+  const strip = byId(next.getAttribute("aria-controls"));
+  function updateNavigation() {
+    const range = strip.scrollWidth - strip.clientWidth;
+    controls.hidden = range < 2;
+    prev.disabled = strip.scrollLeft <= 1;
+    next.disabled = strip.scrollLeft >= range - 1;
+  }
+  function page(direction) {
+    const [first, second] = strip.children;
+    const start = first.getBoundingClientRect();
+    const step = second.getBoundingClientRect().left - start.left;
+    const count = 1 + Math.max(0, Math.floor((strip.clientWidth - start.width) / step));
+    strip.scrollBy({ left: direction * count * step, behavior: reducedMotion ? "instant" : "smooth" });
+  }
+  prev.addEventListener("click", () => page(-1));
+  next.addEventListener("click", () => page(1));
+  strip.addEventListener("scroll", updateNavigation, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(updateNavigation).observe(strip);
+  updateNavigation();
 }
 
 if (byId("map-reel")) {
@@ -336,6 +353,7 @@ if (byId("map-reel")) {
       const chips = (tag ? tag.split(",") : []).map((label) => {
         const chip = document.createElement("span");
         chip.className = "map-tag";
+        chip.dataset.tag = label;
         chip.textContent = label;
         return chip;
       });
@@ -655,20 +673,6 @@ if (voteDeadline) {
   checkVoteDeadline();
 }
 
-for (const editor of document.querySelectorAll(".round-editor")) {
-  editor.addEventListener("toggle", () => {
-    if (editor.open) {
-      const column = editor.closest(".round-column");
-      const strip = column.closest(".round-strip");
-      strip.scrollLeft = strip.scrollLeft + column.getBoundingClientRect().right
-        - strip.getBoundingClientRect().right + 8;
-    } else {
-      const picker = byId("track-dialog");
-      if (picker?.open && editor.contains(picker.trigger)) picker.close();
-    }
-  });
-}
-
 for (const settings of document.querySelectorAll(".stage-settings")) {
   const mode = settings.querySelector("[name=scoring]");
   const tools = settings.querySelector("[data-hp-tools]");
@@ -693,42 +697,88 @@ for (const settings of document.querySelectorAll(".stage-settings")) {
   syncHealth();
 }
 
-for (const form of document.querySelectorAll(".game-form")) {
-  const inputs = Array.from(form.querySelectorAll('.round-times input[name^="time"]'));
+function bindRoundEditor(form) {
+  const rows = Array.from(form.querySelectorAll(".entry-row:not(.entry-labels)"), (node) => ({
+    time: node.querySelector('[name^="time"]'),
+    dnf: node.querySelector('[type="checkbox"]'),
+    damage: node.querySelector('[name^="damage"]'),
+    place: node.querySelector(".live-place"),
+    gap: node.querySelector(".live-gap"),
+    savedTime: "",
+  }));
   const error = form.querySelector("[data-race-error]");
   function updatePlaces() {
     const results = [];
-    for (const input of inputs) {
-      const label = input.closest("label");
-      label.querySelector(".live-place").textContent = "";
-      label.querySelector(".live-gap").textContent = "";
-      if (!input.value || !input.validity.valid) continue;
-      const [m, s, c] = input.value.split(".").map(Number);
-      const ticks = input.value === "未完成" ? Infinity : (60 * m + s) * 100 + c;
-      results.push({ label, ticks, index: Number(input.name.slice(4)) });
+    for (const row of rows) {
+      const { time, dnf, damage, place, gap } = row;
+      place.textContent = gap.textContent = "";
+      dnf.checked = time.value === "未完成";
+      if (damage) {
+        damage.setCustomValidity(damage.valueAsNumber > 0 && !time.value
+          ? "未上场的车手不能扣血，请先填写用时或勾选未完成。" : "");
+      }
+      time.setCustomValidity(time.value === "0.00.00" ? "用时必须大于零。" : "");
+      if (!time.value || !time.validity.valid) continue;
+      const [m, s, c] = time.value.split(".").map(Number);
+      const ticks = dnf.checked ? Infinity : (60 * m + s) * 100 + c;
+      results.push({ row, ticks, index: Number(time.name.slice(4)) });
     }
     results.sort((a, b) => a.ticks - b.ticks || a.index - b.index);
-    results.forEach(({ label, ticks }, index) => {
-      label.querySelector(".live-place").textContent = index + 1;
+    results.forEach(({ row, ticks }, index) => {
+      row.place.textContent = index + 1;
       if (index && Number.isFinite(ticks)) {
-        const gap = (ticks - results[0].ticks) / 100;
-        label.querySelector(".live-gap").textContent = "+" + gap.toFixed(2) + " 秒";
+        row.gap.textContent = "+" + ((ticks - results[0].ticks) / 100).toFixed(2) + " 秒";
       }
     });
     error.hidden = results.length <= 6;
     error.textContent = "每小局请录入 1 至 6 名上场选手的成绩。";
     return results.length;
   }
+
+  rows.forEach((row, index) => {
+    const { time, dnf } = row;
+    dnf.addEventListener("input", () => {
+      if (dnf.checked) {
+        row.savedTime = time.value;
+        time.value = "未完成";
+      } else {
+        time.value = row.savedTime;
+      }
+    });
+    time.addEventListener("input", (event) => {
+      if (!event.isComposing && /^\d{5}$/.test(time.value))
+        time.value = time.value.replace(/^(\d)(\d{2})(\d{2})$/, "$1.$2.$3");
+    });
+    time.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      if (!time.reportValidity()) return;
+      const next = rows[index + 1]?.time;
+      if (next) {
+        next.focus();
+        next.select();
+      } else {
+        form.closest("dialog").querySelector('[type="submit"]').focus();
+      }
+    });
+  });
   updatePlaces();
+  form.addEventListener("reset", () => queueMicrotask(() => {
+    for (const row of rows) row.savedTime = "";
+    updatePlaces();
+  }));
   form.addEventListener("input", updatePlaces);
   form.addEventListener("submit", (event) => {
     const count = updatePlaces();
     if (count === 0 || count > 6) {
       event.preventDefault();
       error.hidden = false;
+      error.scrollIntoView({ block: "nearest" });
     }
   });
 }
+
+for (const form of document.querySelectorAll(".game-form")) bindRoundEditor(form);
 
 for (const proofType of document.querySelectorAll("[data-proof-type]")) {
   const { photo, passcode } = proofType.form.elements;
@@ -819,6 +869,17 @@ if (recordFilters) {
     control.addEventListener("change", refreshRecords);
   }
   refreshRecords();
+}
+
+for (const input of document.querySelectorAll(".photo-input input")) {
+  const caption = input.nextElementSibling;
+  caption.hidden = false;
+  const showName = () => {
+    caption.lastElementChild.textContent = input.files[0]?.name || "未选择图片";
+  };
+  showName();
+  input.addEventListener("change", showName);
+  input.form.addEventListener("reset", () => queueMicrotask(showName));
 }
 
 const avatarForm = byId("avatar-form");

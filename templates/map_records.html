@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,empty with context %}
+{% from 'ui.html' import icon,head,empty with context %}
 {% from 'record_ui.html' import history_table,best_cell with context %}
 {% block title %}赛道成绩排行{% endblock %}
 {% block content %}
@@ -7,7 +7,7 @@
     <img class="record-cover" src="{{ track.image }}" alt="">
   {% endcall %}
   <section class="panel">
-    <div class="panel-head"><h2>赛道成绩排行</h2><small>按每位车手的最佳用时排名</small></div>
+    <div class="panel-head record-heading"><h2>{{ icon("podium") }}赛道成绩排行</h2><small>按每位车手的最佳用时排名</small></div>
     {% if results %}
       <div class="table-wrap">
         <table class="record-board">

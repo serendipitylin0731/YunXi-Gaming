@@ -12,27 +12,34 @@ from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from .core import ROOT, get
 
-NIGHT = "#081223"
-PANEL = "#13223a"
-WHITE = "#f5f9ff"
-SOFT = "#a7bcd5"
-GOLD = "#ffdb85"
-BLUE = "#78cbff"
-TEAM = (BLUE, "#ff998a")
-MEDALS = (GOLD, "#dae8fc", "#efac88")
+# Championship artwork uses champagne for results and blue/coral for the two sides.
+NIGHT = "#111320"
+PANEL = "#222334"
+WHITE = "#fffaf1"
+SOFT = "#c6c4cf"
+GOLD = "#f4d5a2"
+BRASS = "#9f795c"
+TEAM = ("#afdaff", "#ffb4a6")
+MEDALS = (GOLD, "#d6e4ff", "#f0b79c")
 GUTTER = 40
-GAP = 22
-CARD_W = 300
-CARD_H = 480
-HEAD_W = 1804
+GAP = 12
+CARD_W, CARD_H = 300, 492
+HEAD_W, HEAD_H = 1804, 330
+BOARD_W, BOARD_H = HEAD_W - 2 * GUTTER, 160
+ROW_H, RANK_H, FOOT_H = 190, 202, 74
+SINGLE_W, SINGLE_HEAD, SINGLE_BOARD = 720, 282, 126
 # Poster URLs pin the index, so append new skins without reordering existing entries.
-REPORT_CARS = tuple(
-    item["asset"] for item in json.loads((ROOT / "data/car-skins.json").read_text("utf-8"))
-)
+CAR_CATALOG = {
+    item["asset"]: (item["model"], item["skin"])
+    for item in json.loads((ROOT / "data/car-skins.json").read_text("utf-8"))
+}
+REPORT_CARS = tuple(CAR_CATALOG)
 
 
 @lru_cache(maxsize=64)
-def font(size):
+def font(size, sport=False):
+    if sport:
+        return ImageFont.truetype(ROOT / "static/fonts/BarlowSemiCondensed-ExtraBoldItalic.ttf", size)
     choices = [
         os.environ.get("YUNXI_FONT"),
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
@@ -52,15 +59,24 @@ def label(image, x, y, text, size, width, color=WHITE, align="left", *, italic=F
     text = " ".join(str(text).splitlines()).strip()
     if not text:
         return
-    face = font(size)
+    sport = italic and text.isascii()
+    italic = italic and not sport
+    face = font(size, sport)
     limit = width - (size // 4 if italic else 0)
     length = face.getlength(text)
     if length > limit:
-        face = font(max(19, int(size * limit / length)))
+        face = font(max(18, int(size * limit / length)), sport)
         if face.getlength(text) > limit:
-            while text and face.getlength(text + "…") > limit:
-                text = text[:-1]
-            text += "…"
+            # Team names often differ only at the end. Keep that distinction
+            # and the trailing victory marker on narrow, nine-column reports.
+            visible = min(len(text) - 1, int(len(text) * limit / face.getlength(text)))
+            for keep in range(visible, 1, -1):
+                short = text[:keep // 2] + "…" + text[-ceil(keep / 2):]
+                if face.getlength(short) <= limit:
+                    text = short
+                    break
+            else:
+                text = "…"
     left, top, right, bottom = face.getbbox(text)
     w, h = right - left, bottom - top
     offset = round(h * 0.21) if italic else 0
@@ -80,10 +96,10 @@ def label(image, x, y, text, size, width, color=WHITE, align="left", *, italic=F
     image.paste(color, (x - 2, y - 2, x + w + offset + 2, y + h + 2), mask)
 
 
-def fit_lines(image, x, y, text, size, width, line_height, *, italic=False):
+def fit_lines(image, x, y, text, size, width, line_height, *, italic=False, color=WHITE):
     """Use two balanced lines for long match names and descriptions."""
     if len(text) < 2 or font(round(size * 0.75)).getlength(text) <= width:
-        label(image, x, y, text, size, width, italic=italic)
+        label(image, x, y, text, size, width, color, italic=italic)
         return
     face = font(size)
     middle = face.getlength(text) / 2
@@ -96,6 +112,7 @@ def fit_lines(image, x, y, text, size, width, line_height, *, italic=False):
             line,
             min(size, line_height - 3),
             width,
+            color,
             italic=italic,
         )
 
@@ -132,115 +149,192 @@ def poster_tracks(stages, stage=None):
     return list(dict.fromkeys(game["image"] for part in parts for game in part["games"]))
 
 
+def finish_line(image, x, y, size, color):
+    draw = ImageDraw.Draw(image)
+    for row in range(3):
+        for col in range(row % 2, 10, 2):
+            left = x + col * size - row * (size // 4)
+            top = y + row * size
+            draw.rectangle((left, top, left + size - 1, top + size - 1), color)
+
+
 def race_scene(tracks, car=None, track=None):
     # The page pins both choices in the preview and download URLs.
     skin = REPORT_CARS[car] if car is not None and 0 <= car < len(REPORT_CARS) else choice(REPORT_CARS)
     path = tracks[track] if track is not None and 0 <= track < len(tracks) else choice(tracks)
-    image = track_image(path, (HEAD_W, 448)).filter(ImageFilter.GaussianBlur(1.5))
-    veil = Image.new("L", (8, 1))
-    veil.putdata([232, 225, 213, 193, 111, 55, 45, 65])
+    image = track_image(path, (HEAD_W, HEAD_H)).filter(ImageFilter.GaussianBlur(1.4))
+    veil = Image.new("L", (10, 1))
+    veil.putdata([240, 242, 229, 216, 211, 170, 94, 75, 95, 148])
     image.paste(NIGHT, (0, 0, *image.size), veil.resize(image.size, Image.Resampling.BILINEAR))
-    fade_bottom(image, 158, NIGHT)
+
+    # The angled bands follow the car, leaving the left half clear for the title.
+    draw = ImageDraw.Draw(image, "RGBA")
+    for x, width, color in [
+        (-90, 400, "#aa394939"), (96, 35, "#cd475532"), (169, 5, "#ffd59b73"),
+        (820, 168, "#9f304033"), (1004, 6, "#e1b48977"), (1023, 17, "#efa08055"),
+        (1600, 320, "#b9344054"), (1580, 7, "#fcc586ad"),
+    ]:
+        draw.polygon([(x, 0), (x + width, 0), (x + width - 262, HEAD_H), (x - 262, HEAD_H)], color)
+    for i in range(20):
+        for j in range(7):
+            x, y = 545 + i * 13 - j * 9, j * 13
+            draw.ellipse((x, y, x + 3, y + 3), fill=(255, 225, 192, (7 - j) * 6))
+    for i, color in enumerate(("#ffc87e55", "#fff3c991", "#ff8f6b51")):
+        y = 222 + i * 16
+        draw.polygon([(830, y + 33), (HEAD_W, y - 135), (HEAD_W, y - 132 + 2 * i)], color)
+    fade_bottom(image, 122, NIGHT)
     with Image.open(ROOT / f"static/report-cars/{skin}.webp") as sprite:
-        car = ImageOps.contain(sprite.crop(sprite.getbbox()), (652, 291), Image.Resampling.LANCZOS)
-    x, y = 1320 - car.width // 2, 240 - car.height // 2
+        vehicle = ImageOps.contain(sprite.crop(sprite.getbbox()), (575, 246), Image.Resampling.LANCZOS)
+    x, y = 1340 - vehicle.width // 2, 168 - vehicle.height // 2
     shadow = Image.new("L", image.size)
-    shadow.paste(car.getchannel("A"), (x, y + 18))
-    image.paste(NIGHT, (0, 0, *image.size), shadow.filter(ImageFilter.GaussianBlur(21)))
-    image.paste(car, (x, y), car)
+    shadow.paste(vehicle.getchannel("A"), (x, y + 14))
+    image.paste(NIGHT, (0, 0, *image.size), shadow.filter(ImageFilter.GaussianBlur(18)))
+    image.paste(vehicle, (x, y), vehicle)
     return image
+
+
+def single_header(match, title, detail, image):
+    """On a portrait export, leave room for the match title below the car."""
+    width = SINGLE_W + 2 * GUTTER
+    top = Image.new("RGB", (width, SINGLE_HEAD), NIGHT)
+    top.paste(image.resize((width, round(HEAD_H * width / HEAD_W)), Image.Resampling.LANCZOS))
+    with Image.open(ROOT / "static/yunxi-emblem.png") as emblem:
+        mark = emblem.resize((86, 57), Image.Resampling.LANCZOS)
+        top.paste(mark, (GUTTER, 25), mark)
+    label(top, 140, 42, "YUNXI CLUB", 30, 190, GOLD, italic=True)
+    label(top, 140, 76, match["start"][:10].replace("-", "."), 23, 160, WHITE, italic=True)
+    fit_lines(top, GUTTER, 163, match["name"], 51, SINGLE_W, 43, italic=True)
+    slash(top, GUTTER, 222, 153, 43, GOLD)
+    label(top, 116, 244, title, 26, 123, NIGHT, "center", italic=True)
+    fit_lines(top, 214, 244, detail, 26, 546, 25, color=GOLD)
+    return top
 
 
 def header(match, title, detail, image):
     with Image.open(ROOT / "static/yunxi-emblem.png") as emblem:
-        mark = emblem.resize((134, 89), Image.Resampling.LANCZOS)
-        image.paste(mark, (39, 26), mark)
-    label(image, 180, 71, "YUNXI CLUB", 35, 240, WHITE, italic=True)
-    slash(image, 429, 56, 11, 30, BLUE)
-    label(image, 466, 73, match["start"][:10].replace("-", "."), 29, 260, SOFT)
-    fit_lines(image, 48, 196, match["name"], 78, 810, 65, italic=True)
-    slash(image, 51, 280, 205, 62, BLUE, 16)
-    label(image, 153, 311, title, 33, 174, NIGHT, "center", italic=True)
-    fit_lines(image, 280, 312, detail, 31, 485, 31)
+        mark = emblem.resize((102, 68), Image.Resampling.LANCZOS)
+        image.paste(mark, (45, 16), mark)
+    label(image, 165, 51, "YUNXI CLUB", 37, 208, GOLD, italic=True)
+    slash(image, 357, 38, 9, 27, BRASS, 7)
+    label(image, 392, 51, match["start"][:10].replace("-", "."), 31, 203, WHITE, italic=True)
+    fit_lines(image, 47, 162, match["name"], 77, 894, 61, italic=True, color=WHITE)
+    slash(image, 49, 245, 190, 56, GOLD, 14)
+    label(image, 144, 273, title, 31, 158, NIGHT, "center", italic=True)
+    fit_lines(image, 268, 272, detail, 32, 590, 30, color=GOLD)
     return image
 
 
-def scoreboard(match, totals, winner):
-    w, h = HEAD_W - 2 * GUTTER, 142
-    bar = gradient(w, h, ["#123d69", "#19375a", "#0e1c34", "#0b172c", "#0e1c34", "#452938", "#562d3c"])
+def scoreboard(match, totals, winner, compact=False):
+    w, h = (SINGLE_W, SINGLE_BOARD) if compact else (BOARD_W, BOARD_H)
+    bar = gradient(w, h, ["#222c42", "#191f30", "#151624", "#211b2a", "#39232f"])
     mid = w // 2
+    draw = ImageDraw.Draw(bar, "RGBA")
+    draw.line((0, h - 2, w, h - 2), BRASS, width=2)
+    draw.line((0, 0, w, 0), "#e8bb8838", width=2)
     for i, (side, color) in enumerate(zip(match["sides"], TEAM)):
-        x = 0 if not i else w - 12
-        ImageDraw.Draw(bar).rectangle((x, 0, x + 12, h), color)
-        pos = 56 if not i else w - 56
-        align = "left" if not i else "right"
-        label(bar, pos, 70, side, 51, 500, WHITE, align, italic=True)
-        if i == winner:
-            left = 577 if not i else w - 677
-            slash(bar, left, 48, 100, 46, GOLD, 14)
-            label(bar, left + 50, 71, "WIN", 26, 78, NIGHT, "center", italic=True)
-        label(bar, mid + (90 if i else -90), 70, totals[i], 90, 144, color, "center", italic=True)
-    for top in (48, 81):
-        slash(bar, mid - 9, top, 18, 14, SOFT, 4)
+        direction = 1 if not i else -1
+        if compact:
+            x = mid - direction * 250
+            label(bar, x, 49 if winner == i else 62, side, 32, 194, WHITE, "center", italic=True)
+            if winner == i:
+                label(bar, x, 88, "WIN", 27, 68, GOLD, "center", italic=True)
+            label(bar, mid - direction * 78, 62, totals[i], 66, 94, GOLD, "center", italic=True)
+            continue
+        for j in range(3):
+            x = 16 + j * 20 if not i else w - 82 + j * 20
+            slash(bar, x, 51, 30, 56, color, 18)
+        name_x = mid - direction * 454
+        label(bar, name_x, 79, side, 52, 386, WHITE, "center", italic=True)
+        if winner == i:
+            x = mid - direction * 712
+            slash(bar, x - 51, 58, 102, 42, GOLD, 11)
+            label(bar, x, 79, "WIN", 34, 78, NIGHT, "center", italic=True)
+        label(bar, mid - direction * 153, 79, totals[i], 109, 172, GOLD, "center", italic=True)
+    if compact:
+        label(bar, mid, 63, "VS", 31, 50, WHITE, "center", italic=True)
+    else:
+        label(bar, mid, 80, "VS", 58, 88, WHITE, "center", italic=True)
+        draw.line((mid - 46, 101, mid + 46, 58), "#f9d9a5c9", 3)
     return bar
 
 
-def track_card(game, number, height, stars_y):
-    # Keep the crop fixed as the results area grows with the number of drivers.
-    card = Image.new("RGB", (CARD_W, height), NIGHT)
-    scene = track_image(game["image"], (CARD_W, stars_y + 30))
-    fade_bottom(scene, 146, NIGHT)
-    card.paste(scene)
-    slash(card, -20, 0, 120, 54, "#0d1b33", 17)
-    slash(card, 88, 0, 24, 54, BLUE, 17)
-    label(card, 14, 27, f"R {number:02}", 27, 69, italic=True)
-    label(card, 150, stars_y, "★" * game["stars"], 25, 242, GOLD, "center")
-    label(card, 150, stars_y + 53, game["name"], 39, 274, WHITE, "center", italic=True)
-    ImageDraw.Draw(card).rectangle((0, 0, CARD_W - 1, height - 1), outline="#354965", width=2)
+def card_scale(width):
+    return min(width / CARD_W, 1.9)
+
+
+def card_label(card, x, y, text, size, width, color=WHITE, align="center", *, italic=False):
+    # Draw at the final pixel density even for one- and two-round vertical reports.
+    scale = card_scale(card.width)
+    label(card, round(x * card.width / CARD_W), round(y * scale), text, round(size * scale),
+          round(width * card.width / CARD_W), color, align, italic=italic)
+
+
+def track_card(game, number, height, stars_y, width):
+    ratio = card_scale(width)
+    card = gradient(width, round(height * ratio), ["#141828", "#171927", "#201b2b", "#472332"], True)
+    # Crop only the top of the card, independently of the number of result lines.
+    art_height = round((stars_y + 30) * ratio)
+    scene = track_image(game["image"], (width, art_height))
+    alpha = Image.new("L", (1, 9))
+    alpha.putdata([22, 90, 190, 227, 245, 225, 153, 49, 0])
+    card.paste(scene, (0, 0), alpha.resize(scene.size, Image.Resampling.BILINEAR))
+    draw = ImageDraw.Draw(card, "RGBA")
+    for side in (-1, 1):
+        start = width // 2
+        y = round(33 * ratio)
+        draw.line((start + side * round(50 * ratio), y, start + side * round(118 * ratio), y),
+                  "#ffdaa88c", max(1, round(ratio)))
+    y = round((stars_y + 89) * ratio)
+    draw.line((round(24 * ratio), y, width - round(24 * ratio), y), "#fbdbaa66", max(1, round(ratio)))
+    draw.line((0, card.height - 2, width, card.height - 2), "#bb8265", round(3 * ratio))
+    card_label(card, 150, 32, f"R {number:02}", 36, 94, GOLD, italic=True)
+    card_label(card, 150, stars_y, "★" * game["stars"], 24, 242, GOLD)
+    card_label(card, 150, stars_y + 46, game["name"], 38, 274, italic=True)
     return card
 
 
-def round_card(game, number, sides):
-    card = track_card(game, number, CARD_H, 288)
+def round_card(game, number, sides, width=CARD_W):
+    card = track_card(game, number, CARD_H, 286, width)
     if "round_winner" in game:
         side = game["round_winner"]
-        label(card, 150, 422, f"{sides[side]} 胜", 52, 274, TEAM[side], "center", italic=True)
+        card_label(card, 150, 430, f"{sides[side]} 胜", 46, 272, GOLD, italic=True)
     else:
-        scores = game["scores"]
         for side, color in enumerate(TEAM):
-            label(card, 76 + side * 148, 422, scores[side], 58, 114, color, "center", italic=True)
-        for y in (408, 428):
-            slash(card, 144, y, 12, 9, SOFT, 3)
+            card_label(card, 76 + side * 148, 430, game["scores"][side], 70, 116, color, italic=True)
+        for y in (414, 435):
+            ratio = card_scale(width)
+            slash(card, width // 2 - round(6 * ratio), round(y * ratio), round(12 * ratio),
+                  round(9 * ratio), GOLD, round(3 * ratio))
     return card
 
 
-def hp_card(game, number, stage, height):
-    card = track_card(game, number, height, 288)
+def hp_card(game, number, stage, height, width):
+    card = track_card(game, number, height, 286, width)
     losses = game["losses"]
     if not losses:
-        label(card, 150, 422, "—", 33, 270, SOFT, "center")
+        card_label(card, 150, 430, "—", 34, 270, SOFT)
     for row, (index, loss) in enumerate(losses):
         color = TEAM[0 if index < len(stage["lineup"][0]) else 1]
-        y = 422 if len(losses) == 1 else 399 + row * 45
-        width = 52 if loss < 10 else 94
-        label(card, 15, y, stage["drivers"][index], 31, 258 - width, color)
-        label(card, 285, y, f"-{loss}", 34, width, color, "right", italic=True)
+        y = 430 if len(losses) == 1 else 407 + row * 45
+        space = 55 if loss < 10 else 94
+        card_label(card, 16, y, stage["drivers"][index], 31, 258 - space, color, "left")
+        card_label(card, 284, y, f"-{loss}", 39, space, color, "right", italic=True)
     return card
 
 
-def individual_card(game, number, drivers, height):
-    card = track_card(game, number, height, 238)
+def individual_card(game, number, drivers, height, width):
+    card = track_card(game, number, height, 238, width)
     # Older games only stored points. Preserve the roster order without inventing ranks.
     for i, driver in enumerate(game["places"] or range(len(game["scores"]))):
-        y = 358 + i * 48
+        y = 364 + i * 48
         color = MEDALS[i] if game["places"] and i < 3 else SOFT
         if game["places"]:
-            label(card, 31, y, f"{i + 1:02}", 25, 41, color, "center", italic=True)
+            card_label(card, 31, y, f"{i + 1:02}", 29, 41, color, italic=True)
         points = game["scores"][driver]
         delta = f"{points:+d}" if points else "0"
-        size = 94 if len(delta) > 3 else 67
-        label(card, 60, y, drivers[driver], 29, 216 - size, WHITE)
-        label(card, 284, y, delta, 32, size, TEAM[1] if points < 0 else color, "right", italic=True)
+        space = 94 if len(delta) > 3 else 67
+        card_label(card, 60, y, drivers[driver], 29, 216 - space, WHITE, "left")
+        card_label(card, 284, y, delta, 36, space, TEAM[1] if points < 0 else color, "right", italic=True)
     return card
 
 
@@ -251,37 +345,41 @@ def row_sizes(count):
     return [size + 1] * extra + [size] * (rows - extra)
 
 
-def stage_grid(stage, drivers=None, *, sides=None):
+def grid_layout(stage, individual):
     games = stage["games"]
     sizes = row_sizes(len(games))
-    cols = max(sizes[0], 2 if drivers else 1)
-    card_height = CARD_H
-    if drivers:
+    cols = sizes[0]
+    width = SINGLE_W if cols == 1 else max(CARD_W, min(600, (BOARD_W + GAP) // cols - GAP))
+    height = CARD_H
+    if individual:
         most = max(len(game["places"] or game["scores"]) for game in games)
-        card_height = 350 + 48 * max(3, most)
+        height = 358 + 48 * max(3, most)
     elif stage["initial_hp"]:
         most = max(len(game["losses"]) for game in games)
-        card_height += 45 * max(0, most - 2)
-    w = cols * (CARD_W + GAP) - GAP
-    h = len(sizes) * (card_height + GAP) - GAP
-    grid = Image.new("RGB", (w, h), NIGHT)
+        height += 45 * max(0, most - 2)
+    size = cols * (width + GAP) - GAP, len(sizes) * (round(height * card_scale(width)) + GAP) - GAP
+    return sizes, width, height, size
+
+
+def stage_grid(stage, drivers=None, *, sides=None):
+    sizes, width, height, size = grid_layout(stage, bool(drivers))
+    grid = Image.new("RGB", size, NIGHT)
     i = 0
-    for row, count in enumerate(sizes):
-        x = (cols - count) * (CARD_W + GAP) // 2
+    y = 0
+    for count in sizes:
+        x = (sizes[0] - count) * (width + GAP) // 2
         for _ in range(count):
-            game = games[i]
+            game = stage["games"][i]
             if drivers:
-                card = individual_card(game, i + 1, drivers, card_height)
+                card = individual_card(game, i + 1, drivers, height, width)
             elif stage["initial_hp"]:
-                card = hp_card(game, i + 1, stage, card_height)
+                card = hp_card(game, i + 1, stage, height, width)
             else:
-                card = round_card(game, i + 1, sides)
-            grid.paste(card, (x, row * (card_height + GAP)))
-            x += CARD_W + GAP
+                card = round_card(game, i + 1, sides, width)
+            grid.paste(card, (x, y))
+            x += width + GAP
             i += 1
-    if w < HEAD_W - 2 * GUTTER:
-        width = min(HEAD_W - 2 * GUTTER, cols * 560 + (cols - 1) * GAP)
-        return grid.resize((width, round(h * width / w)), Image.Resampling.LANCZOS)
+        y += card.height + GAP
     return grid
 
 
@@ -291,60 +389,70 @@ def stage_name(stage, number):
 
 
 def overview(match, stages):
-    w = HEAD_W - 2 * GUTTER
-    body = Image.new("RGB", (w, len(stages) * 210 - 20), NIGHT)
+    body = Image.new("RGB", (BOARD_W, len(stages) * (ROW_H + GAP) - GAP), NIGHT)
     for i, stage in enumerate(stages):
-        row = gradient(w, 190, ["#192f4f", PANEL, PANEL, "#182943"])
-        # A strip of the opening tracks makes each set recognizable.
+        row = gradient(BOARD_W, ROW_H, ["#1d2336", "#242739", PANEL, "#372331"])
         tracks = stage["games"][:3]
-        step = 462 // max(len(tracks), 1)
+        step = 450 // max(len(tracks), 1)
         for j, game in enumerate(tracks):
-            thumb = track_image(game["image"], (step + 47, 190))
+            thumb = track_image(game["image"], (step + 47, ROW_H))
             mask = Image.new("L", thumb.size)
-            ImageDraw.Draw(mask).polygon([(42, 0), (step + 42, 0), (step, 190), (0, 190)], 255)
+            ImageDraw.Draw(mask).polygon([(46, 0), (step + 42, 0), (step, ROW_H), (4, ROW_H)], 236)
             row.paste(thumb, (j * step - 42, 0), mask)
-        slash(row, -20, 0, 176, 60, NIGHT, 16)
-        label(row, 18, 29, f"SET {i + 1:02}", 29, 121, italic=True)
-        label(row, 500, 67, stage_name(stage, i + 1), 45, 355, italic=True)
-        mode = "滴血 · 累计伤害" if stage["initial_hp"] else "积分"
+        slash(row, -20, 0, 163, 54, NIGHT, 16)
+        slash(row, 130, 0, 21, 54, GOLD, 16)
+        label(row, 18, 26, f"SET {i + 1:02}", 34, 107, GOLD, italic=True)
+        label(row, 492, 67, stage_name(stage, i + 1), 45, 351, italic=True)
+        mode = "滴血 · 累计伤害" if stage["initial_hp"] else "积分制"
         if stage["win_mode"]:
             mode = "胜局制"
-        label(row, 500, 132, f"{len(stage['games'])} 小局   /   {mode}", 29, 376, SOFT)
+        label(row, 492, 132, f"{len(stage['games'])} 小局   /   {mode}", 29, 355, SOFT)
         for side, color in enumerate(TEAM):
-            label(
-                row, 960 + side * 230, 95, stage["totals"][side], 62, 162, color, "center", italic=True
-            )
-        label(row, 1075, 95, ":", 48, 45, SOFT, "center")
+            label(row, 954 + side * 230, 95, stage["totals"][side], 80, 164, color, "center", italic=True)
+        label(row, 1069, 95, ":", 50, 45, SOFT, "center")
         winner = stage["winner"]
-        label(row, 1490, 57, "WIN", 30, 120, GOLD, "center", italic=True)
-        label(row, 1490, 123, match["sides"][winner], 37, 376, TEAM[winner], "center")
-        body.paste(row, (0, i * 210))
+        slash(row, 1274, 32, 26, 126, BRASS, 24)
+        label(row, 1505, 55, "WIN", 38, 120, GOLD, "center", italic=True)
+        label(row, 1505, 119, match["sides"][winner], 39, 370, WHITE, "center", italic=True)
+        body.paste(row, (0, i * (ROW_H + GAP)))
     return body
 
 
 def standings(match, points):
     order = match["ranking"]
-    w = HEAD_W - 2 * GUTTER
     rows = ceil(len(order) / 6)
     cols = ceil(len(order) / rows)
-    slot = (w + GAP) // cols
-    height = 222
-    board = Image.new("RGB", (w, rows * (height + GAP) - GAP), NIGHT)
+    slot = (BOARD_W + GAP) // cols
+    board = Image.new("RGB", (BOARD_W, rows * (RANK_H + GAP) - GAP), NIGHT)
     for i, driver in enumerate(order):
         row, col = divmod(i, cols)
         color = MEDALS[i] if i < 3 else SOFT
-        shade = ("#493e30", "#30425c", "#442d31")[i] if i < 3 else "#1c314f"
-        pane = gradient(slot - GAP, height, [shade, PANEL], True)
-        ImageDraw.Draw(pane).rectangle((0, 0, pane.width, 5), color if i < 3 else "#415c80")
+        shade = ("#5d4133", "#384052", "#47313a")[i] if i < 3 else "#252635"
+        pane = gradient(slot - GAP, RANK_H, [shade, PANEL], True)
+        ImageDraw.Draw(pane).rectangle((0, 0, pane.width, 4), color if i < 3 else "#505062")
         center = pane.width // 2
         for offset in (-1, 1):
             for n in range(3):
-                slash(pane, center + offset * (52 + n * 12) - 7, 34, 14, 27, color, 8)
-        label(pane, center, 47, f"{i + 1:02}", 44, 80, color, "center", italic=True)
-        label(pane, center, 109, match["players"][driver], 38, pane.width - 24, WHITE, "center")
-        label(pane, center, 174, f"{points[driver]} 分", 47, pane.width - 24, color, "center")
-        board.paste(pane, (col * slot, row * (height + GAP)))
+                slash(pane, center + offset * (49 + n * 12) - 7, 31, 14, 24, color, 8)
+        label(pane, center, 43, f"{i + 1:02}", 47, 80, color, "center", italic=True)
+        label(pane, center, 100, match["players"][driver], 36, pane.width - 26, WHITE, "center")
+        label(pane, center, 157, f"{points[driver]} 分", 43, pane.width - 26, color, "center", italic=True)
+        count = min(cols, len(order) - row * cols)
+        board.paste(pane, ((BOARD_W - count * slot + GAP) // 2 + col * slot, row * (RANK_H + GAP)))
     return board
+
+
+def poster_size(m, stages, stage):
+    """Reserve the exact preview space before the PNG is requested or regenerated."""
+    if not stage and m["kind"] == "duel":
+        return HEAD_W, HEAD_H + BOARD_H + len(stages) * (ROW_H + GAP) + FOOT_H
+    individual = m["kind"] == "ffa"
+    _, _, _, (width, height) = grid_layout(stage or stages[0], individual)
+    board = ceil(len(m["ranking"]) / 6) * (RANK_H + GAP) - GAP if individual else BOARD_H
+    total = width + 2 * GUTTER
+    top = SINGLE_HEAD if width == SINGLE_W else round(HEAD_H * total / HEAD_W)
+    bar = SINGLE_BOARD if width == SINGLE_W and not individual else round(board * width / BOARD_W)
+    return total, top + bar + GAP + height + FOOT_H
 
 
 def poster(m, stages, scores, stage, *, car=None, track=None):
@@ -359,7 +467,7 @@ def poster(m, stages, scores, stage, *, car=None, track=None):
             mode = "小局积分"
         detail = f"{stage_name(stage, number)}  /  {mode}  /  {len(stage['games'])} 局"
         body = stage_grid(stage, sides=m["sides"])
-        bar = scoreboard(m, stage["totals"], stage["winner"])
+        bar = scoreboard(m, stage["totals"], stage["winner"], compact=body.width == SINGLE_W)
     elif m["kind"] == "duel":
         title, detail = "总战报", f"双方对战   /   {len(stages)} 大局"
         body = overview(m, stages)
@@ -375,31 +483,27 @@ def poster(m, stages, scores, stage, *, car=None, track=None):
         body = stage_grid(stage, m["players"])
 
     scene = race_scene(poster_tracks(stages, stage), car, track)
-    top = header(m, title, detail, scene)
-    width = body.width + 2 * GUTTER
-    if width != HEAD_W:
-        top = top.resize((width, round(top.height * width / HEAD_W)), Image.Resampling.LANCZOS)
+    size = poster_size(m, stages, stage)
+    width = size[0]
+    render_header = single_header if body.width == SINGLE_W else header
+    top = render_header(m, title, detail, scene)
+    if top.width != width:
+        top = top.resize((width, round(HEAD_H * width / HEAD_W)), Image.Resampling.LANCZOS)
+    if bar.width != body.width:
         bar = bar.resize(
-            (body.width, round(bar.height * body.width / (HEAD_W - 2 * GUTTER))),
-            Image.Resampling.LANCZOS,
+            (body.width, round(bar.height * body.width / BOARD_W)), Image.Resampling.LANCZOS
         )
-    start = top.height + bar.height + GAP
-    img = Image.new("RGB", (width, start + body.height + 91), NIGHT)
+    img = Image.new("RGB", size, NIGHT)
     img.paste(top)
     img.paste(bar, (GUTTER, top.height))
-    img.paste(body, (GUTTER, start))
+    img.paste(body, (GUTTER, top.height + bar.height + GAP))
     body.close()
-    y = img.height - 45
+    y = img.height - FOOT_H // 2
     for i in range(3):
-        slash(img, GUTTER + i * 17, y - 13, 19, 26, BLUE, 9)
-    label(img, GUTTER + 68, y, "云曦车队", 24, 122, SOFT)
-    draw = ImageDraw.Draw(img)
-    draw.line((GUTTER + 192, y, width - GUTTER - 133, y), "#334663", 2)
-    for col in range(10):
-        for row in range(3):
-            if (col + row) % 2 == 0:
-                x = width - GUTTER - 100 + col * 10 - row * 2
-                draw.rectangle((x, y - 15 + row * 10, x + 9, y - 6 + row * 10), SOFT)
+        slash(img, GUTTER + i * 15, y - 12, 17, 24, GOLD, 8)
+    label(img, GUTTER + 60, y, "云曦车队", 24, 128, GOLD)
+    ImageDraw.Draw(img).line((GUTTER + 180, y, width - GUTTER - 122, y), "#655049", 2)
+    finish_line(img, width - GUTTER - 90, y - 14, 9, GOLD)
     out = io.BytesIO()
     img.save(out, "PNG", compress_level=3)
     return out.getvalue()

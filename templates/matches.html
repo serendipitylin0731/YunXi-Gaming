@@ -4,12 +4,15 @@
 {% block content %}
   {% call head('赛事中心', '查看赛程、每局成绩和赛后战报。') %}
     {% if is_admin %}
-      <a id="create-match" class="button" href="{{ url_for('new_match') }}">发起比赛</a>
+      <a id="create-match" class="button" href="{{ url_for('new_match') }}">{{ icon('plus',18) }}发起比赛</a>
     {% endif %}
   {% endcall %}
   {% for r in races %}
     <a class="race-row panel" data-state="{{ r.state }}" href="{{ url_for('match_page',key=r.id) }}">
-      <div class="race-sigil">{{'VS' if r.kind=='duel' else 'FFA'}}</div>
+      <div class="race-sigil">
+        {% if r.cover %}<img src="{{ r.cover }}" loading="lazy" alt="">{% endif %}
+        <span>{{ 'VS' if r.kind=='duel' else 'FFA' }}</span>
+      </div>
       <div>
         <h2>{{ r.name }}</h2>
         <p>

@@ -34,7 +34,7 @@ from .core import (
     timing,
     valid_time,
 )
-from .posters import REPORT_CARS, poster, poster_tracks
+from .posters import REPORT_CARS, poster, poster_size, poster_tracks
 from .records import CATEGORIES, TEAM_ALLOWANCE, city_limit, city_results, sync_times
 
 DEFAULT_SIDES = ("蓝队", "红队")
@@ -521,7 +521,12 @@ def routes(app):
     def matches_page():
         uid = g.user["id"] if g.user else 0
         races = rows(
-            """SELECT m.*,coalesce(u.nick,'匿名车手') nick FROM matches m LEFT JOIN visible_users u ON u.id=m.owner WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?) ORDER BY m.start DESC,m.id DESC""",
+            """SELECT m.*,coalesce(u.nick,'匿名车手') nick,
+                      (SELECT t.image FROM sets s JOIN games g ON g.stage=s.id
+                       JOIN maps t ON t.id=g.map WHERE s.match=m.id ORDER BY s.id,g.id LIMIT 1) cover
+               FROM matches m LEFT JOIN visible_users u ON u.id=m.owner
+               WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?)
+               ORDER BY m.start DESC,m.id DESC""",
             (uid, admin()),
         )
         return render_template("matches.html", races=races)
@@ -770,6 +775,8 @@ def routes(app):
                         decision = "大局胜方" if m["kind"] == "duel" else "最终排名"
                         flash(f"战况已更新，已保留原{decision}，请核对。")
             anchor = f"game-{gid}" if action in ("add_game", "edit_game") else None
+            if action == "remove_game":
+                anchor = f"stage-{sid}"
             return redirect(url_for("match_page", key=key, _anchor=anchor))
         warnings = []
         notice = session.pop("city_warning", None)
@@ -867,6 +874,8 @@ def routes(app):
             if request.accept_mimetypes.best == "application/json":
                 return {"src": url_for("race_poster", key=key, part=part, v=f"{car}-{track}")}
             return redirect(url_for("match_posters", key=key, _anchor=f"poster-{part}"), code=303)
+        for report in reports.values():
+            report["size"] = poster_size(m, stages, report["stage"])
         return render_template("match_posters.html", m=m, reports=reports, system=system)
 
     @app.get("/matches/<int:key>/posters/<part>.png")

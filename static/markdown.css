@@ -35,6 +35,9 @@
 .markdown-body :is(ol, ul) {
   padding-inline-start: 1.7em;
 }
+.markdown-body strong { font-weight: 750; }
+.markdown-body li + li { margin-top: .18em; }
+.markdown-body :where(ul, ol) li::marker { font-weight: 700; }
 
 .markdown-body blockquote {
   margin-inline: 0;
@@ -85,19 +88,50 @@
   max-width: 100%;
   overflow-x: auto;
 }
+.markdown-body th { background: var(--paper); color: var(--ink); }
+.markdown-body :is(td, th) { padding: .5em .9em; }
 
 .markdown-body + .news-photo {
   margin-top: 1em;
 }
 
 .markdown-preview {
-  padding: 1em;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 1.1em;
+  overflow-y: auto;
+  background: var(--white);
+  border-radius: inherit;
+}
+.markdown-preview::before {
+  display: block;
+  content: "正文预览";
+  width: fit-content;
+  color: var(--link);
+  margin-bottom: .9em;
+  font-size: .82rem;
+  font-weight: 700;
 }
 
 .announcement-actions {
-  margin-top: 14px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+article.panel[id^="news-"] {
+  background:
+    linear-gradient(111deg, var(--white) 0 65%, transparent 95%),
+    linear-gradient(177deg, var(--surface-raised), var(--white) 58%);
+  overflow-wrap: anywhere;
+}
+article.panel[id^="news-"] .eyebrow { color: var(--link); flex-wrap: wrap; }
+article.panel[id^="news-"] time { font: 650 .9rem var(--numbers); }
+article.panel[id^="news-"] > h2 {
+  font-size: clamp(1.2rem, 1.6vw, 1.42rem);
+  line-height: 1.42;
+  margin-bottom: 14px;
+}
+article.panel[id^="news-"] .markdown-body {
+  line-height: 1.8;
+  color: color-mix(in srgb, var(--ink) 90%, var(--muted));
 }
 
 .announcement-current-photo {
@@ -126,17 +160,68 @@
   width: 100%;
   font-size: 1rem;
 }
-#announcement-form textarea {
+.editor-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.editor-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#editor-count { color: var(--muted); font: 600 .84rem var(--numbers); }
+#editor-count.near-limit { color: var(--danger); }
+.editor-surface {
+  border: 1px solid var(--field-border);
+  border-radius: 11px;
+  overflow: hidden;
+  background: var(--field-bg);
+}
+.editor-surface:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+}
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
+  padding: 5px 8px;
+}
+.editor-toolbar button {
+  color: var(--ink);
+  justify-content: start;
+  font-size: .84rem;
+  border-radius: 7px;
+}
+.editor-toolbar button:focus-visible { outline-offset: 0; }
+.editor-toolbar button :is(b, svg) { color: var(--link); }
+.editor-toolbar b { font: 800 1rem Arial, sans-serif; }
+#announcement-form .editor-surface textarea {
+  display: block;
+  padding: 1em;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
   min-height: clamp(320px, 44svh, 620px);
+  max-height: max(68svh, 320px);
   field-sizing: content;
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 1.75;
   resize: vertical;
 }
 @media (max-width: 700px) {
-  #announcement-form textarea {
+  #announcement-form .editor-surface textarea {
     min-height: clamp(260px, 40svh, 420px);
   }
+  .editor-toolbar { padding: 3px; gap: 2px; }
+  .editor-toolbar button { padding: 5px; min-height: 40px; font-size: .78rem; gap: 4px; }
 }
 
 .markdown-body li::marker { color: var(--link); }

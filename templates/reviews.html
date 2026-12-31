@@ -1,18 +1,26 @@
 {% extends "base.html" %}
-{% from 'ui.html' import token, head, empty, delete_button, delete_dialog with context %}
+{% from 'ui.html' import icon, token, head, empty, delete_button, delete_dialog with context %}
 {% block title %}审核中心{% endblock %}
 {% block content %}
-  {{ head('注册审核') }}
+  {% call head('注册审核') %}
+    <span class="badge">{{ items|selectattr('status','eq','pending')|list|length }} 人待审核</span>
+  {% endcall %}
   <section class="panel">
     {% for item in items %}
         <div class="review-row">
-          <div><b>{{ item.nick }} · {{ teams[item.team] }}</b><small>游戏 UID {{ item.uid }} · 11 城 {{ item.city or "待补录" }} · {{ states[item.status] }}</small></div>
+          <div class="review-member">
+            <div class="member-headline">
+              <b>{{ item.nick }} · {{ teams[item.team] }}</b>
+              <span class="review-status" data-state="{{ item.status }}">{{ states[item.status] }}</span>
+            </div>
+            <small><span class="member-uid">UID {{ item.uid }}</span> · 11 城 <b class="digits">{{ item.city or "待补录" }}</b></small>
+          </div>
           <div class="inline review-actions">
           <form class="inline" method="post">
             {{ token() }}
             <input type="hidden" name="user" value="{{ item.id }}">
             {% if item.status=='pending' %}
-              <button name="action" value="approve_user">通过注册</button>
+              <button name="action" value="approve_user">{{ icon('review',17) }}通过注册</button>
               <button name="action" value="reject_user" class="light">驳回</button>
             {% elif item.status=='rejected' and g.user.admin_role=='system' %}
               <button name="action" value="restore_review">恢复审核</button>

@@ -20,7 +20,7 @@ from werkzeug.security import generate_password_hash
 
 from . import core as c
 from . import racing, records, teams, tracks, weeks
-from .posters import REPORT_CARS
+from .posters import CAR_CATALOG, REPORT_CARS
 
 _MAIN_NAV = {
     "home": ("home", "首页"),
@@ -284,6 +284,7 @@ def create_app(data_dir=None):
         page = render_template(
             "home.html",
             hero_car=car,
+            car_details=CAR_CATALOG.get(car),
             hero_track=url_for("static", filename=f"tracks/{track}"),
             week=week,
             leaders=leaders[:15],

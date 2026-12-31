@@ -1,30 +1,34 @@
 {% extends "base.html" %}
-{% from 'ui.html' import head,token,match_tabs with context %}
+{% from 'ui.html' import head,icon,token,match_tabs with context %}
 {% block title %}{{ m.name }} · 海报{% endblock %}
 {% block content %}
   {{ head(m.name, ('双方对战' if m.kind=='duel' else '多人混战')~' · '~m.start[:16]|replace('T',' ')) }}
   {{ match_tabs(m) }}
   {% for part, report in reports.items() %}
     {% set src = url_for('race_poster', key=m.id, part=part, v=report.car~'-'~report.track) %}
-    <section class="panel" id="poster-{{ part }}">
-      <h2>{{ report.name }}</h2>
+    <section class="panel poster-panel" id="poster-{{ part }}">
+      <div class="panel-head">
+        <h2>{{ icon('flag',19) }}{{ report.name }}</h2>
+        <small>{{ report.size[0] }} × {{ report.size[1] }}</small>
+      </div>
       <figure class="poster">
-        <a href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ report.name }}原图">
-          <img loading="lazy" alt="{{ m.name }} · {{ report.name }}" src="{{ src }}">
+        <a class="poster-art" href="{{ src }}" target="_blank" rel="noopener" aria-label="查看{{ report.name }}原图">
+          <img loading="{{ 'eager' if loop.first else 'lazy' }}" width="{{ report.size[0] }}" height="{{ report.size[1] }}"
+               alt="{{ m.name }} · {{ report.name }}" src="{{ src }}">
         </a>
         <figcaption>
-          <a class="button light small" download="{{ report.name }}.png" href="{{ src }}" aria-label="下载{{ report.name }} PNG">
-            <span>下载<span class="poster-name">{{ report.name }}</span> PNG</span>
+          <a class="button small" download="{{ report.name }}.png" href="{{ src }}" aria-label="下载{{ report.name }} PNG">
+            {{ icon('download',16) }}<span>下载<span class="poster-name">{{ report.name }}</span> PNG</span>
           </a>
           {% if system %}
             <form method="post" data-poster-refresh>
               {{ token() }}
               <input type="hidden" name="part" value="{{ part }}">
-              <button class="light small">重新生成</button>
+              <button class="light small">{{ icon('refresh',16) }}<span>重新生成</span></button>
               <small role="alert" class="error" hidden>海报更新失败，请重试。</small>
             </form>
           {% endif %}
-          <a href="{{ src }}" target="_blank" rel="noopener">查看原图</a>
+          <a class="poster-open" href="{{ src }}" target="_blank" rel="noopener">{{ icon('expand',15) }}查看原图</a>
         </figcaption>
       </figure>
     </section>

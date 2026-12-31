@@ -28,6 +28,7 @@ from .core import (
     timing,
     upload,
 )
+from .posters import REPORT_CARS
 from .tracks import announcement_body, announcement_version, discard_announcement_photo
 
 
@@ -611,6 +612,7 @@ def routes(app):
             w=week,
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
+            week_car=REPORT_CARS[key % len(REPORT_CARS)],
             boards=boards,
             prizes=prizes,
             submit_members=rows(

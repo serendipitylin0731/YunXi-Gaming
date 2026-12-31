@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 312" fill="none">
   <defs>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="164" y1="136" x2="51.8" y2="238.4">
+      <stop stop-color="#5380cf" stop-opacity="0"/>
+      <stop offset=".74" stop-color="#7acbff"/>
+      <stop offset="1" stop-color="#e1f4ff"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
     <linearGradient id="asphalt" x2=".42" y2="1">
       <stop stop-color="#4777aa" stop-opacity="0"/>
       <stop offset=".6" stop-color="#436893" stop-opacity=".35"/>
@@ -23,6 +31,10 @@
     <path d="M252 23C128 47 17 82 129 105c201 41 166 67-22 215" stroke-width="2" stroke-dasharray="6 3" opacity=".54"/>
     <path d="M252 23C100 41-17 84 90 121c194 67-2 68-196 199" stroke-width="2" stroke-dasharray="4 3" opacity=".44"/>
   </g>
+  <path id="racing" d="M96 118C247.5 170.5 176.8 178 51.8 238.4" stroke="url(#trail)" stroke-width="2" stroke-linecap="round"/>
+  <use href="#racing" filter="url(#glow)"/>
+  <circle cx="51.8" cy="238.4" r="5" fill="#93d6ff" filter="url(#glow)"/>
+  <circle cx="51.8" cy="238.4" r="1.8" fill="#e2f4ff"/>
   <path d="m4 254 10-19 22 2m-8 1 10-18 21 3m-7 1 9-17 19 3" stroke="#87c9ff" opacity=".34" stroke-width="4"/>
   <path d="m44 228 9-16 21 2" stroke="#97cdff" opacity=".16" stroke-width="4"/>
 </svg>
