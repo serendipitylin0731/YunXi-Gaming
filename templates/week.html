@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% from 'ui.html' import member_dialog,token,act,head,badge,board as leaderboard,timeinput,dialog_button,form_dialog,icon with context %}
+{% from 'ui.html' import member_dialog,token,act,head,badge,timeinput,dialog_button,form_dialog,icon with context %}
+{% from 'week_board.html' import board_title,standings,rewards with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
@@ -115,7 +116,7 @@
       {% endif %}
       {% if w.unified %}{% include 'week_tabs.html' %}{% endif %}
       <div class="panel-head">
-        <h2>{{ icon('podium') }} {{ teams[g.week_team] if w.unified else '本期' }}排名{% if board %}<small>{{ board|length }} 人</small>{% endif %}</h2>
+        {{ board_title() }}
         {% if state=="open" %}
           {% if g.user and g.user.city %}
             <div class="inline">
@@ -158,67 +159,9 @@
           {% endcall %}
         {% endif %}
       {% endif %}
-      {% set show_proof = is_admin or g.week_team==g.user.team %}
-      {{ leaderboard(board,show_proof,link_drivers=true) }}
-      {% if show_proof %}
-        {% call member_dialog('week-proof', '成绩凭证') %}
-          <img alt="成绩凭证">
-        {% endcall %}
-      {% endif %}
+      {{ standings() }}
     </section>
-  {% endif %}
-  {% if state=="closed" %}
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ icon('trophy') }} {{ teams[g.week_team] if w.unified else '车队' }}作业奖励</h2>
-        {% if is_admin and board %}{{ dialog_button('draw-week-prize', '抽取奖励', 'small') }}{% endif %}
-      </div>
-      {% if is_admin and board %}
-        {% call form_dialog('draw-week-prize', '抽取奖励 · ' ~ teams[g.week_team] if w.unified else '抽取奖励') %}
-        <form method="post" class="stack">
-          {{ token() }}
-          {{ act("raffle") }}
-          {% if w.unified %}<input type="hidden" name="team" value="{{ g.week_team }}">{% endif %}
-          <div class="fields">
-          <label>
-            起始名次<input type="number"
-                       name="lo"
-                       value="1"
-                       min="1"
-                       max="{{ board|length }}"
-                       required>
-          </label>
-          <label>
-            结束名次<input type="number"
-                       name="hi"
-                       value="{{ board|length }}"
-                       min="1"
-                       max="{{ board|length }}"
-                       required>
-          </label>
-          </div>
-          <label>
-            中奖人数<input name="count"
-                       type="number"
-                       min="1"
-                       max="{{ board|length }}"
-                       value="1"
-                       required>
-          </label>
-          <button>抽取本轮奖励</button>
-        </form>
-        {% endcall %}
-      {% endif %}
-      {% for p in prizes %}
-        <div class="bar">
-          <b>第 {{ p.round }} 轮 · {{ display_name(p.user, p.nick) }}
-          </b>
-          <span>排名 {{ p.place }} / 抽取区间 {{ p.lo }}–{{ p.hi }}</span>
-        </div>
-      {% else %}
-        <p class="muted">暂无中奖记录。</p>
-      {% endfor %}
-    </section>
+    {{ rewards() }}
   {% endif %}
   {% if is_admin and state!="draft" and draws %}
     <details class="panel">

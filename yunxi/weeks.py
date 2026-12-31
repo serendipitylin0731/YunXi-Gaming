@@ -591,6 +591,17 @@ def routes(app):
             return redirect(url_for("week_page", key=key))
         if state == "draft":
             return render_draft(week)
+        board = leaderboard(key, g.week_team)
+        prizes = rows(
+            """SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user
+               JOIN entries e ON e.week=p.week AND e.user=p.user
+               WHERE p.week=? AND e.team=? ORDER BY p.round,p.id""",
+            (key, g.week_team),
+        ) if state == "closed" else []
+        if request.args.get("view") == "board" and week["unified"]:
+            return render_template(
+                "week_board.html", w=week, state=state, board=board, prizes=prizes, board_only=True
+            )
         draws = week_draws(key) if admin() else []
         allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
         options = rows(
@@ -611,7 +622,8 @@ def routes(app):
             notice=week_notice(),
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
-            board=leaderboard(key, g.week_team),
+            board=board,
+            prizes=prizes,
             submit_members=rows(
                 """SELECT u.id,u.uid,u.nick,u.team,e.time FROM visible_users u
                    LEFT JOIN entries e ON e.user=u.id AND e.week=?
@@ -628,11 +640,5 @@ def routes(app):
             voted=g.user
             and one(
                 "SELECT 1 FROM voters WHERE week=? AND user=?", (key, g.user["id"])
-            ),
-            prizes=rows(
-                """SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user
-                   JOIN entries e ON e.week=p.week AND e.user=p.user
-                   WHERE p.week=? AND e.team=? ORDER BY p.round,p.id""",
-                (key, g.week_team),
             ),
         )
