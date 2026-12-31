@@ -1,7 +1,0 @@
-<nav class="week-tabs team-tabs" aria-label="切换作业榜单">
-  {% for team in team_ids %}
-    <a data-team="{{ team }}" href="{{ url_for('week_page',key=w.id,team=team,_anchor='week-results') }}"
-       aria-current="{{ 'page' if g.week_team==team else 'false' }}">{{ teams[team] }}</a>
-  {% endfor %}
-</nav>
-<p id="board-error" class="notice error" role="alert" hidden></p>

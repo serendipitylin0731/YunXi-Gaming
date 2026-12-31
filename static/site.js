@@ -801,62 +801,6 @@ function bindShareCode(code) {
 
 document.querySelectorAll("[data-share-code]").forEach(bindShareCode);
 
-const weekTabs = document.querySelector("#week-results .week-tabs");
-if (weekTabs) {
-  const error = byId("board-error");
-  let pending;
-  weekTabs.addEventListener("click", async (event) => {
-    const tab = event.target.closest("a[data-team]");
-    if (!tab || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    pending?.abort();
-    error.hidden = true;
-    weekTabs.removeAttribute("aria-busy");
-    if (tab.getAttribute("aria-current") === "page") return;
-
-    pending = new AbortController();
-    const { signal } = pending;
-    const url = new URL(tab.href);
-    url.searchParams.set("view", "board");
-    weekTabs.setAttribute("aria-busy", "true");
-    try {
-      const response = await fetch(url, { signal, redirect: "error" });
-      if (!response.ok) throw new Error();
-      const markup = await response.text();
-      if (signal.aborted) return;
-
-      const fragment = document.createElement("template");
-      fragment.innerHTML = markup;
-      const next = fragment.content.querySelector("#week-standings");
-      const title = fragment.content.querySelector("#week-board-title");
-      const rewards = fragment.content.querySelector("#week-rewards");
-      const current = byId("week-standings");
-      if (!title || next?.dataset.team !== tab.dataset.team) throw new Error();
-      if (next.dataset.state !== current.dataset.state) {
-        error.textContent = "作业状态已变化，请刷新页面查看最新信息。";
-        error.hidden = false;
-        return;
-      }
-
-      // Leave the track, submission forms and active input values in place.
-      next.querySelectorAll("[data-share-code]").forEach(bindShareCode);
-      byId("week-board-title").replaceChildren(...title.childNodes);
-      current.replaceWith(next);
-      if (rewards) byId("week-rewards").replaceWith(rewards);
-      for (const link of weekTabs.querySelectorAll("a")) {
-        link.setAttribute("aria-current", link === tab ? "page" : "false");
-      }
-      history.replaceState(history.state, "", tab.href);
-    } catch {
-      if (signal.aborted) return;
-      error.textContent = "榜单加载失败，请重新点击队伍重试。";
-      error.hidden = false;
-    } finally {
-      if (!signal.aborted) weekTabs.removeAttribute("aria-busy");
-    }
-  });
-}
-
 const recordFilters = byId("record-filters");
 if (recordFilters) {
   const cards = document.querySelectorAll(".record-track");

@@ -386,3 +386,79 @@
   .week-code button::after { content: "口令"; }
   .week-code button { gap: 0; }
 }
+
+.unified-week { max-width: 1440px; }
+.unified-week .week-results { container: results / inline-size; }
+.week-boards {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.3vw, 20px);
+  align-items: start;
+}
+.team-standing { min-width: 0; scroll-margin-block-start: 84px; }
+.week-boards .team-standing {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 6px 6px;
+}
+.standing-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  margin: -1px -7px 6px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(112deg, #19395e, #345f91);
+  color: #fff;
+}
+.standing-head::before {
+  content: "";
+  width: 11px;
+  height: 15px;
+  transform: skew(-18deg);
+  border-inline: 4px solid #9bcaff;
+}
+.standing-head small { margin-left: auto; color: #e0efff; font-variant-numeric: tabular-nums; }
+.week-boards .empty { padding: 28px 8px; }
+.week-boards .empty p { display: none; }
+.week-boards .result-board :is(th, td) { padding: 5px 4px; }
+.week-boards .result-board :is(th, td):first-child { width: 2.55rem; }
+.week-boards .result-board :is(th, td):nth-child(3) { width: 4.75rem; text-align: center; }
+.week-boards .result-board :is(th, td):nth-child(4) { width: 3.95rem; text-align: center; }
+.week-boards .digits { font-size: 1rem; }
+.week-boards .week-code button,
+.week-boards [data-proof] { min-width: 0; width: 100%; padding-inline: 2px; font-size: .82rem; }
+.week-boards .week-code button::after { content: none; }
+.week-boards .week-code { flex-direction: column; }
+.week-boards .week-code:has(button:not([hidden])):not(:has(+ .manual-copy)) [data-share-code]:not(:focus) {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+}
+.team-prizes { margin: 12px 6px 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.team-prizes h3 { display: flex; align-items: center; gap: 6px; }
+.team-prizes .bar { gap: 4px 12px; font-size: .87rem; }
+.team-prizes .bar span { color: var(--muted); }
+@container results (max-width: 680px) {
+  .week-boards {
+    grid-template-columns: repeat(3, clamp(15rem, 88%, 20rem));
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 8px;
+  }
+  .week-boards .team-standing { scroll-snap-align: start; }
+}
+@container results (min-width: 681px) and (max-width: 925px) {
+  .week-boards { gap: 8px; }
+  .week-boards .team-standing { padding-inline: 3px; }
+  .standing-head { margin-inline: -4px; padding-inline: 10px; }
+  .week-boards .result-board :is(th, td) { padding-inline: 2px; font-size: .83rem; }
+  .week-boards .result-board td.digits { font-size: .94rem; }
+  .week-boards .result-board :is(th, td):first-child { width: 2.25rem; }
+  .week-boards .result-board :is(th, td):nth-child(3) { width: 4.5rem; }
+  .week-boards .result-board :is(th, td):nth-child(4) { width: 3rem; }
+}

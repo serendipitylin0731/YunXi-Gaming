@@ -6,7 +6,7 @@
       <small class="muted">{{ notice.updated[:16]|replace('T',' ') ~ ' 更新' if notice else '暂无作业公告' }}</small>
     </div>
     {% if is_admin %}
-      {% set destination = url_for('manage_week_notice',week=w.id if w else none) %}
+      {% set destination = url_for('manage_week_notice') %}
       {% set version = notice|announcement_version if notice else '' %}
       <div class="inline">
         <a class="button small light" href="{{ destination }}">{{ '编辑公告' if notice else '发布公告' }}</a>

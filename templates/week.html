@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from 'ui.html' import member_dialog,token,act,head,badge,timeinput,dialog_button,form_dialog,icon with context %}
-{% from 'week_board.html' import board_title,standings,rewards with context %}
+{% from 'week_board.html' import standings with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=9) }}">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=10) }}">{% endblock %}
 {% macro result_fields(map_id) %}
   {{ token() }}
   <input type="hidden" name="submitted_map" value="{{ map_id }}">
@@ -22,7 +22,7 @@
   <small>本队成员和管理员可查看凭证。重复提交会替换此前的成绩和凭证。</small>
 {% endmacro %}
 {% block content %}
-  <div class="weekly-page">
+  <div class="weekly-page{% if w and w.unified %} unified-week{% endif %}">
   {% if state=="draft" %}
     {% call head('设置车队作业' if w else '创建车队作业') %}
       <form method="post" id="delete-draft" {% if not w %}hidden{% endif %} data-confirm="确定删除这期草稿及所有抽图记录？">
@@ -45,7 +45,6 @@
       {% endif %}
     </div>
   {% endcall %}
-  {% include 'week_notice.html' %}
   {% if direct_maps %}
     {% call form_dialog('choose-week-map', '直接指定赛道') %}
       <form method="post" id="weekly-map-form" class="stack"{% if state=='vote' %} data-confirm="指定赛道将结束当前投票并开放成绩提交。确定继续？"{% endif %}>
@@ -114,9 +113,8 @@
           </svg>
         </div>
       {% endif %}
-      {% if w.unified %}{% include 'week_tabs.html' %}{% endif %}
       <div class="panel-head">
-        {{ board_title() }}
+        <h2>{{ icon('podium') }} 本期排名{% if not w.unified %}<small>{{ boards[w.team]|length }} 人</small>{% endif %}</h2>
         {% if state=="open" %}
           {% if g.user and g.user.city %}
             <div class="inline">
@@ -159,9 +157,17 @@
           {% endcall %}
         {% endif %}
       {% endif %}
-      {{ standings() }}
+      <div{% if w.unified %} class="week-boards" role="region" aria-label="三队成绩排名" tabindex="0"{% endif %}>
+        {% for team, board in boards.items() %}
+          {{ standings(team,board,prizes[team]) }}
+        {% endfor %}
+      </div>
+      {% if is_admin or g.user.team in boards %}
+        {% call member_dialog('week-proof', '成绩凭证') %}
+          <img alt="成绩凭证">
+        {% endcall %}
+      {% endif %}
     </section>
-    {{ rewards() }}
   {% endif %}
   {% if is_admin and state!="draft" and draws %}
     <details class="panel">

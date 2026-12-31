@@ -59,9 +59,6 @@ def board_team(week):
         return week["team"]
     if not team:
         abort(403)
-    # The board being viewed never determines where a submission is recorded.
-    if request.method == "GET":
-        return team_id(request.args.get("team", team))
     if request.form.get("action") == "raffle" and admin():
         return team_id(request.form.get("team"))
     return team
@@ -277,11 +274,6 @@ def routes(app):
         if team is not None and team not in TEAM_IDS:
             abort(404)
         target = url_for("weeks_page", _anchor="week-notice")
-        week_id = request.args.get("week", type=int)
-        if week_id and one(
-            "SELECT 1 FROM weeks WHERE id=? AND state IN ('open','vote')", (week_id,)
-        ):
-            target = url_for("week_page", key=week_id, _anchor="week-notice")
         current = week_notice()
         version = announcement_version(current) if current else ""
         if request.method == "GET":
@@ -385,8 +377,6 @@ def routes(app):
                 abort(403, "只能为本期作业所属队伍的其他已审核成员代录成绩。")
             save_entry(week, target)
             flash(f"已为「{target['nick']}」代录成绩，计入{TEAMS[target['team']]}。")
-            if week["unified"]:
-                return redirect(url_for("week_page", key=key, team=target["team"]), code=303)
         except Invalid as error:
             g.db.rollback()
             flash(str(error), "error")
@@ -585,23 +575,23 @@ def routes(app):
                     )
                 flash(f"{TEAMS[g.week_team]}第 {rnd} 轮抽奖已完成。")
                 if week["unified"]:
-                    return redirect(url_for("week_page", key=key, team=g.week_team))
+                    return redirect(url_for("week_page", key=key, _anchor=f"team-board-{g.week_team}"))
             else:
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
         if state == "draft":
             return render_draft(week)
-        board = leaderboard(key, g.week_team)
-        prizes = rows(
-            """SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user
-               JOIN entries e ON e.week=p.week AND e.user=p.user
-               WHERE p.week=? AND e.team=? ORDER BY p.round,p.id""",
-            (key, g.week_team),
-        ) if state == "closed" else []
-        if request.args.get("view") == "board" and week["unified"]:
-            return render_template(
-                "week_board.html", w=week, state=state, board=board, prizes=prizes, board_only=True
-            )
+        teams = TEAM_IDS if week["unified"] else (week["team"],)
+        boards = {team: leaderboard(key, team) for team in teams}
+        prizes = {team: [] for team in teams}
+        if state == "closed":
+            for prize in rows(
+                """SELECT p.*,u.nick,e.team FROM prizes p JOIN visible_users u ON u.id=p.user
+                   JOIN entries e ON e.week=p.week AND e.user=p.user
+                   WHERE p.week=? ORDER BY p.round,p.id""",
+                (key,),
+            ):
+                prizes[prize["team"]].append(prize)
         draws = week_draws(key) if admin() else []
         allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
         options = rows(
@@ -619,10 +609,9 @@ def routes(app):
         return render_template(
             "week.html",
             w=week,
-            notice=week_notice(),
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
-            board=board,
+            boards=boards,
             prizes=prizes,
             submit_members=rows(
                 """SELECT u.id,u.uid,u.nick,u.team,e.time FROM visible_users u

@@ -1383,41 +1383,35 @@ class Workflows(unittest.TestCase):
             self.assertEqual(listing.count('href="/weeks/1"'), 1)
             self.assertIn("3 人已提交", listing)
 
-        def board_fragment(viewer, team):
-            response = viewer.get(f"{path}?team={team}&view=board")
-            self.assertEqual(response.status_code, 200)
-            html = response.get_data(as_text=True)
-            for part in ("<html", "week-notice", "submit-week-result", "record-week-result"):
-                self.assertNotIn(part, html)
-            self.assertIn('id="week-board-title"', html)
-            self.assertIn(f'data-team="{team}"', html)
-            self.assertIn(f"1.4{team}.00", html)
-            self.assertNotIn(f"1.4{team % 3 + 1}.00", html)
-            return html
+        def check_columns(viewer, own_team=None, url=path):
+            detail = viewer.get(url).get_data(as_text=True)
+            self.assertNotIn("week-tabs", detail)
+            self.assertNotIn('id="week-notice"', detail)
+            self.assertEqual(detail.count('class="result-board"'), 3)
+            columns = re.findall(r'<section [^>]*data-team="([123])"[^>]*>(.*?)</table>', detail, re.S)
+            self.assertEqual([int(team) for team, _ in columns], [1, 2, 3])
+            for number, column in columns:
+                team = int(number)
+                self.assertIn(f'id="team-board-{team}"', detail)
+                self.assertIn(f"1.4{team}.00", column)
+                self.assertNotIn(f"1.4{team % 3 + 1}.00", column)
+                self.assertIn('rank r1">01', column)
+                self.assertNotIn('rank r2"', column)
+                if own_team is None or own_team == team:
+                    self.assertIn(f"proof-{team}", column)
+                else:
+                    self.assertNotIn(f"proof-{team}", detail)
 
+        check_columns(self.admin)
+        check_columns(members[1], 1, f"{path}?team=3")
         for team, client in members.items():
+            check_columns(client, team)
             home = client.get("/").get_data(as_text=True)
             self.assertIn('href="/weeks/1"', home)
-            other = team % 3 + 1
-            detail = client.get(path).get_data(as_text=True)
-            self.assertIn(f"proof-{team}", detail)
-            self.assertNotIn(f"proof-{other}", detail)
-            self.assertIn(f'href="{path}?team={other}#week-results"', detail)
-            other_board = client.get(f"{path}?team={other}").get_data(as_text=True)
-            self.assertIn(f"1.4{other}.00", other_board)
-            self.assertNotIn(f"proof-{other}", other_board)
-            self.assertNotIn(f"1.4{team}.00", other_board)
-            self.assertIn(f"proof-{team}", board_fragment(client, team))
-            self.assertNotIn(f"proof-{other}", board_fragment(client, other))
-            self.assertIn(f"proof-{other}", board_fragment(self.admin, other))
-            for page in (detail, home):
-                self.assertIn(f"1.4{team}.00", page)
-                self.assertNotIn(f"1.4{other}.00", page)
-                self.assertIn('rank r1">01', page)
-                self.assertNotIn('rank r2"', page)
-            page = self.admin.get(f"{path}?team={team}").get_data(as_text=True)
-            self.assertIn(f"proof-{team}", page)
-            self.assertNotIn(f"proof-{other}", page)
+            self.assertIn(f"1.4{team}.00", home)
+            self.assertNotIn(f"1.4{team % 3 + 1}.00", home)
+            self.assertIn('rank r1">01', home)
+            self.assertNotIn('rank r2"', home)
         edit = path + "/edit"
         page = self.admin.get(edit).get_data(as_text=True)
         self.assertNotIn('name="map"', page)
@@ -1429,15 +1423,17 @@ class Workflows(unittest.TestCase):
         for team in members:
             self.post(self.admin, path, action="raffle", team=team, lo=1, hi=1, count=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM prizes WHERE round=1 AND place=1"), 3)
-        for team, client in members.items():
-            page = client.get(path).get_data(as_text=True)
+        page = members[1].get(path).get_data(as_text=True)
+        self.assertNotIn("draw-week-prize", page)
+        admin_page = self.admin.get(path).get_data(as_text=True)
+        for team in members:
             self.assertIn(f"第 1 轮 · 车手{team}", page)
-            self.assertNotIn(f"第 1 轮 · 车手{team % 3 + 1}", page)
-            fragment = board_fragment(self.admin, team)
-            self.assertIn(f"第 1 轮 · 车手{team}", fragment)
-            self.assertNotIn(f"第 1 轮 · 车手{team % 3 + 1}", fragment)
-            self.assertIn(f'name="team" value="{team}"', fragment)
-            self.assertNotIn("draw-week-prize", board_fragment(client, team))
+            column = admin_page.split(f'id="team-board-{team}"', 1)[1].split("</section>", 1)[0]
+            self.assertIn(f'name="team" value="{team}"', column)
+            self.assertIn(f"第 1 轮 · 车手{team}", column)
+            self.assertNotIn(f"第 1 轮 · 车手{team % 3 + 1}", column)
+        ids = re.findall(r'\sid="([^"]+)"', admin_page)
+        self.assertEqual(len(ids), len(set(ids)))
         self.post(self.admin, path, action="delete")
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
         self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 0)
@@ -1471,7 +1467,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT count(*) FROM entries WHERE user=?", uid), 1)
         self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", uid), 1)
         self.assertIn("1.38.60", driver.get(path).get_data(as_text=True))
-        self.assertNotIn('class="result-board"', officer.get(path + "?team=3").get_data(as_text=True))
+        page = officer.get(path + "?team=3").get_data(as_text=True)
+        self.assertEqual(page.count('class="result-board"'), 2)
+        self.assertIn("1.38.60", page)
+        self.assertIn("1.39.88", page)
+        self.assertIn("暂无成绩", page)
 
     def test_merged_week_link_preserves_submission_but_not_stale_admin_actions(self):
         uid, driver = self.person("12342002", "车手", team=2)
@@ -1577,10 +1577,13 @@ class Workflows(unittest.TestCase):
         self.assertEqual(other.get(image).status_code, 200)
         self.assertEqual(racer.get(image).status_code, 200)
         self.assertEqual(self.app.test_client().get(image).status_code, 302)
-        for route in ("/weeks", "/weeks/1"):
-            page = racer.get(route).get_data(as_text=True)
-            self.assertIn("<strong>不晚于周五</strong>", page)
-            self.assertNotIn("week-notice-editor", page)
+        page = racer.get("/weeks").get_data(as_text=True)
+        self.assertIn("<strong>不晚于周五</strong>", page)
+        self.assertNotIn("week-notice-editor", page)
+        for viewer in (racer, self.admin):
+            detail = viewer.get("/weeks/1").get_data(as_text=True)
+            for text in ("不晚于周五", image, 'id="week-notice"', "/weeks/notice"):
+                self.assertNotIn(text, detail)
         for route in ("/", "/announcements"):
             page = self.admin.get(route).get_data(as_text=True)
             self.assertIn("全队通知", page)
@@ -1593,7 +1596,7 @@ class Workflows(unittest.TestCase):
 
         old = version()
         result = self.post(self.admin, path + "?week=1", version=old, body="更新说明")
-        self.assertEqual(result.location, "/weeks/1#week-notice")
+        self.assertEqual(result.location, "/weeks#week-notice")
         self.post(self.admin, path, action="delete", version=old)
         self.assertIn("更新说明", racer.get("/weeks").get_data(as_text=True))
         self.assertIn("更新说明", other.get("/weeks").get_data(as_text=True))

@@ -3,7 +3,7 @@
 {% from 'announcement_form.html' import editor with context %}
 {% block title %}{{ '编辑' if item else '发布' }}作业公告{% endblock %}
 {% block content %}
-  {{ head(self.title(), '这条公告会显示在三队共用的作业列表和作业详情中。') }}
+  {{ head(self.title(), '这条公告仅显示在三队共用的车队作业首页。') }}
   <section class="panel">
     {{ editor(item, version, show_title=false) }}
   </section>
