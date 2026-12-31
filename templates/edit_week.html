@@ -2,7 +2,6 @@
 {% from 'ui.html' import token,head with context %}
 {% from 'track_picker.html' import mapselect,dialog %}
 {% block title %}编辑车队作业{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
     {{ head('编辑车队作业', ('三队统一作业，修改将同步至一、二、三队' if w.unified else teams[w.team]) ~ ' · ' ~ states[effective(w)]) }}

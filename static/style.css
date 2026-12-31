@@ -19,6 +19,7 @@
   background: var(--paper);
   font-size: 16px;
   font-synthesis: none;
+  scrollbar-gutter: stable;
 }
 * {
   box-sizing: border-box;
@@ -632,7 +633,6 @@ footer span:last-child,
 .form-dialog-wide .form-dialog-body > form {
   max-width: 960px;
 }
-html:has(form[data-confirm]) { scrollbar-gutter: stable; }
 #confirm-action[open] { animation: none; }
 #confirm-action .inline { justify-content: flex-end; }
 #confirm-action p { line-height: 1.7; }

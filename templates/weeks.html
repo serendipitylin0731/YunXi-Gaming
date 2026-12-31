@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head,empty,icon with context %}
 {% block title %}车队作业{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
   {% call head('车队作业', '进入作业提交成绩，查看各队排名。') %}

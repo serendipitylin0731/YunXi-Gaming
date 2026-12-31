@@ -1,8 +1,6 @@
 .weekly-page {
   --week-fill: color-mix(in srgb, var(--link) 6%, var(--white));
   --week-pad: clamp(12px, 2vw, 20px);
-  max-width: 1080px;
-  margin-inline: auto;
 }
 .weekly-page h2 { font-size: 1.125rem; }
 .weekly-page h3 { font-size: 1rem; }
@@ -62,7 +60,11 @@
 .week-notice .panel-head:last-child { margin-bottom: 0; }
 .week-notice .news-photo { display: block; max-height: 300px; }
 
-.week-list { display: grid; gap: 10px; }
+.week-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
 .week-list-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -387,7 +389,6 @@
   .week-code button { gap: 0; }
 }
 
-.unified-week { max-width: 1440px; }
 .unified-week .week-results { container: results / inline-size; }
 .week-boards {
   position: relative;
