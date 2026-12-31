@@ -110,7 +110,12 @@
       <small class="muted">{{ members|length }} 人</small>
       {% if adding %}{{ dialog_button('add-team-'~number, '添加成员', 'small') }}{% endif %}
       {% if system %}<a class="button small light" href="{{ url_for('external_drivers') }}">外部参赛车手</a>{% endif %}
-      {% if is_admin %}<a class="button small light" href="{{ url_for('reviews') }}">审核中心</a>{% endif %}
+      {% if is_admin %}
+        <a class="button small light review-link" href="{{ url_for('reviews') }}">
+          审核中心
+          {% if has_pending_reviews %}<span class="review-dot" role="img" aria-label="有待审核的注册申请"></span>{% endif %}
+        </a>
+      {% endif %}
     </div>
   {% endcall %}
   {% set manage = is_admin or controls(number) %}

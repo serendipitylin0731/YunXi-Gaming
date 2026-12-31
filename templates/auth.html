@@ -2,12 +2,15 @@
 {% from 'ui.html' import token,timeinput,icon with context %}
 {% block title %}{{ '成员注册' if signup else '成员登录' }}{% endblock %}
 {% block page_styles %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=3) }}">
   <script defer src="{{ url_for('static', filename='auth.js', v=1) }}"></script>
 {% endblock %}
 {% macro city_field() %}
   <label class="auth-city" {% if bound %}data-limit="{{ bound }}"{% endif %}>
-    11 城最佳成绩
+    <span class="auth-city-label">
+      11 城最佳成绩
+      {% if signup %}<small>极限计时成绩，切勿谎报</small>{% endif %}
+    </span>
     <span class="auth-input">{{ icon('clock', 18) }}{{ timeinput('city') }}</span>
     <small>分.秒.百分秒<span hidden data-score-hint>，可输入 5 位数字</span></small>
     {% if bound %}<small>本次用时不得超过 {{ bound }}（{{ reason }}）。</small>{% endif %}

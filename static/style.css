@@ -1894,6 +1894,17 @@ button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white
   gap: 8px;
 }
 .member-tools small { font-size: 0.85rem; }
+.review-link { position: relative; }
+.review-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e33b4b;
+  box-shadow: 0 0 0 2px var(--white);
+}
 .team-tabs {
   display: flex;
   gap: 6px;

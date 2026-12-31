@@ -86,6 +86,7 @@ class Workflows(unittest.TestCase):
         client = self.app.test_client()
         page = client.get("/register").get_data(as_text=True)
         self.assertRegex(page, r'name="city"\s+placeholder="2\.11\.52"')
+        self.assertIn("极限计时成绩，切勿谎报", page)
         data = dict(uid="12341002", nick="新车手", password="club-test-12341002")
         self.assertIn('name="team" required', page)
         self.assertNotIn('value="4"', page)
@@ -808,11 +809,15 @@ class Workflows(unittest.TestCase):
     def test_restore_rejected_registration(self):
         path = "/reviews/registration"
         manager, officer = self.person("12341002", "管理")
-        self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
         key = self.register("12341003", "待复审", team=3)
+        dot = 'class="review-dot"'
+        self.assertNotIn(dot, officer.get("/team").get_data(as_text=True))
+        self.post(self.admin, "/team", action="set_admin", user=manager, admin_role="admin")
+        self.assertIn(dot, officer.get("/team").get_data(as_text=True))
         sql = "SELECT * FROM users WHERE id=?"
         original = dict(self.db.execute(sql, (key,)).fetchone())
         self.post(officer, path, action="reject_user", user=key)
+        self.assertNotIn(dot, officer.get("/team").get_data(as_text=True))
         self.assertIn("恢复审核", self.admin.get(path).get_data(as_text=True))
         self.assertNotIn("待复审", officer.get(path).get_data(as_text=True))
         restore = dict(action="restore_review", user=key)
@@ -820,10 +825,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT status FROM users WHERE id=?", key), "rejected")
         self.post(self.admin, path, **restore)
         self.assertEqual(dict(self.db.execute(sql, (key,)).fetchone()), original)
+        self.assertIn(dot, self.admin.get("/team").get_data(as_text=True))
         self.assertNotIn("恢复审核", self.admin.get(path).get_data(as_text=True))
         self.assertIn("待复审", officer.get(path).get_data(as_text=True))
         self.assertEqual(self.login("12341003").get("/account").location, "/login")
         self.post(officer, path, action="approve_user", user=key)
+        self.assertNotIn(dot, self.admin.get("/team").get_data(as_text=True))
         self.post(self.admin, path, **restore)
         self.assertEqual(self.login("12341003").get("/account").status_code, 200)
 

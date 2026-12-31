@@ -588,6 +588,9 @@ def routes(app):
             members=members,
             query=query,
             system=system,
+            has_pending_reviews=admin() and one(
+                "SELECT 1 FROM visible_users WHERE status='pending' LIMIT 1"
+            ) is not None,
             people=people,
             controls=controls,
             can_add=can_add,

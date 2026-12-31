@@ -131,6 +131,16 @@ main:has(.auth) > :is(.notice, .auth) {
   font-weight: 400;
   color: var(--muted);
 }
+.auth-city-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.auth .auth-city-label small {
+  color: var(--link);
+  font-size: .75rem;
+}
 .auth-password {
   grid-column: 1 / -1;
 }
