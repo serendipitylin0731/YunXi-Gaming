@@ -118,23 +118,34 @@ function drawStatus(output, message, isError = false) {
   output.textContent = message;
 }
 
-for (const form of document.querySelectorAll("[data-confirm]")) {
-  form.addEventListener("submit", (event) => {
-    if (event.submitter?.hasAttribute("data-confirmed")) return;
+const confirmation = byId("confirm-action");
+if (confirmation) {
+  const accept = byId("confirm-accept");
+  let approvedForm = null;
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.hasAttribute("data-confirm") || event.defaultPrevented || form === approvedForm) return;
     event.preventDefault();
-    let check = form.querySelector(".confirm-action");
-    if (!check) {
-      check = document.createElement("div");
-      check.className = "inline confirm-action";
-      check.innerHTML = '<strong></strong><button type="submit" data-confirmed>确认</button><button type="button" class="light">取消</button>';
-      check.querySelector("strong").textContent = form.dataset.confirm;
-      check.lastElementChild.onclick = () => {
-        check.remove();
-        event.submitter?.focus();
-      };
-      form.append(check);
-    }
-    check.lastElementChild.focus();
+    if (confirmation.open) return;
+
+    const trigger = event.submitter;
+    const destructive = ["delete", "remove_game", "remove_set"].includes(form.elements.action?.value);
+    byId("confirm-title").textContent = trigger?.textContent.trim() || "确认操作";
+    byId("confirm-message").textContent = form.dataset.confirm;
+    accept.classList.toggle("confirm-delete", destructive);
+    accept.textContent = destructive ? "确认删除" : "确认";
+    accept.onclick = () => {
+      confirmation.close();
+      // Revalidate the original form and bypass only this synchronous resubmission.
+      approvedForm = form;
+      try {
+        form.requestSubmit(trigger ?? undefined);
+      } finally {
+        approvedForm = null;
+      }
+    };
+    trigger?.focus({ preventScroll: true });
+    confirmation.showModal();
   });
 }
 

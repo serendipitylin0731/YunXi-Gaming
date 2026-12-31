@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static',filename='yunxi-icon.png') }}">
     <script src="{{ url_for('static',filename='navigation.js',v=3) }}"></script>
     <script src="{{ url_for('static',filename='theme.js',v=2) }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=43) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=44) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=5) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css',v=3) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='track-picker.css',v=2) }}">
@@ -21,7 +21,7 @@
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=5) }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=5) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=35)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=36)}}"></script>
   </head>
   <body{% if not g.user %} class="guest"{% endif %}>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -192,5 +192,18 @@
         <span>YUNXI RACING CLUB</span>
       </footer>
     </div>
+    {% if g.user %}
+      <dialog id="confirm-action" class="form-dialog member-dialog" role="alertdialog"
+              aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <div class="form-dialog-body stack">
+          <h2 id="confirm-title"></h2>
+          <p id="confirm-message"></p>
+          <div class="inline">
+            <button type="button" class="light" data-close-dialog autofocus>取消</button>
+            <button type="button" id="confirm-accept">确认</button>
+          </div>
+        </div>
+      </dialog>
+    {% endif %}
   </body>
 </html>

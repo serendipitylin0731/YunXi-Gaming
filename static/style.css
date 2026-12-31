@@ -632,13 +632,10 @@ footer span:last-child,
 .form-dialog-wide .form-dialog-body > form {
   max-width: 960px;
 }
-.confirm-action {
-  flex-basis: 100%;
-  margin-block: 8px;
-  padding: 12px;
-  background: var(--paper);
-  border-radius: 8px;
-}
+html:has(form[data-confirm]) { scrollbar-gutter: stable; }
+#confirm-action[open] { animation: none; }
+#confirm-action .inline { justify-content: flex-end; }
+#confirm-action p { line-height: 1.7; }
 .form-dialog-head {
   display: flex;
   justify-content: space-between;
@@ -1758,7 +1755,6 @@ article.round-column {
   z-index: -1;
   mask-image: linear-gradient(to bottom, black 35%, #000b 60%, transparent 99%);
 }
-.round-editor .confirm-action { flex-wrap: wrap; }
 
 #track-dialog {
   margin: auto;
