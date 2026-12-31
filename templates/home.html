@@ -103,7 +103,7 @@
                 {% if week.image %}<img src="{{ week.image }}" alt="">{% endif %}
                 <div>
                   <strong>{{ week.title }}</strong>
-                  <span>{{ week.name or '赛道票选中' }}{% if week.stars %} <span class="track-level" aria-label="{{ week.stars }} 星">{{ '★' * week.stars }}</span>{% endif %}</span>
+                  <span>{{ week.name or '赛道票选中' }}{% if week.stars %} <span class="track-level" aria-label="{{ week.stars }} 星">{{ '★' * week.stars }}</span>{% endif %}{% if week.unified %} · 三队统一{% endif %}</span>
                 </div>
               </div>
               {% set voting = week.state=='vote' and week.vote_deadline %}
@@ -144,7 +144,7 @@
             </span>
           {% endif %}
         </a>
-        {% if week and week.state == 'open' and g.user and g.user.city and leader_count <= leaders|length %}
+        {% if week and week.state == 'open' and g.user and g.user.city and (not week.unified or g.user.team in team_ids) and leader_count <= leaders|length %}
           <a id="week-action" class="week-action" href="{{ url_for('week_page',key=week.id,_anchor='submit-week-result') }}">提交成绩{{ icon('arrow',17) }}</a>
         {% endif %}
       </section>

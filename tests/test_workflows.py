@@ -119,7 +119,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(client.get("/team").location, "/login")
         self.assertEqual(self.post(client, "/login/city", avatar=photo()).location, "/")
         self.assertIn("新车手", client.get("/team?team=3").get_data(as_text=True))
-        self.assertIn("三队·休闲组作业", client.get("/weeks").get_data(as_text=True))
+        self.assertEqual(self.scalar("SELECT team FROM users WHERE id=?", uid), 3)
         for path in ("/account", f"/members/{uid}"):
             page = client.get(path).get_data(as_text=True)
             self.assertIn("1.32.00", page)
@@ -1201,6 +1201,10 @@ class Workflows(unittest.TestCase):
                     "CREATE TABLE draws(id INTEGER PRIMARY KEY, week INTEGER REFERENCES weeks, map INTEGER)"
                 )
                 db.execute("INSERT INTO draws VALUES(1,1,1)")
+                db.execute("""CREATE TABLE entries(week INTEGER REFERENCES weeks,
+                    user INTEGER, time TEXT, ticks INTEGER, photo INTEGER, updated TEXT,
+                    passcode TEXT, PRIMARY KEY(week,user))""")
+                db.execute("INSERT INTO entries VALUES(1,1,'1.22.33',8233,NULL,'2026','proof')")
             setup(path)
             setup(path)
             with closing(connect(path)) as db:
@@ -1216,6 +1220,12 @@ class Workflows(unittest.TestCase):
                     ).fetchone()[0],
                     2,
                 )
+                self.assertEqual(
+                    tuple(db.execute(
+                        "SELECT w.unified,e.team,e.passcode FROM entries e JOIN weeks w ON w.id=e.week"
+                    ).fetchone()),
+                    (0, 2, "proof"),
+                )
                 self.assertFalse(db.execute("PRAGMA foreign_key_check").fetchall())
 
     def test_week_team_access(self):
@@ -1225,11 +1235,12 @@ class Workflows(unittest.TestCase):
         _, waiting = self.person("12341004", "待分队")
         fields = dict(deadline="2099-12-01T20:00", map=3)
         for team in (1, 2, 3):
-            self.post(
-                self.admin, "/weeks/new", team=team, title=f"练习第{team}组", **fields
-            )
-        self.assertEqual(self.admin.get("/weeks?team=4").status_code, 400)
+            self.post(self.admin, "/weeks/new", target_team=team, action="select",
+                      title=f"练习第{team}组", **fields)
+        listing = self.admin.get("/weeks").get_data(as_text=True)
+        self.assertNotIn('aria-label="作业队伍"', listing)
         for team, client in [(1, one), (2, two), (3, three)]:
+            self.assertIn(f"练习第{team}组", listing)
             other = team % 3 + 1
             for path in ("/", f"/weeks?team={other}"):
                 page = client.get(path).get_data(as_text=True)
@@ -1243,10 +1254,7 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(
                     self.post(client, path, action=action, team=other).status_code, 403
                 )
-            page = self.admin.get(f"/weeks?team={team}").get_data(as_text=True)
-            self.assertIn(f'href="/weeks/new?team={team}"', page)
-            self.assertNotIn(f"练习第{other}组", page)
-            self.assertIn(f"练习第{team}组", self.admin.get("/").get_data(as_text=True))
+            self.assertIn(f"练习第{other}组", self.admin.get(path).get_data(as_text=True))
         self.assertIn("暂未分队", waiting.get("/weeks").get_data(as_text=True))
         self.assertEqual(waiting.get("/weeks/1").status_code, 403)
         self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=2")  # Legacy week
@@ -1330,12 +1338,13 @@ class Workflows(unittest.TestCase):
 
     def test_new_week_settings_page(self):
         listing = self.admin.get("/weeks").get_data(as_text=True)
-        self.assertIn('href="/weeks/new?team=1"', listing)
+        self.assertIn('href="/weeks/new"', listing)
         self.assertNotIn('id="create-week"', listing)
         page = self.admin.get("/weeks/new").get_data(as_text=True)
         self.assertIn('href="/weeks" data-page-back', page)
         self.assertIn('name="deadline"', page)
         self.assertIn('id="weekly-reel"', page)
+        self.assertIn('name="target_team"', page)
         self.assertIn('name="title"', page)
         self.assertNotIn('id="choose-week-map"', page)
         self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
@@ -1351,31 +1360,110 @@ class Workflows(unittest.TestCase):
         members = {
             t: self.person(f"1234200{t}", f"车手{t}", team=t)[1] for t in (1, 2, 3)
         }
-        fields = dict(title="三队练习", deadline="2099-12-01T20:00", map=2,
-                      action="select_all", team=2)
+        fields = {"title": "三队练习", "deadline": "2099-12-01T20:00", "map": 2,
+                  "action": "select_all", "team": 2}
+        path = "/weeks/1"
         self.assertEqual(self.post(members[2], "/weeks/new", **fields).status_code, 403)
-        self.post(self.admin, "/weeks/new", **dict(fields, map=""))
+        self.post(self.admin, "/weeks/new", **(fields | {"map": ""}))
         self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 0)
+        self.assertEqual(self.post(self.admin, "/weeks/new", **fields).location, path)
         self.post(self.admin, "/weeks/new", **fields)
-        self.post(self.admin, "/weeks/new", **fields)
-        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 3)
-        paths = {team: f"/weeks/{key}" for team, key in self.db.execute(
-            "SELECT team,id FROM weeks WHERE state='open' AND map=2 "
-            "AND deadline='2099-12-01T20:00:00' AND title='三队练习'"
-        )}
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 1)
+        self.assertEqual(self.scalar("SELECT unified FROM weeks"), 1)
         for team, client in members.items():
-            self.assertNotIn('name="photo"', client.get(paths[team]).get_data(as_text=True))
-            self.post(client, paths[team], action="submit", time=f"1.4{team}.00", passcode="test")
-            self.assertEqual(client.get(paths[team % 3 + 1]).status_code, 403)
+            page = client.get(path).get_data(as_text=True)
+            self.assertEqual(page.count('id="submit-week-result"'), 1)
+            self.assertNotIn('name="photo"', page)
+            self.post(client, path, action="submit", team=team % 3 + 1,
+                      time=f"1.4{team}.00", passcode=f"proof-{team}")
+        self.assertEqual(self.scalar("SELECT count(DISTINCT team) FROM entries WHERE week=1"), 3)
+        for viewer in (*members.values(), self.admin):
+            listing = viewer.get("/weeks").get_data(as_text=True)
+            self.assertEqual(listing.count('href="/weeks/1"'), 1)
+            self.assertIn("3 人已提交", listing)
         for team, client in members.items():
-            for path in (paths[team], "/"):
-                page = client.get(path).get_data(as_text=True)
+            home = client.get("/").get_data(as_text=True)
+            self.assertIn('href="/weeks/1"', home)
+            other = team % 3 + 1
+            detail = client.get(path).get_data(as_text=True)
+            self.assertIn(f"proof-{team}", detail)
+            self.assertNotIn(f"proof-{other}", detail)
+            self.assertIn(f'href="{path}?team={other}#week-results"', detail)
+            other_board = client.get(f"{path}?team={other}").get_data(as_text=True)
+            self.assertIn(f"1.4{other}.00", other_board)
+            self.assertNotIn(f"proof-{other}", other_board)
+            self.assertNotIn(f"1.4{team}.00", other_board)
+            for page in (detail, home):
                 self.assertIn(f"1.4{team}.00", page)
-                self.assertNotIn(f"1.4{team % 3 + 1}.00", page)
+                self.assertNotIn(f"1.4{other}.00", page)
                 self.assertIn('rank r1">01', page)
                 self.assertNotIn('rank r2"', page)
-        self.post(self.admin, paths[2], action="delete")
-        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 2)
+            page = self.admin.get(f"{path}?team={team}").get_data(as_text=True)
+            self.assertIn(f"proof-{team}", page)
+            self.assertNotIn(f"proof-{other}", page)
+        edit = path + "/edit"
+        page = self.admin.get(edit).get_data(as_text=True)
+        self.assertNotIn('name="map"', page)
+        version = re.search(r'name="version" value="(.*?)"', page)[1]
+        self.post(self.admin, edit, title="练习更新", version=version)
+        for client in members.values():
+            self.assertIn("练习更新", client.get("/weeks").get_data(as_text=True))
+        self.db.execute("UPDATE weeks SET deadline='2020-01-01T00:00:00'")
+        for team in members:
+            self.post(self.admin, path, action="raffle", team=team, lo=1, hi=1, count=1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes WHERE round=1 AND place=1"), 3)
+        for team, client in members.items():
+            page = client.get(path).get_data(as_text=True)
+            self.assertIn(f"第 1 轮 · 车手{team}", page)
+            self.assertNotIn(f"第 1 轮 · 车手{team % 3 + 1}", page)
+        self.post(self.admin, path, action="delete")
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 0)
+        for client in members.values():
+            self.assertEqual(client.get(path).status_code, 404)
+
+    def test_unified_week_uses_member_team_for_self_and_proxy(self):
+        uid, driver = self.person("12342001", "参赛车手", team=3)
+        officer_id, officer = self.person("12342002", "队务员", team=2)
+        waiting_id, waiting = self.person("12342003", "待分队")
+        self.post(self.admin, "/team", action="set_admin", user=officer_id, admin_role="admin")
+        self.post(self.admin, "/weeks/new", title="统一代录", deadline="2099-12-01T20:00",
+                  map=2, team=1, action="select_all")
+        path = "/weeks/1"
+        record = path + "/submit-for"
+        fields = {"time": "1.39.88", "passcode": "proxy", "team": 1}
+        self.post(waiting, path, action="submit", **fields)
+        self.assertNotIn("统一代录", waiting.get("/weeks").get_data(as_text=True))
+        self.assertEqual(self.post(driver, record, submit_for=officer_id, **fields).status_code, 403)
+        self.assertEqual(self.post(officer, record, submit_for=waiting_id, **fields).status_code, 403)
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
+        page = officer.get(path + "?team=1").get_data(as_text=True)
+        self.assertIn("12342001", page)
+        self.post(officer, path, action="submit", **fields)
+        self.post(officer, record, submit_for=uid, **fields)
+        self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", officer_id), 2)
+        self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", uid), 3)
+        self.db.execute("UPDATE users SET team=1 WHERE id=?", (uid,))
+        self.post(driver, path, action="submit", time="1.38.60", passcode="own")
+        self.assertEqual(self.scalar("SELECT count(*) FROM entries WHERE user=?", uid), 1)
+        self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", uid), 1)
+        self.assertIn("1.38.60", driver.get(path).get_data(as_text=True))
+        self.assertNotIn('class="result-board"', officer.get(path + "?team=3").get_data(as_text=True))
+
+    def test_merged_week_link_preserves_submission_but_not_stale_admin_actions(self):
+        uid, driver = self.person("12342002", "车手", team=2)
+        self.post(self.admin, "/weeks/new", title="合并练习", deadline="2099-12-01T20:00",
+                  action="select_all", map=2)
+        self.db.execute("""INSERT INTO weeks(title,deadline,state,team,merged_into)
+                           VALUES('旧入口','2099','merged',2,1)""")
+        page = driver.get("/weeks/2", follow_redirects=True)
+        self.assertEqual(page.request.path, "/weeks/1")
+        self.assertNotIn("旧入口", driver.get("/weeks").get_data(as_text=True))
+        with driver.session_transaction() as session:
+            data = {"action": "submit", "time": "1.40.01", "passcode": "code", "_csrf": session["csrf"]}
+        driver.post("/weeks/2", data=data, follow_redirects=True)
+        self.post(self.admin, "/weeks/2", action="delete")
+        self.assertEqual(tuple(self.db.execute("SELECT user,week,team FROM entries").fetchone()), (uid, 1, 2))
 
     def test_publish_all_teams_from_draw(self):
         fields = dict(title="抽图练习", deadline="2099-12-01T20:00", team=3)
@@ -1385,10 +1473,9 @@ class Workflows(unittest.TestCase):
         self.assertIn("三队统一布置", page)
         self.assertIn("仅发布到当前队", page)
         self.post(self.admin, "/weeks/1", action="select_all", map=chosen, **fields)
-        self.assertEqual(self.scalar(
-            "SELECT count(DISTINCT team) FROM weeks WHERE state='open' AND map=?", chosen
-        ), 3)
-        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 3)
+        self.assertEqual(self.scalar("SELECT count(*) FROM weeks"), 1)
+        row = self.db.execute("SELECT state,map,unified FROM weeks").fetchone()
+        self.assertEqual(tuple(row), ("open", chosen, 1))
         self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 1)
 
     def test_inline_week_draw_and_publish(self):
@@ -1414,25 +1501,28 @@ class Workflows(unittest.TestCase):
         self.assertEqual(
             self.scalar("SELECT deadline FROM weeks"), "2099-12-02T20:00:00"
         )
-        form.update(action="select", map=second["map"])
+        form.update(action="select", target_team=3, map=second["map"])
         self.admin.post(path, data=form)
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
+        self.assertEqual(self.scalar("SELECT team FROM weeks"), 3)
+        self.assertEqual(self.scalar("SELECT unified FROM weeks"), 0)
 
     def test_week_notice_without_title(self):
         self.db.execute("""INSERT INTO week_notices(team,title,body,updated)
             VALUES(1,'原有通知内容','','2026-12-01')""")
         page = self.admin.get("/weeks?team=1").get_data(as_text=True)
         self.assertNotIn('id="announcement-form"', page)
-        self.assertIn('href="/weeks/notice/1"', page)
-        page = self.admin.get("/weeks/notice/1").get_data(as_text=True)
+        self.assertIn('href="/weeks/notice"', page)
+        page = self.admin.get("/weeks/notice").get_data(as_text=True)
         self.assertNotIn('name="title"', page)
         self.assertIn("原有通知内容</textarea>", page)
-        self.post(self.admin, "/weeks/notice/2", photo=photo())
+        version = re.search(r'name="version" value="([a-f0-9]+)"', page)[1]
+        self.post(self.admin, "/weeks/notice", version=version, photo=photo())
         page = self.admin.get("/weeks?team=2").get_data(as_text=True)
         self.assertIn('alt="作业公告配图"', page)
         self.assertNotIn('name="title"', page)
 
-    def test_week_notice_is_private_and_separate_from_club_news(self):
+    def test_week_notice_is_shared_and_separate_from_club_news(self):
         _, racer = self.person("12341002", "车手", team=2)
         _, other = self.person("12341003", "其他队员", team=1)
         self.post(self.admin, "/announcements", title="全队通知", body="车队活动")
@@ -1444,7 +1534,7 @@ class Workflows(unittest.TestCase):
             deadline="2099-12-01T20:00",
             map=3,
         )
-        path = "/weeks/notice/2"
+        path = "/weeks/notice"
         fields = dict(body="**不晚于周五**")
         listing = self.admin.get("/weeks?team=2").get_data(as_text=True)
         self.assertIn("车队作业", listing)
@@ -1461,7 +1551,7 @@ class Workflows(unittest.TestCase):
         )
         self.post(self.admin, path, photo=photo(), **fields)
         image = f"/media/{self.scalar('SELECT photo FROM week_notices')}"
-        self.assertEqual(other.get(image).status_code, 404)
+        self.assertEqual(other.get(image).status_code, 200)
         self.assertEqual(racer.get(image).status_code, 200)
         self.assertEqual(self.app.test_client().get(image).status_code, 302)
         for route in ("/weeks", "/weeks/1"):
@@ -1472,10 +1562,7 @@ class Workflows(unittest.TestCase):
             page = self.admin.get(route).get_data(as_text=True)
             self.assertIn("全队通知", page)
             self.assertNotIn("不晚于周五", page)
-        self.assertNotIn(
-            "不晚于周五", other.get("/weeks?team=2").get_data(as_text=True)
-        )
-        self.post(self.admin, "/weeks/notice/1", body="竞速组公告")
+        self.assertIn("不晚于周五", other.get("/weeks").get_data(as_text=True))
 
         def version():
             page = self.admin.get(path).get_data(as_text=True)
@@ -1486,10 +1573,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(result.location, "/weeks/1#week-notice")
         self.post(self.admin, path, action="delete", version=old)
         self.assertIn("更新说明", racer.get("/weeks").get_data(as_text=True))
+        self.assertIn("更新说明", other.get("/weeks").get_data(as_text=True))
         self.assertEqual(racer.get(image).status_code, 200)
         self.post(self.admin, path, action="delete", version=version())
         self.assertEqual(racer.get(image).status_code, 404)
-        self.assertEqual(self.scalar("SELECT body FROM week_notices"), "竞速组公告")
+        self.assertEqual(self.scalar("SELECT count(*) FROM week_notices"), 0)
         self.assertEqual(self.scalar("SELECT title FROM news"), "全队通知")
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "练习")
 

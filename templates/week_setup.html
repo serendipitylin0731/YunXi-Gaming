@@ -1,7 +1,6 @@
 <section class="panel" id="weekly-roulette">
   <form method="post" id="weekly-draw" class="week-draw">
     {{ token() }}
-    {% if not w %}<input type="hidden" name="team" value="{{ g.week_team }}">{% endif %}
     <div class="week-machine">
       <div class="panel-head">
         <h2>{{ icon('shuffle') }} 车队作业抽图</h2>
@@ -33,11 +32,20 @@
       {{ mapselect(direct_maps, 'map', '手动选图（无需抽图）', last_map if last_map in direct_maps|map(attribute='id') else none, minimum=0) }}
       <p id="weekly-error" class="notice error" role="alert" hidden></p>
       <div class="inline">
-        <button name="action" value="select">仅发布到当前队</button>
-        <button name="action" value="select_all" class="light">三队统一布置</button>
+        <button name="action" value="select_all">三队统一布置</button>
         <button name="action" value="save" class="light">保存草稿</button>
       </div>
-      <small>统一布置会将所选赛道、作业名称和截止时间发布到一、二、三队，各队独立排名和抽奖。</small>
+      <small>统一布置后，三队共用一个提交入口。成绩自动计入成员所属队伍，各队独立排名和抽奖。</small>
+      <div class="inline">
+        <label class="inline">单队发布或投票
+          <select name="target_team">
+            {% for team in team_ids %}
+              <option value="{{ team }}" {% if team==g.week_team %}selected{% endif %}>{{ teams[team] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button name="action" value="select" class="light">仅发布到当前队</button>
+      </div>
       <div id="weekly-ballot" {% if choices|length<2 %}hidden{% endif %}>
         <div class="week-draw-controls">
           {{ mapselect(choices, 'choice', '匿名投票候选赛道（至少两张）', multiple=true, minimum=0) }}

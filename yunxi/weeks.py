@@ -2,11 +2,12 @@ import hashlib
 import secrets
 from datetime import datetime
 
-from flask import abort, flash, g, redirect, render_template, request, session, url_for
+from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .core import (
     MAP_ORDER,
     TEAM_IDS,
+    TEAMS,
     WEEKLY_MAP_FILTER,
     Invalid,
     admin,
@@ -30,27 +31,40 @@ from .core import (
 from .tracks import announcement_body, announcement_version, discard_announcement_photo
 
 
-def week_notice(team):
-    # Older announcements could contain only a title. Keep that text as the body.
+def week_notice():
+    # The newest legacy notice becomes the shared one. Older notices could be title-only.
     return one(
-        """SELECT team, CASE WHEN body='' AND photo IS NULL THEN title ELSE body END AS body,
-                  photo, updated FROM week_notices WHERE team=?""",
-        (team,),
+        """SELECT CASE WHEN body='' AND photo IS NULL THEN title ELSE body END AS body,
+                  photo, updated FROM week_notices ORDER BY updated DESC,team LIMIT 1"""
     )
 
 
-def selected_team():
-    if not admin():
-        if g.user and g.user["status"] == "approved" and g.user["team"] in TEAM_IDS:
-            return g.user["team"]
-        return 0
-    default = session.get("week_team", g.user["team"] or 1)
-    team = request.form.get("team", request.args.get("team", default))
-    if str(team) not in map(str, TEAM_IDS):
+def default_team():
+    if g.user and g.user["team"] in TEAM_IDS:
+        return g.user["team"]
+    return 1 if admin() else 0
+
+
+def team_id(value):
+    if str(value) not in map(str, TEAM_IDS):
         abort(400)
-    if session.get("week_team") != int(team):
-        session["week_team"] = int(team)
-    return int(team)
+    return int(value)
+
+
+def board_team(week):
+    team = default_team()
+    if not week["unified"]:
+        if not admin() and week["team"] != team:
+            abort(403)
+        return week["team"]
+    if not team:
+        abort(403)
+    # The board being viewed never determines where a submission is recorded.
+    if request.method == "GET":
+        return team_id(request.args.get("team", team))
+    if request.form.get("action") == "raffle" and admin():
+        return team_id(request.form.get("team"))
+    return team
 
 
 def weekly_map(value):
@@ -72,16 +86,9 @@ def publish_all(week, map_id):
         "SELECT 1 FROM weeks WHERE state='open' AND title=? AND deadline=? AND map=?",
         (week["title"], week["deadline"], map_id),
     ):
-        raise Invalid("已有队伍发布过相同作业，请核对后单独布置。")
+        raise Invalid("已有相同作业，请勿重复发布。")
     publish(week, map_id)
-    # Separate week IDs keep submissions, leaderboards and prizes team-specific.
-    g.db.executemany(
-        "INSERT INTO weeks(title,deadline,state,map,team,passcode_only) VALUES(?,?,'open',?,?,1)",
-        [
-            (week["title"], week["deadline"], map_id, team)
-            for team in TEAM_IDS if team != week["team"]
-        ],
-    )
+    run("UPDATE weeks SET unified=1 WHERE id=?", (week["id"],))
     flash("已向一队、二队和三队发布作业，各队独立排名。")
 
 
@@ -173,7 +180,11 @@ def render_draft(week=None):
     )
 
 
-def save_entry(week, uid):
+def save_entry(week, driver):
+    uid = driver["id"]
+    team = driver["team"] if week["unified"] else week["team"]
+    if team not in TEAM_IDS:
+        abort(403, "分队后才能提交车队作业。")
     key = week["id"]
     if "submitted_map" in request.form and request.form[
         "submitted_map"
@@ -199,9 +210,10 @@ def save_entry(week, uid):
     if week["deadline"] <= now():
         raise Invalid("本期提交已经截止。")
     run(
-        """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode) VALUES(?,?,?,?,?,?,?) ON CONFLICT(week,user) DO UPDATE SET
-           time=excluded.time,ticks=excluded.ticks,photo=excluded.photo,updated=excluded.updated,passcode=excluded.passcode""",
-        (key, uid, value, ticks, photo, now(), code or None),
+        """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode,team) VALUES(?,?,?,?,?,?,?,?)
+           ON CONFLICT(week,user) DO UPDATE SET time=excluded.time,ticks=excluded.ticks,
+               photo=excluded.photo,updated=excluded.updated,passcode=excluded.passcode,team=excluded.team""",
+        (key, uid, value, ticks, photo, now(), code or None, team),
     )
     if previous and previous["photo"]:
         run("DELETE FROM media WHERE id=?", (previous["photo"],))
@@ -214,7 +226,7 @@ def routes(app):
     @app.route("/weeks/new", methods=["GET", "POST"])
     def new_week():
         require_admin()
-        g.week_team = selected_team()
+        g.week_team = team_id(request.form.get("target_team", request.values.get("team", default_team())))
         if request.method == "GET":
             return render_draft()
         action = request.form.get("action")
@@ -245,59 +257,59 @@ def routes(app):
 
     @app.get("/weeks")
     def weeks_page():
-        g.week_team = selected_team()
+        g.week_team = default_team()
         weeks = rows(
-            """SELECT w.*,m.name,m.image,(SELECT count(*) FROM entries WHERE week=w.id AND user IN (SELECT id FROM visible_users)) total
-                      FROM weeks w LEFT JOIN maps m ON m.id=w.map
-                      WHERE w.team=? AND w.state!='deleted' AND (w.state!='draft' OR ?) ORDER BY w.id DESC""",
-            (g.week_team, admin()),
-        )
-        return render_template(
-            "weeks.html", weeks=weeks, notice=week_notice(g.week_team)
-        )
+            """SELECT w.*,m.name,m.image,
+                      (SELECT count(*) FROM entries e JOIN visible_users u ON u.id=e.user
+                       WHERE e.week=w.id) total
+               FROM weeks w LEFT JOIN maps m ON m.id=w.map
+               WHERE w.state NOT IN ('deleted','merged')
+                 AND (? OR (w.state!='draft' AND (w.unified=1 OR w.team=?)))
+               ORDER BY w.id DESC""",
+            (admin(), g.week_team),
+        ) if g.week_team else []
+        return render_template("weeks.html", weeks=weeks, notice=week_notice() if g.week_team else None)
 
     @app.route("/weeks/notice/<int:team>", methods=["GET", "POST"])
-    def manage_week_notice(team):
+    @app.route("/weeks/notice", methods=["GET", "POST"])
+    def manage_week_notice(team=None):
         require_admin()
-        if team not in TEAM_IDS:
+        if team is not None and team not in TEAM_IDS:
             abort(404)
-        target = url_for("weeks_page", team=team, _anchor="week-notice")
+        target = url_for("weeks_page", _anchor="week-notice")
         week_id = request.args.get("week", type=int)
         if week_id and one(
-            "SELECT 1 FROM weeks WHERE id=? AND team=? AND state IN ('open','vote')",
-            (week_id, team),
+            "SELECT 1 FROM weeks WHERE id=? AND state IN ('open','vote')", (week_id,)
         ):
             target = url_for("week_page", key=week_id, _anchor="week-notice")
-        current = week_notice(team)
+        current = week_notice()
         version = announcement_version(current) if current else ""
         if request.method == "GET":
             return render_template(
-                "edit_week_notice.html", team=team, item=current,
+                "edit_week_notice.html", item=current,
                 version=version, notice_return=target,
             )
         if request.form.get("version", "") != version:
             raise Invalid("作业公告已更新，请核对最新内容后再操作。")
-        old_photo = current["photo"] if current else None
+        old_photos = rows("SELECT DISTINCT photo FROM week_notices WHERE photo IS NOT NULL")
+        # Retire the old per-team slots together so deleting cannot reveal a stale notice.
+        run("DELETE FROM week_notices")
         if request.form.get("action") == "delete":
-            run("DELETE FROM week_notices WHERE team=?", (team,))
-            discard_announcement_photo(old_photo)
             flash("作业公告已删除。")
         else:
             body = announcement_body()
             photo = upload(optional=True)
-            if photo is None and not request.form.get("remove_photo"):
-                photo = old_photo
+            if photo is None and current and not request.form.get("remove_photo"):
+                photo = current["photo"]
             if not body and photo is None:
                 raise Invalid("请填写作业公告正文或上传配图。")
             run(
-                """INSERT INTO week_notices(team,title,body,photo,updated) VALUES(?,'',?,?,?)
-                   ON CONFLICT(team) DO UPDATE SET title='',body=excluded.body,
-                       photo=excluded.photo,updated=excluded.updated""",
-                (team, body, photo, now()),
+                "INSERT INTO week_notices(team,title,body,photo,updated) VALUES(1,'',?,?,?)",
+                (body, photo, now()),
             )
-            if photo != old_photo:
-                discard_announcement_photo(old_photo)
             flash("作业公告已更新。" if current else "作业公告已发布。")
+        for row in old_photos:
+            discard_announcement_photo(row["photo"])
         return redirect(target, code=303)
 
     @app.route("/weeks/<int:key>/edit", methods=["GET", "POST"])
@@ -306,7 +318,7 @@ def routes(app):
         week = get("weeks", key)
         if week["state"] not in ("open", "vote"):
             abort(404)
-        g.week_team = session["week_team"] = week["team"]
+        g.week_team = board_team(week)
         version = hashlib.sha256(repr(tuple(week)).encode()).hexdigest()
         awarded = bool(one("SELECT 1 FROM prizes WHERE week=?", (key,)))
         submitted = bool(one("SELECT 1 FROM entries WHERE week=?", (key,)))
@@ -365,14 +377,16 @@ def routes(app):
                 raise Invalid("本期作业未开放提交。")
             uid = num(request.form.get("submit_for"), "作业成员")
             target = one(
-                """SELECT nick FROM visible_users
-                   WHERE id=? AND status='approved' AND team=? AND id!=?""",
-                (uid, week["team"], g.user["id"]),
+                """SELECT id,nick,team FROM visible_users WHERE id=? AND status='approved'
+                   AND team IN (1,2,3) AND (? OR team=?) AND id!=?""",
+                (uid, week["unified"], week["team"], g.user["id"]),
             )
             if not target:
                 abort(403, "只能为本期作业所属队伍的其他已审核成员代录成绩。")
-            save_entry(week, uid)
-            flash(f"已为「{target['nick']}」代录成绩。")
+            save_entry(week, target)
+            flash(f"已为「{target['nick']}」代录成绩，计入{TEAMS[target['team']]}。")
+            if week["unified"]:
+                return redirect(url_for("week_page", key=key, team=target["team"]), code=303)
         except Invalid as error:
             g.db.rollback()
             flash(str(error), "error")
@@ -381,13 +395,17 @@ def routes(app):
     @app.route("/weeks/<int:key>", methods=["GET", "POST"])
     def week_page(key):
         week = get("weeks", key)
+        if week["merged_into"]:
+            # Preserve open submission forms, but never widen a stale single-team admin action.
+            key = week["merged_into"]
+            if request.method != "POST" or request.form.get("action") != "submit":
+                if request.method == "POST":
+                    flash("这期作业已合并，请在统一作业中重新操作。", "error")
+                return redirect(url_for("week_page", key=key), code=303)
+            week = get("weeks", key)
         if week["state"] == "deleted":
             abort(404)
-        g.week_team = week["team"]
-        if admin():
-            session["week_team"] = g.week_team
-        elif g.week_team != selected_team():
-            abort(403)
+        g.week_team = board_team(week)
         state = effective(week)
         if state == "draft" and not admin():
             abort(403)
@@ -419,25 +437,20 @@ def routes(app):
                 and week["vote_deadline"] <= now()
             ):
                 raise Invalid("本期投票已经截止。")
-            if (
-                state == "draft"
-                and action in ("save", "draw", "select", "select_all", "poll")
-                and (
-                    action == "save"
-                    or "title" in request.form
-                    or "deadline" in request.form
-                )
-            ):
+            if state == "draft" and action in ("save", "draw", "select", "select_all", "poll"):
+                title, deadline = week["title"], week["deadline"]
                 try:
-                    title, deadline = draft_settings()
+                    if action == "save" or "title" in request.form or "deadline" in request.form:
+                        title, deadline = draft_settings()
                 except Invalid as error:
                     if draw_json:
                         return {"error": str(error)}, 400
                     raise
-                if (title, deadline) != (week["title"], week["deadline"]):
+                team = team_id(request.form.get("target_team", week["team"]))
+                if (title, deadline, team) != (week["title"], week["deadline"], week["team"]):
                     run(
-                        "UPDATE weeks SET title=?,deadline=? WHERE id=?",
-                        (title, deadline, key),
+                        "UPDATE weeks SET title=?,deadline=?,team=? WHERE id=?",
+                        (title, deadline, team, key),
                     )
                     week = get("weeks", key)
                 if action == "save":
@@ -538,10 +551,10 @@ def routes(app):
             elif action == "submit" and state == "open":
                 if "submit_for" in request.form:
                     abort(403)
-                save_entry(week, member()["id"])
-                flash("成绩和凭证已保存。")
+                save_entry(week, member())
+                flash(f"成绩和凭证已保存，计入{TEAMS[g.week_team]}。")
             elif action == "raffle" and state == "closed":
-                board = leaderboard(key)
+                board = leaderboard(key, g.week_team)
                 if not board:
                     raise Invalid("本期暂无可抽取的成绩。")
                 lo = num(request.form.get("lo"), "起始名次", 1, len(board))
@@ -561,14 +574,18 @@ def routes(app):
                     raise Invalid("这个区间内没有可参与抽奖的成员。")
                 count = num(request.form.get("count"), "中奖人数", 1, len(pool))
                 rnd = one(
-                    "SELECT coalesce(max(round),0)+1 n FROM prizes WHERE week=?", (key,)
+                    """SELECT coalesce(max(p.round),0)+1 n FROM prizes p
+                       JOIN entries e ON e.week=p.week AND e.user=p.user
+                       WHERE p.week=? AND e.team=?""", (key, g.week_team)
                 )["n"]
                 for place, uid in secrets.SystemRandom().sample(pool, count):
                     run(
                         "INSERT INTO prizes(week,round,user,place,lo,hi) VALUES(?,?,?,?,?,?)",
                         (key, rnd, uid, place, lo, hi),
                     )
-                flash(f"第 {rnd} 轮抽奖已完成。")
+                flash(f"{TEAMS[g.week_team]}第 {rnd} 轮抽奖已完成。")
+                if week["unified"]:
+                    return redirect(url_for("week_page", key=key, team=g.week_team))
             else:
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
@@ -591,16 +608,16 @@ def routes(app):
         return render_template(
             "week.html",
             w=week,
-            notice=week_notice(g.week_team),
+            notice=week_notice(),
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
-            board=leaderboard(key),
+            board=leaderboard(key, g.week_team),
             submit_members=rows(
-                """SELECT u.id,u.uid,u.nick,e.time FROM visible_users u
+                """SELECT u.id,u.uid,u.nick,u.team,e.time FROM visible_users u
                    LEFT JOIN entries e ON e.user=u.id AND e.week=?
-                   WHERE u.team=? AND u.status='approved' AND u.id!=?
-                   ORDER BY u.nick,u.uid""",
-                (key, week["team"], g.user["id"]),
+                   WHERE u.team IN (1,2,3) AND (? OR u.team=?) AND u.status='approved' AND u.id!=?
+                   ORDER BY u.team,u.nick,u.uid""",
+                (key, week["unified"], week["team"], g.user["id"]),
             ) if admin() and state == "open" else [],
             draws=draws,
             direct_maps=ordered_maps(weekly=True)
@@ -613,7 +630,9 @@ def routes(app):
                 "SELECT 1 FROM voters WHERE week=? AND user=?", (key, g.user["id"])
             ),
             prizes=rows(
-                "SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user WHERE week=? ORDER BY round,id",
-                (key,),
+                """SELECT p.*,u.nick FROM prizes p JOIN visible_users u ON u.id=p.user
+                   JOIN entries e ON e.week=p.week AND e.user=p.user
+                   WHERE p.week=? AND e.team=? ORDER BY p.round,p.id""",
+                (key, g.week_team),
             ),
         )

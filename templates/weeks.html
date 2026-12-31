@@ -4,12 +4,11 @@
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
-  {% include 'week_tabs.html' %}
-  {% call head('车队作业', '抽取作业赛道、提交成绩并查看榜单。') %}
-    {% if is_admin %}<a class="button" href="{{ url_for('new_week',team=g.week_team) }}">创建车队作业</a>{% endif %}
+  {% call head('车队作业', '进入作业提交成绩，查看各队排名。') %}
+    {% if is_admin %}<a class="button" href="{{ url_for('new_week') }}">创建车队作业</a>{% endif %}
   {% endcall %}
-  {% if g.week_team %}{% include 'week_notice.html' %}{% endif %}
-  {% if not g.week_team %}
+  {% if is_admin or g.user.team in team_ids %}{% include 'week_notice.html' %}{% endif %}
+  {% if not is_admin and g.user.team not in team_ids %}
     <div class="panel">{{ empty('暂未分队', '分队后，就能查看对应的车队作业。') }}</div>
   {% elif weeks %}
     <div class="week-list">
@@ -26,6 +25,7 @@
           <div class="week-list-copy">
             <div>
               <h2>{{ w.title }}</h2>
+              <span class="week-state">{{ '三队统一' if w.unified else teams[w.team] }}</span>
               <span class="week-state" data-state="{{ state }}">{{ states[state] }}</span>
             </div>
             <div>

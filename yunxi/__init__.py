@@ -204,19 +204,19 @@ def create_app(data_dir=None):
         car, history = _next_car(last_car, history)
         track = _next_asset(hero_tracks, last_track)
         now = c.now()
-        g.week_team = weeks.selected_team()
+        g.week_team = weeks.default_team()
         week = (
             c.one(
                 """SELECT w.*, m.name, m.image, m.stars
                FROM weeks w LEFT JOIN maps m ON m.id=w.map
-               WHERE w.team=? AND w.state IN ('open','vote') AND w.deadline>?
+               WHERE (w.team=? OR w.unified=1) AND w.state IN ('open','vote') AND w.deadline>?
                ORDER BY (w.state='open') DESC,w.id DESC LIMIT 1""",
                 (g.week_team, now),
             )
-            if g.user
+            if g.week_team
             else None
         )
-        leaders = c.leaderboard(week["id"]) if week and week["state"] == "open" else []
+        leaders = c.leaderboard(week["id"], g.week_team) if week and week["state"] == "open" else []
         page = render_template(
             "home.html",
             hero_car=car,
@@ -262,10 +262,9 @@ def create_app(data_dir=None):
             g.user
             and not c.admin()
             and c.one(
-                """SELECT 1 FROM entries e JOIN weeks w ON w.id=e.week
-                   WHERE e.photo=?1 AND w.team!=?2
-                   UNION ALL SELECT 1 FROM week_notices WHERE photo=?1 AND team!=?2""",
-                (key, weeks.selected_team()),
+                """SELECT 1 FROM entries e WHERE e.photo=?1 AND e.team!=?2
+                   UNION ALL SELECT 1 FROM week_notices WHERE photo=?1 AND ?2=0""",
+                (key, weeks.default_team()),
             )
         ):
             abort(404)

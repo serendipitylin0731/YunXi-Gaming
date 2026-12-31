@@ -18,11 +18,10 @@
     <label>二维码图片<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
   {% endif %}
   <label>口令码<input name="passcode" {% if w.passcode_only %}required {% endif %}maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
-  <small>凭证可在作业榜单中查看。重复提交会替换此前的成绩和凭证。</small>
+  <small>本队成员和管理员可查看凭证。重复提交会替换此前的成绩和凭证。</small>
 {% endmacro %}
 {% block content %}
   <div class="weekly-page">
-  {% include 'week_tabs.html' %}
   {% if state=="draft" %}
     {% call head('设置车队作业' if w else '创建车队作业') %}
       <form method="post" id="delete-draft" {% if not w %}hidden{% endif %} data-confirm="确定删除这期草稿及所有抽图记录？">
@@ -34,10 +33,11 @@
   {% else %}
   {% call head(w.title,'提交截止 · '~w.deadline[:16]|replace('T',' ')) %}
     <div class="inline">
+      <span class="week-state">{{ '三队统一' if w.unified else teams[w.team] }}</span>
       <span class="week-state" data-state="{{ state }}">{{ states[state] }}</span>
       {% if is_admin %}
         <a class="button small" href="{{ url_for('edit_week',key=w.id) }}">编辑作业</a>
-        <form method="post" data-confirm="确定删除这期车队作业？投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
+        <form method="post" data-confirm="{{ '确定同时删除一、二、三队的本期作业？' if w.unified else '确定删除这期车队作业？' }}投票、成绩、凭证及抽奖记录会一起删除，无法撤销。">
           {{ token() }}{{ act('delete') }}
           <button class="small light">删除作业</button>
         </form>
@@ -96,7 +96,8 @@
     </section>
   {% endif %}
   {% if state in ("open","closed") %}
-    <section class="panel week-results">
+    {% set can_submit = not w.unified or g.user.team in team_ids %}
+    <section id="week-results" class="panel week-results">
       {% if map %}
         <div class="week-track">
           <img class="week-track-thumb" src="{{ map.image }}" alt="">
@@ -112,12 +113,13 @@
           </svg>
         </div>
       {% endif %}
+      {% if w.unified %}{% include 'week_tabs.html' %}{% endif %}
       <div class="panel-head">
-        <h2>{{ icon('podium') }} 本期排名{% if board %}<small>{{ board|length }} 人</small>{% endif %}</h2>
+        <h2>{{ icon('podium') }} {{ teams[g.week_team] if w.unified else '本期' }}排名{% if board %}<small>{{ board|length }} 人</small>{% endif %}</h2>
         {% if state=="open" %}
           {% if g.user and g.user.city %}
             <div class="inline">
-              {{ dialog_button('submit-week-result', '提交成绩', 'small') }}
+              {% if can_submit %}{{ dialog_button('submit-week-result', '提交成绩', 'small') }}{% endif %}
               {% if is_admin %}{{ dialog_button('record-week-result', '代录成绩') }}{% endif %}
             </div>
           {% else %}
@@ -126,22 +128,24 @@
         {% endif %}
       </div>
       {% if state=="open" and g.user and g.user.city %}
-        {% call form_dialog('submit-week-result', '提交成绩') %}
-          <form method="post" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
-            {{ act("submit") }}
-            {{ result_fields(w.map) }}
-            <button>提交成绩</button>
-          </form>
-        {% endcall %}
+        {% if can_submit %}
+          {% call form_dialog('submit-week-result', '提交成绩 · 计入' ~ teams[g.user.team] if w.unified else '提交成绩') %}
+            <form method="post" action="{{ url_for('week_page',key=w.id) }}" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
+              {{ act("submit") }}
+              {{ result_fields(w.map) }}
+              <button>提交成绩</button>
+            </form>
+          {% endcall %}
+        {% endif %}
         {% if is_admin %}
-          {% call member_dialog('record-week-result', '代录成绩 · ' ~ teams[w.team]) %}
+          {% call member_dialog('record-week-result', '代录成绩 · 按成员所属队伍排名' if w.unified else '代录成绩 · ' ~ teams[w.team]) %}
             {% if submit_members %}
               <form method="post" action="{{ url_for('submit_for_member',key=w.id) }}" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
                 <label>选择成员
                   <select name="submit_for" required>
                     <option value="" disabled selected>请选择代录成员</option>
                     {% for person in submit_members %}
-                      <option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}（UID {{ person.uid }}）{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
+                      <option value="{{ person.id }}">{{ display_name(person.id, person.nick) }}（UID {{ person.uid }}）{% if w.unified %} · {{ teams[person.team] }}{% endif %}{% if person.time %} · 已交 {{ person.time }}{% endif %}</option>
                     {% endfor %}
                   </select>
                 </label>
@@ -149,28 +153,32 @@
                 <button>确认代录</button>
               </form>
             {% else %}
-              <p>本队暂无其他可代录的成员。</p>
+              <p>{{ '三队' if w.unified else '本队' }}暂无其他可代录的成员。</p>
             {% endif %}
           {% endcall %}
         {% endif %}
       {% endif %}
-      {{ leaderboard(board,true) }}
-      {% call member_dialog('week-proof', '成绩凭证') %}
-        <img alt="成绩凭证">
-      {% endcall %}
+      {% set show_proof = is_admin or g.week_team==g.user.team %}
+      {{ leaderboard(board,show_proof,link_drivers=true) }}
+      {% if show_proof %}
+        {% call member_dialog('week-proof', '成绩凭证') %}
+          <img alt="成绩凭证">
+        {% endcall %}
+      {% endif %}
     </section>
   {% endif %}
   {% if state=="closed" %}
     <section class="panel">
       <div class="panel-head">
-        <h2>{{ icon('trophy') }} 车队作业奖励</h2>
+        <h2>{{ icon('trophy') }} {{ teams[g.week_team] if w.unified else '车队' }}作业奖励</h2>
         {% if is_admin and board %}{{ dialog_button('draw-week-prize', '抽取奖励', 'small') }}{% endif %}
       </div>
       {% if is_admin and board %}
-        {% call form_dialog('draw-week-prize', '抽取奖励') %}
+        {% call form_dialog('draw-week-prize', '抽取奖励 · ' ~ teams[g.week_team] if w.unified else '抽取奖励') %}
         <form method="post" class="stack">
           {{ token() }}
           {{ act("raffle") }}
+          {% if w.unified %}<input type="hidden" name="team" value="{{ g.week_team }}">{% endif %}
           <div class="fields">
           <label>
             起始名次<input type="number"

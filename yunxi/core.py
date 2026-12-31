@@ -144,9 +144,8 @@ def setup(path):
         db.executescript(schema)
         expand_week_teams(db, schema)
         db.execute("BEGIN IMMEDIATE")
-        if "passcode" not in {
-            r["name"] for r in db.execute("PRAGMA table_info(entries)")
-        }:
+        entry_columns = {r["name"] for r in db.execute("PRAGMA table_info(entries)")}
+        if "passcode" not in entry_columns:
             # Older entries required a photo. Preserve those images and their timestamps.
             db.execute("ALTER TABLE entries RENAME TO old_entries")
             start = schema.index("CREATE TABLE IF NOT EXISTS entries(")
@@ -209,6 +208,19 @@ def setup(path):
             db.execute(
                 "ALTER TABLE weeks ADD COLUMN team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3))"
             )
+        if "unified" not in week_columns:
+            db.execute(
+                "ALTER TABLE weeks ADD COLUMN unified INTEGER NOT NULL DEFAULT 0 CHECK(unified IN (0,1))"
+            )
+        if "merged_into" not in week_columns:
+            db.execute("ALTER TABLE weeks ADD COLUMN merged_into INTEGER REFERENCES weeks(id)")
+        if "team" not in entry_columns:
+            if "passcode" in entry_columns:  # Otherwise the table was rebuilt above.
+                db.execute(
+                    "ALTER TABLE entries ADD COLUMN team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3))"
+                )
+            # Historical standings belong to the original assignment, even after transfers.
+            db.execute("UPDATE entries SET team=(SELECT team FROM weeks WHERE id=entries.week)")
         empty = db.execute("SELECT 1 FROM maps LIMIT 1").fetchone() is None
         if empty or not {"catalog_order", "release_date"} <= columns:
             catalog = json.loads((ROOT / "data/maps.json").read_text())
@@ -363,8 +375,9 @@ def effective(week):
     return week["state"]
 
 
-def leaderboard(week):
+def leaderboard(week, team):
     return rows(
-        "SELECT e.*,u.nick,u.status FROM entries e JOIN visible_users u ON u.id=e.user WHERE e.week=? ORDER BY ticks,updated,e.user",
-        (week,),
+        """SELECT e.*,u.nick,u.status FROM entries e JOIN visible_users u ON u.id=e.user
+           WHERE e.week=? AND e.team=? ORDER BY ticks,updated,e.user""",
+        (week, team),
     )

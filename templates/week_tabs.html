@@ -1,12 +1,6 @@
-{% if is_admin %}
-  <nav class="week-tabs team-tabs" aria-label="作业队伍">
-    {% for team in team_ids %}
-      {% set listing = url_for('weeks_page', team=team) %}
-      <a href="{{ url_for('new_week', team=team) if request.endpoint=='new_week' else listing }}"
-         {% if request.endpoint=='new_week' %}data-team="{{ team }}" data-list-url="{{ listing }}"{% endif %}
-         aria-current="{{ 'page' if g.week_team==team else 'false' }}">{{ teams[team] }}作业</a>
-    {% endfor %}
-  </nav>
-{% elif g.week_team %}
-  <div class="week-tabs team-tabs"><strong>{{ teams[g.week_team] }}作业</strong></div>
-{% endif %}
+<nav class="week-tabs team-tabs" aria-label="切换作业榜单">
+  {% for team in team_ids %}
+    <a href="{{ url_for('week_page',key=w.id,team=team,_anchor='week-results') }}"
+       aria-current="{{ 'page' if g.week_team==team else 'false' }}">{{ teams[team] }}</a>
+  {% endfor %}
+</nav>

@@ -9,7 +9,18 @@ CREATE TABLE IF NOT EXISTS week_notices(
     photo INTEGER REFERENCES media,
     updated TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS weeks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, deadline TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', map INTEGER REFERENCES maps, vote_deadline TEXT, team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3)), passcode_only INTEGER NOT NULL DEFAULT 0 CHECK(passcode_only IN (0,1)));
+CREATE TABLE IF NOT EXISTS weeks(
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    deadline TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'draft',
+    map INTEGER REFERENCES maps,
+    vote_deadline TEXT,
+    team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3)),
+    passcode_only INTEGER NOT NULL DEFAULT 0 CHECK(passcode_only IN (0,1)),
+    unified INTEGER NOT NULL DEFAULT 0 CHECK(unified IN (0,1)),
+    merged_into INTEGER REFERENCES weeks(id)
+);
 CREATE TABLE IF NOT EXISTS draws(id INTEGER PRIMARY KEY, week INTEGER NOT NULL REFERENCES weeks, map INTEGER NOT NULL REFERENCES maps);
 CREATE TABLE IF NOT EXISTS options(week INTEGER NOT NULL REFERENCES weeks, map INTEGER NOT NULL REFERENCES maps, votes INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(week,map));
 CREATE TABLE IF NOT EXISTS voters(week INTEGER NOT NULL REFERENCES weeks, user INTEGER NOT NULL REFERENCES users, PRIMARY KEY(week,user));
@@ -21,6 +32,7 @@ CREATE TABLE IF NOT EXISTS entries(
     photo INTEGER REFERENCES media,
     updated TEXT NOT NULL,
     passcode TEXT,
+    team INTEGER NOT NULL DEFAULT 1 CHECK(team IN (1,2,3)),
     PRIMARY KEY(week,user),
     CHECK ((photo IS NOT NULL) != (passcode IS NOT NULL))
 );

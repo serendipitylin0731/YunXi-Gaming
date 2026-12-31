@@ -73,7 +73,7 @@
          value="{{ value or '' }}"
          required>
 {% endmacro %}
-{% macro board(entries,proof=false) %}
+{% macro board(entries,proof=false,link_drivers=false) %}
   {% if entries %}
     <div class="table-wrap">
       <table class="result-board">
@@ -93,7 +93,7 @@
               <td>
                 <span class="rank r{{ loop.index }}">{{ '%02d'|format(loop.index) }}</span>
               </td>
-              <td>{% if proof and e.status!='deleted' %}<a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ display_name(e.user, e.nick) }}</a>{% else %}{{ display_name(e.user, e.nick) }}{% endif %}</td>
+              <td>{% if link_drivers and e.status!='deleted' %}<a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ display_name(e.user, e.nick) }}</a>{% else %}{{ display_name(e.user, e.nick) }}{% endif %}</td>
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>
@@ -104,7 +104,7 @@
                       <button type="button" class="light small" aria-label="复制{{ display_name(e.user, e.nick) }}的口令码" hidden>复制</button>
                     </div>
                     <small class="copy-status" role="status"></small>
-                  {% else %}
+                  {% elif e.photo %}
                     <button type="button" class="light small" data-open-dialog="week-proof"
                             data-proof="{{ url_for('media',key=e.photo) }}" aria-haspopup="dialog"
                             aria-controls="week-proof" aria-expanded="false"

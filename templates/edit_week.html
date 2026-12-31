@@ -5,8 +5,7 @@
 {% block page_styles %}<link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=8) }}">{% endblock %}
 {% block content %}
   <div class="weekly-page">
-    {% include 'week_tabs.html' %}
-    {{ head('编辑车队作业', teams[w.team] ~ ' · ' ~ states[effective(w)]) }}
+    {{ head('编辑车队作业', ('三队统一作业，修改将同步至一、二、三队' if w.unified else teams[w.team]) ~ ' · ' ~ states[effective(w)]) }}
     <section class="panel">
       <form method="post" class="week-draw-controls">
         {{ token() }}
