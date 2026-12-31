@@ -22,6 +22,59 @@ from . import core as c
 from . import racing, records, teams, tracks, weeks
 from .posters import REPORT_CARS
 
+_MAIN_NAV = {
+    "home": ("home", "首页"),
+    "weeks_page": ("flag", "车队作业"),
+    "matches_page": ("trophy", "赛事中心"),
+    "maps_page": ("map", "赛道图鉴"),
+    "team": ("people", "车队成员"),
+    "announcements": ("news", "公告栏"),
+}
+
+# A section landing page has no parent. The same hierarchy drives the sidebar
+# and the fallback for a detail page opened directly in a new tab.
+_PAGE_PARENTS = {
+    "login": "home",
+    "register": "home",
+    "login_city": "login",
+    "new_week": "weeks_page",
+    "manage_week_notice": "weeks_page",
+    "week_page": "weeks_page",
+    "edit_week": "week_page",
+    "submit_for_member": "week_page",
+    "new_match": "matches_page",
+    "match_page": "matches_page",
+    "match_posters": "match_page",
+    "race_poster": "match_page",
+    "map_records": "maps_page",
+    "driver_page": "team",
+    "external_drivers": "team",
+    "review_index": "team",
+    "reviews": "team",
+    "edit_announcement": "announcements",
+    "preview_announcement": "announcements",
+}
+
+
+def _page_navigation():
+    page = request.endpoint
+    section = page
+    while section in _PAGE_PARENTS:
+        section = _PAGE_PARENTS[section]
+    if g.get("page_error"):
+        # The requested record may be gone, or the viewer may lack access.
+        if not g.user or (section not in _MAIN_NAV and section != "account"):
+            section = "home"
+        return section, url_for(section)
+    parent = _PAGE_PARENTS.get(page)
+    if not parent:
+        return section, None
+    if parent in ("week_page", "match_page"):
+        return section, url_for(parent, key=request.view_args["key"])
+    if page == "manage_week_notice":
+        return section, url_for(parent, _anchor="week-notice")
+    return section, url_for(parent)
+
 
 def _next_asset(pool, previous):
     return choice([item for item in pool if item != previous] or pool)
@@ -151,17 +204,22 @@ def create_app(data_dir=None):
     def invalid(error):
         g.db.rollback()
         flash(str(error), "error")
-        return redirect(request.path, code=303)
+        if request.endpoint in ("new_week", "new_match") and "GET" not in request.url_rule.methods:
+            return redirect(url_for(request.endpoint), code=303)
+        return redirect(request.full_path if request.query_string else request.path, code=303)
 
     @app.errorhandler(400)
     @app.errorhandler(403)
     @app.errorhandler(404)
+    @app.errorhandler(405)
     @app.errorhandler(413)
     def error_page(error):
+        g.page_error = True
         messages = {
             400: "请求无效，请刷新后再试。",
             403: "当前账号没有此操作权限。",
             404: "找不到这个页面或记录。",
+            405: "请从对应页面提交操作。",
             413: "单次上传最大为 10 MB。",
         }
         desc = (
@@ -169,10 +227,13 @@ def create_app(data_dir=None):
             if error.description and any(ord(ch) > 127 for ch in error.description)
             else messages[error.code]
         )
-        return render_template("error.html", code=error.code, message=desc), error.code
+        response = error.get_response()
+        response.set_data(render_template("error.html", code=error.code, message=desc))
+        return response
 
     @app.context_processor
     def shared():
+        section, back_to = _page_navigation()
         notes = {}
         if c.admin() and g.user["admin_role"] == "system":
             notes = dict(c.rows("SELECT target,note FROM member_notes WHERE owner=?", (g.user["id"],)))
@@ -181,6 +242,9 @@ def create_app(data_dir=None):
             return f"{notes[uid]}({nick})" if uid in notes else nick
 
         return dict(
+            main_nav=_MAIN_NAV,
+            section_endpoint=section,
+            back_to=back_to,
             display_name=display_name,
             csrf=c.csrf,
             is_admin=c.admin(),

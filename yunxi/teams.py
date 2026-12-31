@@ -156,7 +156,7 @@ def delete_account(*, registration=False):
         flash("账号已删除。")
         return redirect(url_for("login"), code=303)
     flash("账号已删除，原 UID 可重新注册。")
-    return redirect(request.path, code=303)
+    return redirect(request.full_path if request.query_string else request.path, code=303)
 
 
 def set_team(target, team, role):
@@ -343,6 +343,8 @@ def routes(app):
 
     @app.route("/register", methods=["GET", "POST"])
     def register():
+        if request.method == "GET" and g.user:
+            return redirect(url_for("home"))
         if request.method == "POST":
             uid, nick, password = (
                 request.form.get("uid", ""),

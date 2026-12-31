@@ -407,9 +407,45 @@ class Workflows(unittest.TestCase):
 
     def test_login_redirects_only_valid_sessions(self):
         self.assertEqual(self.admin.get("/login").location, "/")
+        self.assertEqual(self.admin.get("/register").location, "/")
         self.assertEqual(self.app.test_client().get("/login").status_code, 200)
         self.db.execute("UPDATE users SET session_version=session_version+1")
         self.assertEqual(self.admin.get("/login").status_code, 200)
+
+    def test_page_back_links_follow_navigation_hierarchy(self):
+        guest = self.app.test_client()
+
+        def back_links(path, status=200):
+            client = guest if path in ("/login", "/register") else self.admin
+            response = client.get(path)
+            self.assertEqual(response.status_code, status)
+            return re.findall(r'<a\b[^>]*\bdata-page-back\b[^>]*>', response.get_data(as_text=True))
+
+        for path in ("/", "/weeks", "/matches", "/maps", "/team", "/team?team=2&q=云",
+                     "/announcements", "/account"):
+            with self.subTest(path=path):
+                self.assertEqual(back_links(path), [])
+
+        for path, parent in (
+            ("/login", "/"), ("/register", "/"), ("/weeks/notice", "/weeks#week-notice"),
+            ("/matches/new", "/matches"), ("/maps/1", "/maps"), ("/reviews/registration", "/team"),
+        ):
+            with self.subTest(path=path):
+                links = back_links(path)
+                self.assertEqual(len(links), 1)
+                self.assertIn(f'href="{parent}"', links[0])
+
+        for path, status, parent in (
+            ("/weeks/notice/4", 404, "/weeks"), ("/matches/999/edit", 404, "/"),
+            ("/matches/999/posters", 404, "/matches"), ("/logout", 405, "/"),
+        ):
+            with self.subTest(path=path):
+                links = back_links(path, status)
+                self.assertEqual(len(links), 1)
+                self.assertIn(f'href="{parent}"', links[0])
+
+        self.assertEqual(self.post(self.admin, "/weeks").location, "/weeks/new")
+        self.assertEqual(self.post(self.admin, "/matches", kind="duel").location, "/matches/new")
 
     def test_admin_match_starts_immediately(self):
         uid, racer = self.person("12341002", "参赛车手", team=1)
@@ -853,7 +889,9 @@ class Workflows(unittest.TestCase):
             "INSERT INTO news(title,body,author,created) VALUES('旧公告','内容',?,'2026-01-01')",
             (uid,),
         )
-        self.post(self.admin, "/team", action="delete_account", user=uid)
+        listing = "/team?team=1&q=12341002"
+        result = self.post(self.admin, listing, action="delete_account", user=uid)
+        self.assertEqual(result.location, listing)
         self.assertEqual(self.admin.get(f"/members/{uid}").status_code, 404)
         self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 0)
         self.assertEqual(self.scalar("SELECT count(*) FROM race_times"), 1)
@@ -986,7 +1024,8 @@ class Workflows(unittest.TestCase):
             self.assertEqual(self.post(client, "/team", **data).status_code, 403)
         self.post(self.admin, "/team", action="set_admin", user=officer_id, admin_role="system")
         self.assertNotIn("SunRise", officer.get("/team?q=morning").get_data(as_text=True))
-        self.post(self.admin, "/team", **dict(data, note="x" * 61))
+        result = self.post(self.admin, "/team?team=1&q=sun", **dict(data, note="x" * 61))
+        self.assertEqual(result.location, "/team?team=1&q=sun")
         self.assertEqual(self.scalar("SELECT note FROM member_notes"), "Morning伙伴")
         self.post(self.admin, "/team", **dict(data, note="新备注"))
         self.assertEqual(self.scalar("SELECT note FROM member_notes"), "新备注")
@@ -1292,6 +1331,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "初版")
         self.db.execute("UPDATE users SET admin_role='admin',team=1 WHERE id=?", (uid,))
         self.assertIn(path, client.get("/weeks/1").get_data(as_text=True))
+        self.assertIn('href="/weeks/1" data-page-back', client.get(path).get_data(as_text=True))
         self.assertEqual(self.post(client, path, team=1, **fields).location, "/weeks/1")
         row = self.db.execute("SELECT team,title,map,deadline FROM weeks").fetchone()
         self.assertEqual(tuple(row), (2, "修改", 1, "2099-12-02T20:00:00"))

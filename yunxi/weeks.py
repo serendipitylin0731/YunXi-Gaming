@@ -279,7 +279,7 @@ def routes(app):
         if request.method == "GET":
             return render_template(
                 "edit_week_notice.html", item=current,
-                version=version, notice_return=target,
+                version=version,
             )
         if request.form.get("version", "") != version:
             raise Invalid("作业公告已更新，请核对最新内容后再操作。")

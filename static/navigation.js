@@ -28,27 +28,34 @@
     const shade = document.getElementById("scrim");
     const workspace = document.querySelector(".workspace");
     const skip = document.querySelector(".skip");
-    const back = document.querySelector("[data-page-back]");
 
-    back?.addEventListener("click", (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    function canGoBack() {
+      if (history.length < 2) return false;
       const navigation = window.navigation;
       const current = navigation?.currentEntry;
-      const previous = current && navigation.entries().findLast((entry) =>
-        entry.index < current.index && new URL(entry.url).pathname !== location.pathname,
-      );
-      if (previous) {
+      // A missing previous entry can mean a new tab or an external site.
+      // Only use the referrer in browsers without the Navigation API.
+      const source = current
+        ? navigation.entries()[current.index - 1]?.url
+        : document.referrer;
+      if (!source) return false;
+      const previous = new URL(source);
+      if (previous.origin !== location.origin) return false;
+      if (previous.pathname === location.pathname && previous.search === location.search) return false;
+      if (previous.pathname === "/") return true;
+      // Avoid a redirect loop across login, logout and password changes.
+      const guestPage = ["/login", "/login/city", "/register"].includes(previous.pathname);
+      return document.body.classList.contains("guest") === guestPage;
+    }
+
+    for (const link of document.querySelectorAll("[data-page-back], [data-cancel-edit]")) {
+      link.addEventListener("click", (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        history.go(previous.index - current.index);
-        return;
-      }
-      if (!document.referrer || history.length < 2) return;
-      const referrer = new URL(document.referrer);
-      if (referrer.origin === location.origin && referrer.pathname !== location.pathname) {
-        event.preventDefault();
-        history.back();
-      }
-    });
+        if (canGoBack()) history.back();
+        else location.replace(link.href);
+      });
+    }
 
     if (!rail) return;
 

@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#1c2d42">
     <title>{% block title %}首页{% endblock %} · 云曦车队</title>
     <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static',filename='yunxi-icon.png') }}">
-    <script src="{{ url_for('static',filename='navigation.js',v=3) }}"></script>
+    <script src="{{ url_for('static',filename='navigation.js',v=4) }}"></script>
     <script src="{{ url_for('static',filename='theme.js',v=2) }}"></script>
     <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=44) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=5) }}">
@@ -98,9 +98,6 @@
         <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/>
       </symbol>
     </svg>
-    {% set nav = [('home', 'home', '首页')] %}
-    {% if g.user %}{% set nav = nav + [('weeks_page', 'flag', '车队作业'), ('matches_page', 'trophy', '赛事中心'), ('maps_page', 'map', '赛道图鉴'), ('team', 'people', '车队成员'), ('announcements', 'news', '公告栏')] %}{% endif %}
-    {% set ep = {'driver_page':'team','map_records':'maps_page','edit_week':'weeks_page','new_week':'weeks_page','week_page':'weeks_page','new_match':'matches_page','match_posters':'matches_page','match_page':'matches_page','external_drivers':'team','reviews':'team','manage_week_notice':'weeks_page','edit_announcement':'announcements'}.get(request.endpoint,request.endpoint) %}
     <a class="skip" href="#main">跳至内容</a>
     {% macro club_brand() %}
       <a class="brand" href="/" aria-label="云曦车队首页" title="云曦车队首页">
@@ -115,9 +112,9 @@
     <aside class="rail" id="rail">
       {{ club_brand() }}
       <nav id="rail-links" aria-label="主导航">
-        {% for path,ico,label in nav %}
+        {% for path,(ico,label) in main_nav.items() %}
           <a href="{{ url_for(path) }}" aria-label="{{ label }}" title="{{ label }}"
-             {% if ep==path %}aria-current="page"{% endif %}>
+             {% if section_endpoint==path %}aria-current="page"{% endif %}>
             {{ icon(ico) }}
             <span>{{ label }}</span>
           </a>
@@ -142,11 +139,7 @@
         {% elif request.endpoint == 'home' %}
           {{ club_brand() }}
         {% endif %}
-        {% if request.endpoint!='home' %}
-          {% set back_to = {'driver_page':url_for('team'), 'map_records':url_for('maps_page'), 'new_week':url_for('weeks_page'), 'week_page':url_for('weeks_page'), 'new_match':url_for('matches_page'), 'match_page':url_for('matches_page'),
-                           'external_drivers':url_for('team'), 'reviews':url_for('team'), 'manage_week_notice':notice_return, 'edit_announcement':url_for('announcements')}.get(request.endpoint, url_for('home')) %}
-          {% if request.endpoint=='match_posters' and m is defined %}{% set back_to=url_for('match_page',key=m.id) %}{% endif %}
-          {% if request.endpoint=='edit_week' and w is defined %}{% set back_to=url_for('week_page',key=w.id) %}{% endif %}
+        {% if back_to %}
           <a class="page-back button light small" href="{{ back_to }}" data-page-back>{{ icon('back', 16) }}返回</a>
         {% endif %}
         {% if g.user or request.endpoint != 'home' %}

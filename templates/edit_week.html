@@ -37,7 +37,7 @@
         {% endif %}
         <div class="inline">
           <button>保存修改</button>
-          <a class="button light" href="{{ url_for('week_page',key=w.id) }}">取消</a>
+          <a class="button light" href="{{ back_to }}" data-cancel-edit>取消</a>
         </div>
       </form>
     </section>

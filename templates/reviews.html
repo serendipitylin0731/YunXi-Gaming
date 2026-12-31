@@ -2,9 +2,7 @@
 {% from 'ui.html' import token, head, empty, delete_button, delete_dialog with context %}
 {% block title %}审核中心{% endblock %}
 {% block content %}
-  {% call head('注册审核') %}
-    <a class="button light" href="{{ url_for('team') }}">车队成员</a>
-  {% endcall %}
+  {{ head('注册审核') }}
   <section class="panel">
     {% for item in items %}
         <div class="review-row">
