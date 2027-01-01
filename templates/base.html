@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="{{ url_for('static',filename='track-picker.css',v=4) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='circuit.css',v=2) }}">
     {% if section_endpoint == 'weeks_page' %}
-      <link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=12) }}">
+      <link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=13) }}">
     {% endif %}
     {% if section_endpoint == 'matches_page' %}
       <link rel="stylesheet" href="{{ url_for('static',filename='racing.css',v=1) }}">
@@ -27,7 +27,7 @@
       <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=7) }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=5) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=40)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=41)}}"></script>
     {% if request.endpoint == 'maps_page' %}
       <script defer src="{{ url_for('static',filename='track-catalog.js',v=1) }}"></script>
     {% endif %}

@@ -60,6 +60,10 @@ class Workflows(unittest.TestCase):
     def scalar(self, sql, *args):
         return self.db.execute(sql, args).fetchone()[0]
 
+    def replay(self, map_id, stamp, serial="TEST1234"):
+        track = self.scalar("SELECT name FROM maps WHERE id=?", map_id)
+        return f"【飞车录像分享】【{track}{stamp}】【口令码{serial}】"
+
     def test_uid_requires_eight_ascii_digits(self):
         client = self.app.test_client()
         for path in ("/register", "/login"):
@@ -931,7 +935,7 @@ class Workflows(unittest.TestCase):
         self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(racer, "/weeks/1", action="submit", time="1.12.34", photo=photo())
         self.post(
-            self.admin, "/weeks/1", action="submit", time="1.13.34", passcode="口令"
+            self.admin, "/weeks/1", action="submit", passcode=self.replay(3, "01:13:34")
         )
         self.post(
             self.admin,
@@ -1034,7 +1038,7 @@ class Workflows(unittest.TestCase):
             self.admin, "/weeks", title="本周练习", deadline="2099-12-15T12:00", map=3
         )
         self.post(
-            hidden, "/weeks/1", action="submit", time="1.11.11", passcode="内部凭证"
+            hidden, "/weeks/1", action="submit", passcode=self.replay(3, "01:11:11")
         )
         self.post(
             self.admin,
@@ -1055,7 +1059,7 @@ class Workflows(unittest.TestCase):
                 for client in (officer, viewer):
                     page = client.get(path).get_data(as_text=True)
                     self.assertNotIn("内部车手", page)
-                    self.assertNotIn("内部凭证", page)
+                    self.assertNotIn(self.replay(3, "01:11:11"), page)
         self.assertEqual(officer.get(f"/members/{key}").status_code, 404)
         self.assertEqual(self.admin.get(f"/members/{key}").status_code, 200)
         self.assertEqual(
@@ -1407,7 +1411,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(tuple(row), (2, "修改", 1, "2099-12-02T20:00:00"))
         self.post(self.admin, path, title="过期", version=fields["version"])
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "修改")
-        proof = dict(action="submit", time="1.11.11", passcode="凭证")
+        proof = {"action": "submit", "passcode": self.replay(1, "01:11:11")}
         self.post(client, "/weeks/1", submitted_map=3, **proof)
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
         self.post(client, "/weeks/1", submitted_map=1, **proof)
@@ -1416,14 +1420,14 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT map FROM weeks"), 1)
         self.post(self.admin, path, version=version(), title="保留记录")
         self.assertEqual(self.scalar("SELECT title FROM weeks"), "保留记录")
-        self.assertEqual(self.scalar("SELECT passcode FROM entries"), "凭证")
+        self.assertEqual(self.scalar("SELECT passcode FROM entries"), proof["passcode"])
         self.db.execute("UPDATE weeks SET deadline='2020-12-01T20:00:00'")
         self.post(self.admin, path, **dict(fields, version=version()))
         self.assertEqual(
             self.scalar("SELECT deadline FROM weeks"), "2099-12-02T20:00:00"
         )
         self.db.execute("UPDATE weeks SET deadline='2020-12-01T20:00:00'")
-        self.post(self.admin, "/weeks/1", action="raffle", lo=1, hi=1, count=1)
+        self.post(self.admin, "/weeks/1", action="raffle", prize_name="1.88", lo=1, hi=1, count=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 1)
         self.post(self.admin, path, **dict(fields, version=version()))
         self.assertEqual(
@@ -1467,6 +1471,68 @@ class Workflows(unittest.TestCase):
         self.assertEqual(result.location, "/weeks/1")
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "draft")
 
+    def test_named_raffle_team_range_and_winner_badges(self):
+        drivers = [self.person(f"2234110{i}", f"车手{i}", team=2 if i == 4 else 1)
+                   for i in range(1, 5)]
+        self.post(self.admin, "/weeks/new", action="select_all", title="抽奖",
+                  deadline="2099-12-01T20:00", map=2)
+        path = "/weeks/1"
+        for i, (_, client) in enumerate(drivers):
+            self.post(client, path, action="submit", passcode=self.replay(2, f"01:2{i}:01"))
+        draw = {"action": "raffle", "team": 1, "prize_name": " 1.88 ", "lo": 2, "hi": 3, "count": 2}
+        self.post(self.admin, path, **draw)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 0)
+        self.db.execute("UPDATE weeks SET deadline='2020-01-01'")
+        page = self.admin.get(path).get_data(as_text=True)
+        self.assertEqual(page.count('id="draw-week-prize"'), 1)
+        self.assertLess(page.index('name="prize_name"'), page.index('name="team"'))
+        self.assertIn('data-places="[1, 2, 3]"', page)
+        self.assertEqual(self.post(drivers[0][1], path, **draw).status_code, 403)
+        for invalid in ({"prize_name": " "}, {"prize_name": "字" * 31}, {"team": 3},
+                        {"team": 2}, {"lo": 0}, {"hi": 4}, {"count": 3}, {"count": 0}):
+            self.post(self.admin, path, **(draw | invalid))
+            self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 0)
+        self.post(self.admin, path, **draw)
+        self.assertEqual(
+            list(map(tuple, self.db.execute("SELECT user,place,round,prize_name FROM prizes ORDER BY place"))),
+            [(drivers[1][0], 2, 1, "1.88"), (drivers[2][0], 3, 1, "1.88")],
+        )
+        self.post(self.admin, path, **draw)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 2)
+        for team in (1, 2):
+            self.post(self.admin, path, action="raffle", team=team, lo=1, hi=1,
+                      count=1, prize_name="0.88")
+        self.assertEqual(self.scalar("SELECT round FROM prizes WHERE user=?", drivers[0][0]), 2)
+        self.assertEqual(self.scalar("SELECT round FROM prizes WHERE user=?", drivers[3][0]), 1)
+        html = drivers[0][1].get(path).get_data(as_text=True)
+        self.assertNotIn("作业奖励", html)
+        self.assertNotIn('id="week-raffle"', html)
+        self.assertEqual(html.count('class="winner-prize"'), 4)
+        for uid, _ in drivers:
+            row = html.split(f'href="/members/{uid}"', 1)[1].split("</tr>", 1)[0]
+            prize = self.scalar("SELECT prize_name FROM prizes WHERE user=?", uid)
+            self.assertIn(f"<span>{prize}</span>", row)
+
+    def test_prize_name_migration_preserves_earlier_draws(self):
+        self.post(self.admin, "/weeks", title="旧作业", deadline="2099-12-01T20:00", map=3)
+        self.post(self.admin, "/weeks/1", action="submit", passcode=self.replay(3, "01:21:30"))
+        self.db.execute("UPDATE weeks SET deadline='2020-01-01'")
+        self.db.execute("DROP TABLE prizes")
+        self.db.execute("""CREATE TABLE prizes(id INTEGER PRIMARY KEY, week INTEGER, round INTEGER,
+                           user INTEGER, place INTEGER, lo INTEGER, hi INTEGER, UNIQUE(week,user))""")
+        self.db.execute("INSERT INTO prizes VALUES(10,1,1,1,1,1,1)")
+        path = self.db.execute("PRAGMA database_list").fetchone()["file"]
+        setup(path)
+        self.assertEqual(tuple(self.db.execute("SELECT * FROM prizes").fetchone()),
+                         (10, 1, 1, 1, 1, 1, 1, ""))
+        self.assertIn("<span>中奖</span>", self.admin.get("/weeks/1").get_data(as_text=True))
+        self.db.execute("UPDATE prizes SET prize_name='1.88'")
+        setup(path)
+        self.assertEqual(self.scalar("SELECT prize_name FROM prizes"), "1.88")
+        self.post(self.admin, "/weeks/1", action="raffle", team=2, prize_name="其他",
+                  lo=1, hi=1, count=1)
+        self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 1)
+
     def test_publish_all_teams_separate_rankings(self):
         members = {
             t: self.person(f"1234200{t}", f"车手{t}", team=t)[1] for t in (1, 2, 3)
@@ -1486,7 +1552,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(page.count('id="submit-week-result"'), 1)
             self.assertNotIn('name="photo"', page)
             self.post(client, path, action="submit", team=team % 3 + 1,
-                      time=f"1.4{team}.00", passcode=f"proof-{team}")
+                      passcode=self.replay(2, f"01:4{team}:00", f"ABCD123{team}"))
         self.assertEqual(self.scalar("SELECT count(DISTINCT team) FROM entries WHERE week=1"), 3)
         for viewer in (*members.values(), self.admin):
             listing = viewer.get("/weeks").get_data(as_text=True)
@@ -1508,9 +1574,9 @@ class Workflows(unittest.TestCase):
                 self.assertIn('rank r1">01', column)
                 self.assertNotIn('rank r2"', column)
                 if own_team is None or own_team == team:
-                    self.assertIn(f"proof-{team}", column)
+                    self.assertIn(f"ABCD123{team}", column)
                 else:
-                    self.assertNotIn(f"proof-{team}", detail)
+                    self.assertNotIn(f"ABCD123{team}", detail)
 
         check_columns(self.admin)
         check_columns(members[1], 1, f"{path}?team=3")
@@ -1531,17 +1597,19 @@ class Workflows(unittest.TestCase):
             self.assertIn("练习更新", client.get("/weeks").get_data(as_text=True))
         self.db.execute("UPDATE weeks SET deadline='2020-01-01T00:00:00'")
         for team in members:
-            self.post(self.admin, path, action="raffle", team=team, lo=1, hi=1, count=1)
+            self.post(self.admin, path, action="raffle", prize_name=f"奖励{team}", team=team, lo=1, hi=1, count=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM prizes WHERE round=1 AND place=1"), 3)
         page = members[1].get(path).get_data(as_text=True)
         self.assertNotIn("draw-week-prize", page)
         admin_page = self.admin.get(path).get_data(as_text=True)
+        self.assertNotIn("team-prizes", admin_page)
+        self.assertNotIn("draw-week-prize", admin_page)  # Nobody left to draw.
         for team in members:
-            self.assertIn(f"第 1 轮 · 车手{team}", page)
-            column = admin_page.split(f'id="team-board-{team}"', 1)[1].split("</section>", 1)[0]
-            self.assertIn(f'name="team" value="{team}"', column)
-            self.assertIn(f"第 1 轮 · 车手{team}", column)
-            self.assertNotIn(f"第 1 轮 · 车手{team % 3 + 1}", column)
+            for html in (page, admin_page):
+                column = html.split(f'id="team-board-{team}"', 1)[1].split("</section>", 1)[0]
+                self.assertIn(f"车手{team}", column)
+                self.assertIn(f"奖励{team}", column.split("</tr>")[-2])
+                self.assertNotIn(f"奖励{team % 3 + 1}", column)
         ids = re.findall(r'\sid="([^"]+)"', admin_page)
         self.assertEqual(len(ids), len(set(ids)))
         self.post(self.admin, path, action="delete")
@@ -1559,7 +1627,7 @@ class Workflows(unittest.TestCase):
                   map=2, team=1, action="select_all")
         path = "/weeks/1"
         record = path + "/submit-for"
-        fields = {"time": "1.39.88", "passcode": "proxy", "team": 1}
+        fields = {"passcode": self.replay(2, "01:39:88"), "team": 1}
         self.post(waiting, path, action="submit", **fields)
         self.assertNotIn("统一代录", waiting.get("/weeks").get_data(as_text=True))
         self.assertEqual(waiting.get(path + "?team=1&view=board").status_code, 403)
@@ -1573,7 +1641,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", officer_id), 2)
         self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", uid), 3)
         self.db.execute("UPDATE users SET team=1 WHERE id=?", (uid,))
-        self.post(driver, path, action="submit", time="1.38.60", passcode="own")
+        self.post(driver, path, action="submit", passcode=self.replay(2, "01:38:60"))
         self.assertEqual(self.scalar("SELECT count(*) FROM entries WHERE user=?", uid), 1)
         self.assertEqual(self.scalar("SELECT team FROM entries WHERE user=?", uid), 1)
         self.assertIn("1.38.60", driver.get(path).get_data(as_text=True))
@@ -1593,7 +1661,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(page.request.path, "/weeks/1")
         self.assertNotIn("旧入口", driver.get("/weeks").get_data(as_text=True))
         with driver.session_transaction() as session:
-            data = {"action": "submit", "time": "1.40.01", "passcode": "code", "_csrf": session["csrf"]}
+            data = {"action": "submit", "passcode": self.replay(2, "01:40:01"), "_csrf": session["csrf"]}
         driver.post("/weeks/2", data=data, follow_redirects=True)
         self.post(self.admin, "/weeks/2", action="delete")
         self.assertEqual(tuple(self.db.execute("SELECT user,week,team FROM entries").fetchone()), (uid, 1, 2))
@@ -1951,11 +2019,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT sum(votes) FROM options"), 1)
         self.assertEqual(self.scalar("SELECT state FROM weeks"), "open")
         self.assertEqual(self.scalar("SELECT map FROM weeks"), choices[1])
-        self.post(member, path, action="submit", time="invalid")
+        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
+        self.post(member, path, action="submit", proof_type="qr", time="invalid")
         week = member.get(path).get_data(as_text=True)
         self.assertRegex(week, r'name="time"\s+placeholder="2\.11\.52"')
         self.assertIn("成绩请按 分.秒.百分秒 填写，例如 2.11.52。", week)
-        self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
         self.post(member, path, action="submit", time="2.01.03", photo=photo())
         last = self.scalar("SELECT photo FROM entries")
         self.post(member, path, action="submit", time="1.20.03", photo=photo("red"))
@@ -1966,7 +2034,7 @@ class Workflows(unittest.TestCase):
             self.scalar("SELECT time FROM entries ORDER BY ticks"), "1.20.03"
         )
         self.assertIn("1.20.03", self.admin.get("/").get_data(as_text=True))
-        self.post(self.admin, path, action="raffle", lo=1, hi=2, count=1)
+        self.post(self.admin, path, action="raffle", prize_name="1.88", lo=1, hi=2, count=1)
         self.assertEqual(self.scalar("SELECT count(*) FROM prizes"), 0)
         self.db.execute("UPDATE weeks SET deadline='2001-01-01T00:00:00'")
         self.post(member, path, action="submit", time="0.30.00", photo=photo())
@@ -1974,7 +2042,7 @@ class Workflows(unittest.TestCase):
             self.scalar("SELECT time FROM entries ORDER BY ticks"), "1.20.03"
         )
         for _ in range(3):
-            self.post(self.admin, path, action="raffle", lo=1, hi=2, count=1)
+            self.post(self.admin, path, action="raffle", prize_name="1.88", lo=1, hi=2, count=1)
         self.assertEqual(self.scalar("SELECT count(DISTINCT user) FROM prizes"), 2)
         self.assertEqual(self.scalar("SELECT max(round) FROM prizes"), 2)
 
@@ -2475,23 +2543,24 @@ class Workflows(unittest.TestCase):
         self.assertNotIn('record-week-result', driver.get(path).get_data(as_text=True))
         record = path + "/submit-for"
         self.assertIn(f'action="{record}"', page)
-        fields = dict(time="1.34.56", submitted_map=3)
-        blocked = self.post(officer, path, action="submit", submit_for=target, passcode="ABC", **fields)
+        fields = {"submitted_map": 3}
+        code = self.replay(3, "01:34:56")
+        blocked = self.post(officer, path, action="submit", submit_for=target, passcode=code, **fields)
         self.assertEqual(blocked.status_code, 403)
         for client, key in ((driver, target), (officer, other), (self.admin, pending)):
-            response = self.post(client, record, **fields, submit_for=key, passcode="ABC")
+            response = self.post(client, record, **fields, submit_for=key, passcode=code)
             self.assertEqual(response.status_code, 403)
         self.post(officer, record, **fields, submit_for=target)
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 0)
-        self.post(officer, record, **fields, submit_for=target, passcode="ABC")
+        self.post(officer, record, **fields, submit_for=target, passcode=code)
         self.assertEqual(self.scalar("SELECT user FROM entries"), target)
         self.assertIn("1.34.56", driver.get(f"/members/{target}").get_data(as_text=True))
         self.assertNotIn('name="photo"', page)
         self.assertEqual(page.count('name="passcode" required'), 2)
         self.post(self.admin, record, **fields, submit_for=target, photo=photo())
-        self.assertEqual(self.scalar("SELECT passcode FROM entries"), "ABC")
+        self.assertEqual(self.scalar("SELECT passcode FROM entries"), code)
         self.db.execute("UPDATE weeks SET passcode_only=0 WHERE id=1")  # Legacy week
-        self.post(self.admin, record, **fields, submit_for=target, photo=photo())
+        self.post(self.admin, record, **fields, submit_for=target, time="1.34.56", photo=photo())
         self.assertEqual(self.scalar("SELECT count(*) FROM entries"), 1)
         page = driver.get(path).get_data(as_text=True)
         self.assertIn('data-open-dialog="week-proof"', page)
@@ -2508,14 +2577,50 @@ class Workflows(unittest.TestCase):
         page = client.get(path).get_data(as_text=True)
         self.assertNotIn("二维码图片", page)
         self.assertIn('name="passcode" required', page)
-        self.post(client, path, action="submit", time="1.20.00", passcode="CODE")
+        self.assertNotIn('name="time"', page)
+        self.assertIn("格式示例", page)
+        example = re.search(r'id="submit-example"[^>]*>(.*?)</small>', page)[1]
+        self.assertEqual(re.sub(r"<[^>]+>", "", example), "格式示例 " + self.replay(3, "02:11:52", "A1B2C3D4"))
+        code = self.replay(3, "01:20:00")
+        self.post(client, path, action="submit", passcode=code)
+        previous = tuple(self.db.execute("SELECT * FROM entries").fetchone())
+        self.assertEqual(self.scalar("SELECT ticks FROM entries"), 8000)
         before = self.scalar("SELECT count(*) FROM media")
-        for invalid in ({}, dict(passcode="  "), dict(photo=photo()), dict(photo=photo(), passcode="NEW"),
-                        dict(proof_type="qr", passcode="NEW")):
+        for invalid in ({}, {"passcode": "  "}, {"photo": photo()}, {"photo": photo(), "passcode": code},
+                        {"proof_type": "qr", "passcode": code}, {"passcode": [code, code]}):
             self.post(client, path, action="submit", time="1.00.00", **invalid)
-            self.assertEqual(self.scalar("SELECT passcode FROM entries"), "CODE")
-            self.assertEqual(self.scalar("SELECT time FROM entries"), "1.20.00")
+            self.assertEqual(tuple(self.db.execute("SELECT * FROM entries").fetchone()), previous)
         self.assertEqual(self.scalar("SELECT count(*) FROM media"), before)
+
+    def test_replay_requires_full_share_and_correct_track_for_both_submitters(self):
+        uid, driver = self.person("12341002", "成员", team=1)
+        key = self.scalar("SELECT id FROM maps WHERE name='亚特兰蒂斯'")
+        self.post(self.admin, "/weeks", title="计时", deadline="2099-12-15T20:00", map=key)
+        path = "/weeks/1"
+        code = "【飞车录像分享】【亚特兰蒂斯01:34:98】【口令码TEST1234】"
+        self.post(driver, path, action="submit", passcode="  " + code + "\n", time="0.00.01")
+        self.assertEqual(tuple(self.db.execute("SELECT time,ticks,passcode FROM entries").fetchone()),
+                         ("1.34.98", 9498, code))
+        invalid = [
+            "TEST1234", code[8:], code[:-1], code + "尾部", "前缀" + code, code * 2,
+            code.replace("飞车录像分享", "录像分享"), code.replace("亚特兰蒂斯", "11城"),
+            code.replace("亚特兰蒂斯", ""), code.replace("口令码", "口令"),
+        ]
+        invalid += [code.replace("TEST1234", serial)
+                    for serial in ("", "ABCD123", "ABCD12345", "ABCD-234", "１２３４５６７８")]
+        invalid += [code.replace("01:34:98", stamp)
+                    for stamp in ("1:34:98", "01.34.98", "00:00:00", "01:60:00", "01:34:0", "10:00:00")]
+        for actor, url, fields in ((driver, path, {"action": "submit"}),
+                                   (self.admin, path + "/submit-for", {"submit_for": uid})):
+            for wrong in invalid:
+                with self.subTest(path=url, wrong=wrong):
+                    self.post(actor, url, **fields, passcode=wrong, time="0.00.01")
+                    self.assertEqual(self.scalar("SELECT passcode FROM entries"), code)
+                    self.assertEqual(self.scalar("SELECT time FROM entries"), "1.34.98")
+        self.post(self.admin, path + "/submit-for", submit_for=uid,
+                  passcode=self.replay(key, "00:59:08"))
+        self.assertEqual(tuple(self.db.execute("SELECT user,time,ticks FROM entries").fetchone()),
+                         (uid, "0.59.08", 5908))
 
     def test_weekly_proof_replacement(self):
         self.post(self.admin, "/weeks", title="提交凭证", deadline="2099-12-15T20:00", map=3)
@@ -2527,9 +2632,10 @@ class Workflows(unittest.TestCase):
         for invalid in (dict(passcode="   "), dict(passcode="X", photo=photo())):
             self.post(self.admin, path, **fields, proof_type="code", **invalid)
             self.assertIsNotNone(self.scalar("SELECT photo FROM entries"))
-        code = "分享口令0123"
+        code = self.replay(3, "01:22:03")
         self.post(self.admin, path, **fields, proof_type="code", passcode=code)
         self.assertEqual(self.scalar("SELECT count(*) FROM media WHERE id NOT IN (SELECT avatar FROM users WHERE avatar IS NOT NULL)"), 0)
+        self.assertEqual(self.scalar("SELECT time FROM entries"), "1.22.03")
         self.assertIn(code, self.admin.get(path).get_data(as_text=True))
         self.assertNotIn(code, self.app.test_client().get("/").get_data(as_text=True))
         self.post(self.admin, path, **fields, proof_type="qr", photo=photo())
@@ -2548,7 +2654,7 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(self.scalar("SELECT count(*) FROM draws"), 0)
         self.post(
-            self.admin, "/weeks/1", action="submit", time="1.01.02", passcode="CODE1"
+            self.admin, "/weeks/1", action="submit", passcode=self.replay(city, "01:01:02")
         )
         page = self.admin.get("/members/1").get_data(as_text=True)
         self.assertNotIn("车队作业 · 手选", page)
@@ -2558,7 +2664,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("计时", page)
         self.assertIn("1.01.02", self.admin.get("/account").get_data(as_text=True))
         self.post(
-            self.admin, "/weeks/1", action="submit", time="1.00.02", passcode="CODE2"
+            self.admin, "/weeks/1", action="submit", passcode=self.replay(city, "01:00:02")
         )
         self.assertIn("1.00.02", self.admin.get("/team?team=4").get_data(as_text=True))
         self.assertNotIn("1.01.02", self.admin.get(f"/maps/{city}").get_data(as_text=True))

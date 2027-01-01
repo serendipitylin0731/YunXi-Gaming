@@ -144,6 +144,8 @@ def setup(path):
         db.executescript(schema)
         expand_week_teams(db, schema)
         db.execute("BEGIN IMMEDIATE")
+        if not any(r["name"] == "prize_name" for r in db.execute("PRAGMA table_info(prizes)")):
+            db.execute("ALTER TABLE prizes ADD COLUMN prize_name TEXT NOT NULL DEFAULT ''")
         entry_columns = {r["name"] for r in db.execute("PRAGMA table_info(entries)")}
         if "passcode" not in entry_columns:
             # Older entries required a photo. Preserve those images and their timestamps.
@@ -377,7 +379,9 @@ def effective(week):
 
 def leaderboard(week, team):
     return rows(
-        """SELECT e.*,u.nick,u.status FROM entries e JOIN visible_users u ON u.id=e.user
-           WHERE e.week=? AND e.team=? ORDER BY ticks,updated,e.user""",
+        """SELECT e.*,u.nick,u.status,p.prize_name,p.round AS prize_round,p.lo,p.hi
+           FROM entries e JOIN visible_users u ON u.id=e.user
+           LEFT JOIN prizes p ON p.week=e.week AND p.user=e.user
+           WHERE e.week=? AND e.team=? ORDER BY e.ticks,e.updated,e.user""",
         (week, team),
     )

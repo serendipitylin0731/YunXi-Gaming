@@ -568,19 +568,86 @@ function bindRoundEditor(form) {
 
 for (const form of document.querySelectorAll(".game-form")) bindRoundEditor(form);
 
-for (const proofType of document.querySelectorAll("[data-proof-type]")) {
-  const { photo, passcode } = proofType.form.elements;
-  function syncProofType() {
-    for (const input of [photo, passcode]) {
-      const active = input === (proofType.value === "qr" ? photo : passcode);
-      input.disabled = !active;
-      input.required = active;
-      input.closest("label").hidden = !active;
-    }
+for (const code of document.querySelectorAll("[data-replay-format]")) {
+  const { form } = code;
+  const { photo, time, proof_type: proofType } = form.elements;
+  const field = code.closest(".replay-field");
+  const preview = field.querySelector("output");
+  const pattern = new RegExp("^" + code.dataset.replayFormat + "$", "u");
+  const track = code.dataset.track;
+  function previewTime() {
+    const text = code.value.trim();
+    const match = pattern.exec(text);
+    let error = "";
+    if (code.value && !match) error = "请按示例粘贴完整口令，包含赛道、用时和 8 位口令码。";
+    else if (match && match[1] !== track) error = "赛道不符，请提交「" + track + "」的录像。";
+    const result = match ? match.slice(2).join(".") : "";
+    if (!error && result === "0.00.00") error = "录像用时不能为零，请重新复制口令。";
+    code.setCustomValidity(error);
+    code.setAttribute("aria-invalid", String(Boolean(error)));
+    preview.classList.toggle("is-error", Boolean(error));
+    preview.querySelector("span").textContent = error || (text ? track : "粘贴后自动识别成绩");
+    preview.querySelector("strong").textContent = error ? "" : result;
+    preview.hidden = false;
   }
-  proofType.addEventListener("change", syncProofType);
-  proofType.form.addEventListener("reset", () => queueMicrotask(syncProofType));
+  function syncProofType() {
+    const qr = proofType?.value === "qr";
+    field.hidden = code.disabled = qr;
+    code.required = !qr;
+    if (proofType) {
+      for (const input of [photo, time]) {
+        input.disabled = !qr;
+        input.required = qr;
+        input.closest("label").hidden = !qr;
+      }
+    }
+    if (!qr) previewTime();
+  }
+  code.addEventListener("input", (event) => {
+    if (event.inputType === "insertFromPaste" && code.value !== code.value.trim())
+      code.value = code.value.trim();
+    if (!event.isComposing) previewTime();
+  });
+  code.addEventListener("compositionend", previewTime);
+  proofType?.addEventListener("change", syncProofType);
+  form.addEventListener("reset", () => queueMicrotask(syncProofType));
   syncProofType();
+}
+
+const raffle = byId("week-raffle");
+if (raffle) {
+  const { team, lo, hi, count } = raffle.elements;
+  const hint = raffle.querySelector("output");
+  const submit = raffle.querySelector("button");
+  let places = [];
+  function updatePool() {
+    const valid = team.value && lo.validity.valid && hi.validity.valid &&
+      lo.valueAsNumber <= hi.valueAsNumber;
+    const size = valid ? places.filter((n) => n >= lo.valueAsNumber && n <= hi.valueAsNumber).length : 0;
+    count.max = String(size);
+    count.disabled = !size;
+    submit.disabled = !size || !count.validity.valid;
+    if (!team.value) hint.textContent = "选定队伍后可设置名次范围。";
+    else if (!valid) hint.textContent = "请填写第 1 至 " + hi.max + " 名以内的有效区间。";
+    else if (!size) hint.textContent = "该范围内没有可抽奖的成员。";
+    else if (!count.validity.valid) hint.textContent = "中奖人数应为 1 至 " + size + " 之间的整数。";
+    else hint.textContent = "可抽 " + size + " 人，已排除本期中奖成员。";
+  }
+  function selectTeam() {
+    const option = team.selectedOptions[0];
+    places = JSON.parse(option.dataset.places || "[]");
+    lo.disabled = hi.disabled = !team.value;
+    lo.max = hi.max = option.dataset.total || "";
+    lo.value = team.value ? "1" : "";
+    hi.value = hi.max;
+    count.value = "1";
+    updatePool();
+  }
+  team.addEventListener("change", selectTeam);
+  for (const input of [lo, hi, count]) input.addEventListener("input", updatePool);
+  raffle.addEventListener("reset", () => queueMicrotask(selectTeam));
+  raffle.addEventListener("submit", () => { submit.disabled = true; });
+  selectTeam();
 }
 
 const weekSubmission = byId("submit-week-result");
@@ -596,7 +663,7 @@ if (weekSubmission) {
       trigger.closest(".week-results").scrollIntoView({ block: "start" });
       openPanel(weekSubmission, trigger);
     }
-    weekSubmission.querySelector('[name="time"]').focus({ preventScroll: true });
+    weekSubmission.querySelector('[name="passcode"]:enabled, [name="time"]:enabled').focus({ preventScroll: true });
   }
   followSubmissionLink();
   window.addEventListener("hashchange", followSubmissionLink);

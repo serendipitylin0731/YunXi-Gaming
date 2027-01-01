@@ -109,7 +109,18 @@
               <td>
                 <span class="rank r{{ loop.index }}">{{ '%02d'|format(loop.index) }}</span>
               </td>
-              <td>{% if link_drivers and e.status!='deleted' %}<a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ display_name(e.user, e.nick) }}</a>{% else %}{{ display_name(e.user, e.nick) }}{% endif %}</td>
+              <td>
+                {% if link_drivers and e.status!='deleted' %}
+                  <a class="driver-name" href="{{ url_for('driver_page',key=e.user) }}">{{ display_name(e.user, e.nick) }}</a>
+                {% else %}
+                  {{ display_name(e.user, e.nick) }}
+                {% endif %}
+                {% if link_drivers and e.prize_round %}
+                  <span class="winner-prize" title="第 {{ e.prize_round }} 轮 · 第 {{ e.lo }} 至 {{ e.hi }} 名">
+                    {{ icon('trophy', 14) }}<span>{{ e.prize_name or '中奖' }}</span>
+                  </span>
+                {% endif %}
+              </td>
               <td class="digits">{{ e.time }}</td>
               {% if proof %}
                 <td>

@@ -1,5 +1,5 @@
-{% from 'ui.html' import member_dialog,token,act,board as leaderboard,dialog_button,icon with context %}
-{% macro standings(team, board, prizes) %}
+{% from 'ui.html' import member_dialog,token,act,board as leaderboard,dialog_button with context %}
+{% macro standings(team, board) %}
   <section class="team-standing" data-team="{{ team }}" id="team-board-{{ team }}" aria-label="{{ teams[team] }}排名">
     {% if w.unified %}
       <header class="standing-head">
@@ -8,36 +8,37 @@
       </header>
     {% endif %}
     {{ leaderboard(board,is_admin or team==g.user.team,link_drivers=true) }}
-    {% if state=='closed' %}
-      <div class="team-prizes">
-        <div class="panel-head">
-          <h3>{{ icon('trophy', 17) }} 作业奖励</h3>
-          {% if is_admin and board %}
-            {% set dialog_id = 'draw-week-prize-' ~ team %}
-            {{ dialog_button(dialog_id, '抽取奖励', 'small') }}
-            {% call member_dialog(dialog_id, '抽取奖励 · ' ~ teams[team]) %}
-              <form method="post" class="stack">
-                {{ token() }}{{ act("raffle") }}
-                <input type="hidden" name="team" value="{{ team }}">
-                <div class="fields">
-                  <label>起始名次<input type="number" name="lo" value="1" min="1" max="{{ board|length }}" required></label>
-                  <label>结束名次<input type="number" name="hi" value="{{ board|length }}" min="1" max="{{ board|length }}" required></label>
-                </div>
-                <label>中奖人数<input name="count" type="number" min="1" max="{{ board|length }}" value="1" required></label>
-                <button>抽取本轮奖励</button>
-              </form>
-            {% endcall %}
-          {% endif %}
-        </div>
-        {% for p in prizes %}
-          <div class="bar">
-            <b>第 {{ p.round }} 轮 · {{ display_name(p.user, p.nick) }}</b>
-            <span>排名 {{ p.place }} / 抽取区间 {{ p.lo }}–{{ p.hi }}</span>
-          </div>
-        {% else %}
-          <p class="muted">暂无中奖记录。</p>
-        {% endfor %}
-      </div>
-    {% endif %}
   </section>
+{% endmacro %}
+
+{% macro raffle() %}
+  {% if candidates.values()|select|list %}
+    {{ dialog_button('draw-week-prize', '抽取奖励', 'small', 'trophy') }}
+    {% call member_dialog('draw-week-prize', '抽取奖励') %}
+      <form method="post" class="stack" id="week-raffle">
+        {{ token() }}{{ act("raffle") }}
+        <label>奖项名称
+          <input name="prize_name" required maxlength="30" pattern=".*\S.*" placeholder="例如 1.88" autocomplete="off" autofocus>
+        </label>
+        <label>抽奖队伍
+          <select name="team" required>
+            {% if w.unified %}<option value="" selected disabled>请选择队伍</option>{% endif %}
+            {% for team,places in candidates.items() %}
+              <option value="{{ team }}" data-total="{{ boards[team]|length }}" data-places="{{ places|tojson }}"
+                      {% if not places %}disabled{% endif %}>{{ teams[team] }} · {{ places|length }} 人可抽</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="fields">
+          <label>起始名次<input type="number" name="lo" value="1" min="1" required></label>
+          <label>结束名次<input type="number" name="hi" min="1" required></label>
+        </div>
+        <label>中奖人数<input name="count" type="number" min="1" value="1" required></label>
+        <output class="raffle-hint" aria-live="polite">每人每期最多中奖一次。</output>
+        <button>确认抽奖</button>
+      </form>
+    {% endcall %}
+  {% elif boards.values()|select|list %}
+    <small>本期已无可抽奖成员</small>
+  {% endif %}
 {% endmacro %}

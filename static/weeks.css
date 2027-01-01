@@ -208,6 +208,42 @@
 }
 .week-results > .panel-head h2 small { font-weight: 500; }
 #submit-week-result .form-dialog-head { border-radius: var(--radius) var(--radius) 0 0; }
+.replay-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+.replay-field textarea {
+  width: 100%;
+  line-height: 1.55;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.replay-field textarea[aria-invalid="true"] { border-color: var(--danger); }
+.replay-example { line-height: 1.65; overflow-wrap: anywhere; }
+.replay-example span { display: inline-block; max-width: 100%; color: var(--ink); }
+.replay-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: var(--week-fill);
+  color: var(--link);
+  font-size: .92rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.replay-preview svg { flex: none; }
+.replay-preview strong { margin-left: auto; font-size: 1.25rem; }
+.replay-preview.is-error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--white));
+}
+.replay-preview.is-error strong { display: none; }
 #submit-week-result input[type="file"]::file-selector-button {
   margin-right: 8px;
   background: var(--week-fill);
@@ -219,14 +255,26 @@
 @media (min-width: 761px) {
   #submit-week-result .stack {
     max-width: none;
-    grid-template-columns: 1fr 1fr 1.7fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
   }
-  #submit-week-result .stack small,
-  #submit-week-result .stack:not(:has([data-proof-type])) label:has([name="passcode"]) { grid-column: span 2; }
+  #submit-week-result .stack > :is(.replay-field, label) { grid-column: 1 / -1; }
   #submit-week-result .stack button { justify-self: end; }
   #submit-week-result input[type="file"] { padding-block: 6px; }
 }
+@media (min-width: 1040px) {
+  #submit-week-result .replay-field {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 30%);
+    column-gap: 16px;
+  }
+  #submit-week-result .replay-preview { grid-area: 2 / 2; }
+  #submit-week-result .replay-field > :is(label, small) { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  #submit-week-result .form-dialog-head h2 { font-size: 1rem; }
+  #submit-week-result .stack > button { justify-self: stretch; }
+}
+#record-week-result .stack > button { justify-self: stretch; }
 .week-results .result-board {
   table-layout: fixed;
   border-collapse: separate;
@@ -497,10 +545,31 @@
   padding: 0;
   clip-path: inset(50%);
 }
-.team-prizes { margin: 12px 6px 6px; padding-top: 12px; border-top: 1px solid var(--line); }
-.team-prizes h3 { display: flex; align-items: center; gap: 6px; }
-.team-prizes .bar { gap: 4px 12px; font-size: .87rem; }
-.team-prizes .bar span { color: var(--muted); }
+.winner-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: middle;
+  margin-block: 2px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--bronze);
+  background: color-mix(in srgb, #f2b349 16%, var(--white));
+  font: 700 .82rem/1.35 var(--numbers);
+  overflow-wrap: anywhere;
+}
+.winner-prize svg { flex: none; }
+.winner-prize span { min-width: 0; }
+#week-raffle .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#week-raffle button { justify-self: stretch; }
+.raffle-hint {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: .9rem;
+  color: var(--link);
+  background: var(--week-fill);
+}
 @container results (max-width: 680px) {
   .week-boards {
     grid-template-columns: repeat(3, clamp(15rem, 88%, 20rem));

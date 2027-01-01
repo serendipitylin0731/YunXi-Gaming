@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% from 'ui.html' import member_dialog,token,act,head,badge,timeinput,dialog_button,form_dialog,icon,photo_input with context %}
-{% from 'week_board.html' import standings with context %}
+{% from 'week_board.html' import standings, raffle with context %}
 {% from 'track_picker.html' import mapselect, dialog %}
 {% from 'track_reel.html' import reel, pool_dialog %}
 {% block title %}{{ "创建车队作业" if not w else "车队作业" }}{% endblock %}
-{% macro result_fields(map_id) %}
+{% macro result_fields(prefix) %}
   {{ token() }}
-  <input type="hidden" name="submitted_map" value="{{ map_id }}">
-  <label>成绩{{ timeinput("time") }}</label>
+  <input type="hidden" name="submitted_map" value="{{ map.id }}">
   {% if not w.passcode_only %}
     <label>提交凭证
       <select name="proof_type" data-proof-type>
@@ -15,10 +14,22 @@
         <option value="code">口令码</option>
       </select>
     </label>
+    <label>成绩{{ timeinput("time") }}</label>
     <label>二维码图片{{ photo_input() }}</label>
   {% endif %}
-  <label>口令码<input name="passcode" {% if w.passcode_only %}required {% endif %}maxlength="512" autocomplete="off" placeholder="粘贴游戏分享口令"></label>
-  <small>本队成员和管理员可查看凭证。重复提交会替换此前的成绩和凭证。</small>
+  <div class="replay-field">
+    <label for="{{ prefix }}-code">录像分享口令</label>
+    <textarea id="{{ prefix }}-code" name="passcode" {% if w.passcode_only %}required {% endif %}maxlength="512"
+              rows="2" autocomplete="off" spellcheck="false" autocapitalize="off"
+              data-replay-format="{{ replay_format }}" data-track="{{ map.name }}"
+              aria-describedby="{{ prefix }}-example {{ prefix }}-preview"
+              placeholder="请粘贴完整口令，不能只填 8 位短码"></textarea>
+    <small id="{{ prefix }}-example" class="replay-example">格式示例 <span>【飞车录像分享】</span><span>【{{ map.name }}02:11:52】</span><span>【口令码A1B2C3D4】</span></small>
+    <output id="{{ prefix }}-preview" for="{{ prefix }}-code" class="replay-preview" aria-live="polite" hidden>
+      {{ icon('clock', 18) }}<span></span><strong class="digits"></strong>
+    </output>
+  </div>
+  <small>本队成员和管理员可查看凭证。重复提交会替换原成绩和凭证。</small>
 {% endmacro %}
 {% block content %}
   <div class="weekly-page{% if w and w.unified %} unified-week{% endif %}">
@@ -118,14 +129,16 @@
           {% else %}
             <a class="week-sign-in" href="{{ url_for('account' if g.user else 'login') }}">登录并登记后提交成绩</a>
           {% endif %}
+        {% elif candidates %}
+          {{ raffle() }}
         {% endif %}
       </div>
       {% if state=="open" and g.user and g.user.city %}
         {% if can_submit %}
-          {% call form_dialog('submit-week-result', '提交成绩 · 计入' ~ teams[g.user.team] if w.unified else '提交成绩') %}
+          {% call form_dialog('submit-week-result', '提交成绩 · ' ~ teams[g.user.team] if w.unified else '提交成绩') %}
             <form method="post" action="{{ url_for('week_page',key=w.id) }}" {% if not w.passcode_only %}enctype="multipart/form-data" {% endif %}class="stack">
               {{ act("submit") }}
-              {{ result_fields(w.map) }}
+              {{ result_fields('submit') }}
               <button>提交成绩</button>
             </form>
           {% endcall %}
@@ -142,7 +155,7 @@
                     {% endfor %}
                   </select>
                 </label>
-                {{ result_fields(w.map) }}
+                {{ result_fields('record') }}
                 <button>确认代录</button>
               </form>
             {% else %}
@@ -153,7 +166,7 @@
       {% endif %}
       <div{% if w.unified %} class="week-boards" role="region" aria-label="三队成绩排名" tabindex="0"{% endif %}>
         {% for team, board in boards.items() %}
-          {{ standings(team,board,prizes[team]) }}
+          {{ standings(team,board) }}
         {% endfor %}
       </div>
       {% if is_admin or g.user.team in boards %}

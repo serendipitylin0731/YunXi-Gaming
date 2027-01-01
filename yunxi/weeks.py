@@ -1,4 +1,5 @@
 import hashlib
+import re
 import secrets
 from datetime import datetime
 
@@ -11,6 +12,7 @@ from .core import (
     WEEKLY_MAP_FILTER,
     Invalid,
     admin,
+    centiseconds,
     date_input,
     effective,
     eligible,
@@ -30,6 +32,26 @@ from .core import (
 )
 from .posters import REPORT_CARS
 from .tracks import announcement_body, announcement_version, discard_announcement_photo
+
+# Shared with the browser preview. The game pads minutes to two digits while
+# the club stores times as m.ss.cc, including runs under one minute.
+REPLAY_FORMAT = (
+    r"【飞车录像分享】【([^【】\r\n]+)0([0-9]):([0-5][0-9]):([0-9]{2})】"
+    r"【口令码[A-Z0-9]{8}】"
+)
+
+
+def replay_time(code, track):
+    match = re.fullmatch(REPLAY_FORMAT, code)
+    if not match:
+        raise Invalid("请粘贴完整的飞车录像分享口令，包含赛道、用时和 8 位口令码。")
+    if match[1] != track:
+        raise Invalid(f"口令中的赛道与本期作业不符，请提交「{track}」的录像。")
+    value = ".".join(match.group(2, 3, 4))
+    ticks = centiseconds(value)
+    if not ticks:
+        raise Invalid("录像用时不能为零，请重新复制口令。")
+    return value, ticks
 
 
 def week_notice():
@@ -54,15 +76,26 @@ def team_id(value):
 
 def board_team(week):
     team = default_team()
+    if request.form.get("action") == "raffle" and admin():
+        selected = team_id(request.form.get("team", None if week["unified"] else week["team"]))
+        if not week["unified"] and selected != week["team"]:
+            raise Invalid("本期作业不能为其他队伍抽奖。")
+        return selected
     if not week["unified"]:
         if not admin() and week["team"] != team:
             abort(403)
         return week["team"]
     if not team:
         abort(403)
-    if request.form.get("action") == "raffle" and admin():
-        return team_id(request.form.get("team"))
     return team
+
+
+def raffle_candidates(board):
+    return {
+        place: row["user"]
+        for place, row in enumerate(board, 1)
+        if row["status"] == "approved" and row["prize_round"] is None
+    }
 
 
 def weekly_map(value):
@@ -188,25 +221,24 @@ def save_entry(week, driver):
         "submitted_map"
     ] != str(week["map"]):
         raise Invalid("作业赛道已变更，请核对新赛道后重新提交。")
-    value, ticks = timing("time")
+    code = field("passcode", "口令码", 512, optional=True)
+    method = request.form.get("proof_type", "code" if week["passcode_only"] or code else "qr")
+    if method == "code":
+        if request.files or len(request.form.getlist("passcode")) > 1:
+            raise Invalid("请仅提交一条完整的飞车录像分享口令。")
+        # The same validation applies to member submissions and admin entries.
+        value, ticks = replay_time(code, get("maps", week["map"])["name"])
+        photo = None
+    elif method == "qr" and not week["passcode_only"] and not code:
+        value, ticks = timing("time")
+        photo = upload()
+    else:
+        raise Invalid("请检查本期作业的提交凭证。")
+    if week["deadline"] <= now():
+        raise Invalid("本期提交已经截止。")
     previous = one(
         "SELECT photo FROM entries WHERE week=? AND user=?", (key, uid)
     )
-    code = field("passcode", "口令码", 512, optional=True)
-    if week["passcode_only"]:
-        if not code or request.files or request.form.get("proof_type", "code") != "code":
-            raise Invalid("本期作业仅接受口令码，请粘贴游戏分享口令。")
-        photo = None
-    else:
-        photo = upload(optional=True)
-        method = request.form.get("proof_type", "code" if code else "qr")
-        if not (
-            (method == "qr" and photo and not code)
-            or (method == "code" and code and not photo)
-        ):
-            raise Invalid("请上传二维码图片或填写口令码，二选一。")
-    if week["deadline"] <= now():
-        raise Invalid("本期提交已经截止。")
     run(
         """INSERT INTO entries(week,user,time,ticks,photo,updated,passcode,team) VALUES(?,?,?,?,?,?,?,?)
            ON CONFLICT(week,user) DO UPDATE SET time=excluded.time,ticks=excluded.ticks,
@@ -545,21 +577,16 @@ def routes(app):
                 save_entry(week, member())
                 flash(f"成绩和凭证已保存，计入{TEAMS[g.week_team]}。")
             elif action == "raffle" and state == "closed":
+                prize_name = field("prize_name", "奖项名称", 30)
                 board = leaderboard(key, g.week_team)
                 if not board:
                     raise Invalid("本期暂无可抽取的成绩。")
                 lo = num(request.form.get("lo"), "起始名次", 1, len(board))
                 hi = num(request.form.get("hi"), "结束名次", lo, len(board))
-                taken = {
-                    p["user"]
-                    for p in rows("SELECT user FROM prizes WHERE week=?", (key,))
-                }
                 pool = [
-                    (place, row["user"])
-                    for place, row in enumerate(board, 1)
+                    (place, uid)
+                    for place, uid in raffle_candidates(board).items()
                     if lo <= place <= hi
-                    and row["status"] == "approved"
-                    and row["user"] not in taken
                 ]
                 if not pool:
                     raise Invalid("这个区间内没有可参与抽奖的成员。")
@@ -571,12 +598,12 @@ def routes(app):
                 )["n"]
                 for place, uid in secrets.SystemRandom().sample(pool, count):
                     run(
-                        "INSERT INTO prizes(week,round,user,place,lo,hi) VALUES(?,?,?,?,?,?)",
-                        (key, rnd, uid, place, lo, hi),
+                        """INSERT INTO prizes(week,round,user,place,lo,hi,prize_name)
+                           VALUES(?,?,?,?,?,?,?)""",
+                        (key, rnd, uid, place, lo, hi, prize_name),
                     )
-                flash(f"{TEAMS[g.week_team]}第 {rnd} 轮抽奖已完成。")
-                if week["unified"]:
-                    return redirect(url_for("week_page", key=key, _anchor=f"team-board-{g.week_team}"))
+                flash(f"{TEAMS[g.week_team]}已抽出「{prize_name}」共 {count} 人。")
+                return redirect(url_for("week_page", key=key, _anchor=f"team-board-{g.week_team}"), code=303)
             else:
                 raise Invalid("当前阶段无法执行这个操作。")
             return redirect(url_for("week_page", key=key))
@@ -584,15 +611,9 @@ def routes(app):
             return render_draft(week)
         teams = TEAM_IDS if week["unified"] else (week["team"],)
         boards = {team: leaderboard(key, team) for team in teams}
-        prizes = {team: [] for team in teams}
-        if state == "closed":
-            for prize in rows(
-                """SELECT p.*,u.nick,e.team FROM prizes p JOIN visible_users u ON u.id=p.user
-                   JOIN entries e ON e.week=p.week AND e.user=p.user
-                   WHERE p.week=? ORDER BY p.round,p.id""",
-                (key,),
-            ):
-                prizes[prize["team"]].append(prize)
+        candidates = {}
+        if state == "closed" and admin():
+            candidates = {team: list(raffle_candidates(board)) for team, board in boards.items()}
         draws = week_draws(key) if admin() else []
         allowed = f" AND {WEEKLY_MAP_FILTER}" if state == "vote" else ""
         options = rows(
@@ -614,7 +635,8 @@ def routes(app):
             map=get("maps", week["map"]) if week["map"] else None,
             week_car=REPORT_CARS[key % len(REPORT_CARS)],
             boards=boards,
-            prizes=prizes,
+            replay_format=REPLAY_FORMAT,
+            candidates=candidates,
             submit_members=rows(
                 """SELECT u.id,u.uid,u.nick,u.team,e.time FROM visible_users u
                    LEFT JOIN entries e ON e.user=u.id AND e.week=?
