@@ -46,8 +46,31 @@ def announcement_version(item):
     return hashlib.sha256(repr(tuple(item)).encode()).hexdigest()
 
 
-def assessment_notice():
-    return one("SELECT title,body,photo,updated FROM assessment_notice WHERE id=1")
+ANNOUNCEMENT_KINDS = {"general": "普通公告", "assessment": "考核公告"}
+
+
+def latest_announcement(kind):
+    return one("SELECT * FROM news WHERE kind=? ORDER BY id DESC LIMIT 1", (kind,))
+
+
+def announcement_url(kind, key=None):
+    return url_for(
+        "announcements", kind=kind if kind != "general" else None,
+        _anchor=f"news-{key}" if key else None,
+    )
+
+
+def announcement_fields(kind, current_photo=None):
+    title = field("title", "标题")
+    body = announcement_body()
+    if len(request.files.getlist("photo")) > 1:
+        raise Invalid("一条公告只能上传一张图片。")
+    photo = upload(optional=True, portrait=kind == "assessment")
+    if photo is None and not request.form.get("remove_photo"):
+        photo = current_photo
+    if kind == "assessment" and not body and photo is None:
+        raise Invalid("请填写考核正文或上传竖版海报。")
+    return title, body, photo
 
 
 def discard_announcement_photo(key):
@@ -55,7 +78,6 @@ def discard_announcement_photo(key):
         run(
             """DELETE FROM media WHERE id=?
                AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
-               AND NOT EXISTS (SELECT 1 FROM assessment_notice WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM week_notices WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
@@ -218,55 +240,21 @@ def routes(app):
         require_admin()
         return {"html": announcement_markdown(announcement_body())}
 
-    @app.route("/announcements/assessment/edit", methods=["GET", "POST"])
-    def edit_assessment():
-        require_admin()
-        item = assessment_notice()
-        version = announcement_version(item) if item else ""
-        if request.method == "GET":
-            return render_template("edit_assessment.html", item=item, version=version)
-        if request.form.get("version", "") != version:
-            raise Invalid("考核公告已更新，请核对当前内容后再保存。")
-
-        old_photo = item["photo"] if item else None
-        if request.form.get("action") == "withdraw":
-            run("DELETE FROM assessment_notice WHERE id=1")
-            discard_announcement_photo(old_photo)
-            flash("考核公告已撤下。")
-        else:
-            title = field("title", "标题")
-            body = announcement_body()
-            if len(request.files.getlist("photo")) > 1:
-                raise Invalid("考核公告只能上传一张海报。")
-            photo = upload(optional=True, portrait=True)
-            if photo is None and not request.form.get("remove_photo"):
-                photo = old_photo
-            if not body and photo is None:
-                raise Invalid("请填写考核正文或上传竖版海报。")
-            run(
-                """INSERT INTO assessment_notice(id,title,body,photo,updated) VALUES(1,?,?,?,?)
-                   ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,
-                       photo=excluded.photo,updated=excluded.updated""",
-                (title, body, photo, now()),
-            )
-            if photo != old_photo:
-                discard_announcement_photo(old_photo)
-            flash("考核公告已更新，访客可在首页查看。")
-        return redirect(url_for("assessment"), code=303)
+    @app.get("/announcements/assessment")
+    @app.get("/announcements/assessment/edit")
+    def legacy_assessment():
+        return redirect(announcement_url("assessment"))
 
     @app.route("/announcements/<int:key>/edit", methods=["GET", "POST"])
     def edit_announcement(key):
         require_admin()
         item = get("news", key)
+        kind = g.announcement_kind = item["kind"]
         version = announcement_version(item)
         if request.method == "POST":
             if request.form.get("version") != version:
                 raise Invalid("公告已更新，请核对当前内容后再保存。")
-            title = field("title", "标题")
-            body = announcement_body()
-            photo = upload(optional=True)
-            if photo is None and not request.form.get("remove_photo"):
-                photo = item["photo"]
+            title, body, photo = announcement_fields(kind, item["photo"])
             run(
                 "UPDATE news SET title=?,body=?,photo=? WHERE id=?",
                 (title, body, photo, key),
@@ -274,34 +262,37 @@ def routes(app):
             if photo != item["photo"]:
                 discard_announcement_photo(item["photo"])
             flash("公告已修改。")
-            return redirect(url_for("announcements", _anchor=f"news-{key}"), code=303)
-        return render_template("edit_announcement.html", item=item, version=version)
+            return redirect(announcement_url(kind, key), code=303)
+        return render_template(
+            "edit_announcement.html", item=item, version=version, label=ANNOUNCEMENT_KINDS[kind],
+        )
 
     @app.route("/announcements", methods=["GET", "POST"])
     def announcements():
+        kind = request.args.get("kind", "general")
+        if kind not in ANNOUNCEMENT_KINDS:
+            abort(400)
         if request.method == "POST":
             require_admin()
             if request.form.get("action") == "delete":
                 key = num(request.form.get("id"), "公告")
                 item = get("news", key)
+                if item["kind"] != kind:
+                    abort(404)
                 run("DELETE FROM news WHERE id=?", (key,))
                 discard_announcement_photo(item["photo"])
             else:
+                title, body, photo = announcement_fields(kind)
                 run(
-                    "INSERT INTO news(title,body,photo,author,created) VALUES(?,?,?,?,?)",
-                    (
-                        field("title", "标题"),
-                        announcement_body(),
-                        upload(optional=True),
-                        g.user["id"],
-                        now(),
-                    ),
+                    "INSERT INTO news(title,body,photo,author,created,kind) VALUES(?,?,?,?,?,?)",
+                    (title, body, photo, g.user["id"], now(), kind),
                 )
             flash("公告栏已更新。")
-            return redirect(url_for("announcements"))
+            return redirect(announcement_url(kind), code=303)
         return render_template(
-            "news.html",
+            "news.html", active=kind, kinds=ANNOUNCEMENT_KINDS, announcement_url=announcement_url,
             news=rows(
-                "SELECT n.*,coalesce(u.nick,'匿名发布') nick FROM news n LEFT JOIN visible_users u ON n.author=u.id ORDER BY n.id DESC"
+                """SELECT n.*,coalesce(u.nick,'匿名发布') nick FROM news n
+                   LEFT JOIN visible_users u ON n.author=u.id ORDER BY n.id DESC"""
             ),
         )

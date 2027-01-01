@@ -93,33 +93,34 @@ class Workflows(unittest.TestCase):
         _, member = self.person("12341002", "队员", team=1)
         uid, officer = self.person("12341003", "管理", team=2)
         self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
-        page = "/announcements/assessment"
-        edit = page + "/edit"
+        page = "/announcements?kind=assessment"
+        edit = "/announcements/2/edit"
 
         def version():
             return re.search(r'name="version" value="([^"]*)"', officer.get(edit).get_data(as_text=True))[1]
 
         self.assertIn(f'href="{page}"', officer.get("/announcements").get_data(as_text=True))
         self.assertNotIn(edit, member.get(page).get_data(as_text=True))
-        self.assertIn(edit, officer.get(page).get_data(as_text=True))
+        self.assertIn('data-open-dialog="publish-assessment"', officer.get(page).get_data(as_text=True))
         self.assertEqual(member.get(edit).status_code, 403)
         self.assertEqual(self.post(member, edit, title="不可发布", body="内容").status_code, 403)
         self.assertEqual(self.admin.post(edit, data={"title": "缺少凭证"}).status_code, 400)
         self.assertEqual(self.post(guest, edit, title="访客").location, "/login")
-        self.post(officer, edit, title="无内容")
-        self.assertEqual(self.scalar("SELECT count(*) FROM assessment_notice"), 0)
+        self.post(officer, page, title="无内容")
+        self.assertEqual(self.scalar("SELECT count(*) FROM news WHERE kind='assessment'"), 0)
         self.post(self.admin, "/announcements", title="内部通知", body="内部安排", photo=photo())
         self.assertEqual(self.post(
-            officer, edit, title="入队条件", body="**公开内容**", photo=photo(size=(90, 160))
+            officer, page, title="入队条件", body="**公开内容**", photo=photo(size=(90, 160))
         ).location, page)
-        first = self.scalar("SELECT photo FROM assessment_notice")
+        first = self.scalar("SELECT photo FROM news WHERE kind='assessment'")
         first_version = version()
         for client, path in ((guest, "/"), (member, page)):
             html = client.get(path).get_data(as_text=True)
             self.assertIn("<strong>公开内容</strong>", html)
-            self.assertNotIn("内部通知", html)
+            if client is guest:
+                self.assertNotIn("内部通知", html)
             self.assertIn(f'src="/media/{first}"', html)
-            self.assertNotIn("编辑考核公告", html)
+            self.assertNotIn("编辑公告", html)
         self.assertEqual(guest.get(f"/media/{first}").mimetype, "image/webp")
         self.assertNotIn("公开内容", member.get("/").get_data(as_text=True))
         self.assertIn("内部通知", member.get("/").get_data(as_text=True))
@@ -127,21 +128,26 @@ class Workflows(unittest.TestCase):
             self.post(officer, edit, title="无效", version=first_version, photo=bad)
             self.assertEqual(version(), first_version)
         self.post(officer, edit, title="只改正文", body="更新", version=first_version)
-        self.assertEqual(self.scalar("SELECT photo FROM assessment_notice"), first)
+        self.assertEqual(self.scalar("SELECT photo FROM news WHERE kind='assessment'"), first)
         self.post(self.admin, edit, title="过期", body="旧", version=first_version)
-        self.assertEqual(self.scalar("SELECT title FROM assessment_notice"), "只改正文")
+        self.assertEqual(self.scalar("SELECT title FROM news WHERE kind='assessment'"), "只改正文")
         self.post(self.admin, edit, title="只有海报", photo=photo("blue", (110, 180)), version=version())
-        second = self.scalar("SELECT photo FROM assessment_notice")
+        second = self.scalar("SELECT photo FROM news WHERE kind='assessment'")
         self.assertNotEqual(first, second)
         self.assertEqual(guest.get(f"/media/{first}").location, "/login")
         self.assertEqual(guest.get(f"/media/{second}").status_code, 200)
         self.post(officer, edit, title="文字版", body="新说明", remove_photo=1, version=version())
-        self.assertIsNone(self.scalar("SELECT photo FROM assessment_notice"))
+        self.assertIsNone(self.scalar("SELECT photo FROM news WHERE kind='assessment'"))
         self.assertIn("新说明", guest.get("/").get_data(as_text=True))
         self.assertEqual(guest.get(f"/media/{second}").location, "/login")
-        self.post(officer, edit, action="withdraw", version=version())
+        self.assertEqual(self.post(officer, "/announcements", action="delete", id=2).status_code, 404)
+        self.post(officer, page, title="新版", body="最新要求")
+        self.assertNotIn("新说明", guest.get("/").get_data(as_text=True))
+        self.post(officer, page, action="delete", id=3)
+        self.assertIn("新说明", guest.get("/").get_data(as_text=True))
+        self.post(officer, page, action="delete", id=2)
         self.assertIn("暂无考核公告", guest.get("/").get_data(as_text=True))
-        self.assertEqual(self.scalar("SELECT count(*) FROM assessment_notice"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM news WHERE kind='assessment'"), 0)
         self.assertEqual(self.scalar("SELECT count(*) FROM news"), 1)
 
     def test_banner_rotation_across_auth_account_and_week(self):
@@ -551,14 +557,12 @@ class Workflows(unittest.TestCase):
             return re.findall(r'<a\b[^>]*\bdata-page-back\b[^>]*>', response.get_data(as_text=True))
 
         for path in ("/", "/weeks", "/matches", "/maps", "/team", "/team?team=2&q=云",
-                     "/announcements", "/account"):
+                     "/announcements", "/announcements?kind=assessment", "/account"):
             with self.subTest(path=path):
                 self.assertEqual(back_links(path), [])
 
         for path, parent in (
             ("/login", "/"), ("/register", "/"), ("/weeks/notice", "/weeks#week-notice"),
-            ("/announcements/assessment", "/announcements"),
-            ("/announcements/assessment/edit", "/announcements/assessment"),
             ("/matches/new", "/matches"), ("/maps/1", "/maps"),
             ("/members/1", "/team"), ("/team/external", "/team"), ("/reviews/registration", "/team"),
         ):

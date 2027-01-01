@@ -1,42 +1,70 @@
 {% extends "base.html" %}
-{% from 'ui.html' import icon,token,act,head,empty,dialog_button,form_dialog with context %}
+{% from 'ui.html' import icon,token,act,empty,dialog_button,form_dialog with context %}
 {% from 'announcement_form.html' import editor with context %}
 {% block title %}公告栏{% endblock %}
+{% block page_styles %}
+  <script defer src="{{ url_for('static', filename='announcements.js', v=1) }}"></script>
+{% endblock %}
 {% block content %}
-  {% call head('车队公告', '车队通知与活动安排。') %}
-    <div class="inline">
-      <a class="button light" href="{{ url_for('assessment') }}">{{ icon('flag',17) }}考核公告</a>
-      {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '', symbol='plus') }}{% endif %}
-    </div>
-  {% endcall %}
-  {% if is_admin %}
-    {% call form_dialog('publish-announcement', '发布公告', wide=true) %}
-      {{ editor() }}
-    {% endcall %}
-  {% endif %}
-  {% for a in news %}
-    <article class="panel" id="news-{{ a.id }}">
-      <div class="eyebrow">{{ icon("calendar",16) }}<time datetime="{{ a.created[:10] }}">{{ a.created[:10] }}</time> · {{ display_name(a.author, a.nick) }}</div>
-      <h2>{{ a.title }}</h2>
-      {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
-      {% if a.photo %}
-        <img class="news-photo"
-             src="{{ url_for('media',key=a.photo) }}"
-             alt="{{ a.title }}配图">
-      {% endif %}
+  <div class="announcement-bar">
+    <nav class="team-tabs announcement-tabs" aria-label="公告类型">
+      {% for kind, label in kinds.items() %}
+        <a href="{{ announcement_url(kind) }}" aria-current="{{ 'page' if active==kind else 'false' }}"
+           aria-controls="notices-{{ kind }}" id="tab-{{ kind }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% if is_admin %}
+      {{ dialog_button('publish-' ~ active, '发布公告', '', symbol='plus') }}
+    {% endif %}
+  </div>
+  {% for kind, label in kinds.items() %}
+    {% set assessment = kind=='assessment' %}
+    {% set items = news|selectattr('kind','equalto',kind)|list %}
+    <section id="notices-{{ kind }}" aria-labelledby="tab-{{ kind }}"{% if kind!=active %} hidden{% endif %}>
       {% if is_admin %}
-        <div class="inline announcement-actions">
-          <a class="button light small" href="{{ url_for('edit_announcement', key=a.id) }}">{{ icon("edit",16) }}编辑公告</a>
-          <form method="post" data-confirm="确定删除此公告？">
-            {{ token() }}
-            {{ act("delete") }}
-            <input type="hidden" name="id" value="{{ a.id }}">
-            <button class="textbtn">删除公告</button>
-          </form>
-        </div>
+        {% call form_dialog('publish-' ~ kind, '发布' ~ label, wide=true) %}
+          <p class="announcement-hint">{{ '发布后会在访客首页公开显示。' if assessment else '发布后仅登录成员可见。' }}</p>
+          {{ editor(destination=announcement_url(kind), assessment=assessment, suffix='-' ~ kind) }}
+        {% endcall %}
       {% endif %}
-    </article>
-  {% else %}
-    <div class="panel">{{ empty('暂无公告', '发布后可在这里查看车队通知。', 'news') }}</div>
+      {% for a in items %}
+        <article class="panel notice-item" id="news-{{ a.id }}">
+          <div class="eyebrow">
+            {{ icon('calendar',16) }}<time datetime="{{ a.created[:10] }}">{{ a.created[:10] }}</time>
+            {% if a.author %} · {{ display_name(a.author, a.nick) }}{% endif %}
+            {% if loop.first %}<span class="notice-location">{{ '访客首页' if assessment else '成员首页' }}</span>{% endif %}
+          </div>
+          <h2>{{ a.title }}</h2>
+          {% if a.body %}<div class="markdown-body">{{ a.body | announcement_markdown }}</div>{% endif %}
+          {% if a.photo %}
+            <button type="button" class="notice-image" data-open-dialog="notice-reader"
+                    data-proof="{{ url_for('media', key=a.photo) }}" aria-label="放大查看{{ a.title }}配图" aria-haspopup="dialog">
+              <img class="news-photo" src="{{ url_for('media',key=a.photo) }}" alt="{{ a.title }}配图" loading="lazy">
+              <span>{{ icon('expand', 16) }}放大查看</span>
+            </button>
+          {% endif %}
+          {% if is_admin %}
+            <div class="inline announcement-actions">
+              <a class="button light small" href="{{ url_for('edit_announcement', key=a.id) }}">{{ icon('edit',16) }}编辑公告</a>
+              <form method="post" action="{{ announcement_url(kind) }}"
+                    data-confirm="确定删除这条{{ label }}？{% if loop.first and items|length>1 %}{{ '访客' if assessment else '成员' }}首页将显示上一条{{ label }}。{% endif %}">
+                {{ token() }}{{ act("delete") }}
+                <input type="hidden" name="id" value="{{ a.id }}">
+                <button class="textbtn">删除公告</button>
+              </form>
+            </div>
+          {% endif %}
+        </article>
+      {% else %}
+        <div class="panel">{{ empty('暂无' ~ label, '发布后可在这里查看。', 'news') }}</div>
+      {% endfor %}
+    </section>
   {% endfor %}
+  <dialog class="form-dialog member-dialog" id="notice-reader" aria-labelledby="notice-reader-title">
+    <div class="form-dialog-head">
+      <h2 id="notice-reader-title">公告配图</h2>
+      <button type="button" class="light small" data-close-dialog autofocus>关闭</button>
+    </div>
+    <img alt="公告配图">
+  </dialog>
 {% endblock %}

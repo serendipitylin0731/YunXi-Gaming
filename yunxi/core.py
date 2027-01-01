@@ -144,6 +144,14 @@ def setup(path):
         db.executescript(schema)
         expand_week_teams(db, schema)
         db.execute("BEGIN IMMEDIATE")
+        if not any(r["name"] == "kind" for r in db.execute("PRAGMA table_info(news)")):
+            db.execute("""ALTER TABLE news ADD COLUMN kind TEXT NOT NULL
+                          DEFAULT 'general' CHECK(kind IN ('general','assessment'))""")
+        # Move the former single public notice exactly once in this transaction.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='assessment_notice'").fetchone():
+            db.execute("""INSERT INTO news(title,body,photo,created,kind)
+                          SELECT title,body,photo,updated,'assessment' FROM assessment_notice""")
+            db.execute("DROP TABLE assessment_notice")
         if not any(r["name"] == "prize_name" for r in db.execute("PRAGMA table_info(prizes)")):
             db.execute("ALTER TABLE prizes ADD COLUMN prize_name TEXT NOT NULL DEFAULT ''")
         entry_columns = {r["name"] for r in db.execute("PRAGMA table_info(entries)")}

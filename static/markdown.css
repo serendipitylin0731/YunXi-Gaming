@@ -49,14 +49,14 @@
 }
 
 .markdown-body :is(pre, code),
-#markdown-help code {
+.editor-field small code {
   font-family: ui-monospace, monospace;
   background: var(--paper);
   border-radius: 4px;
 }
 
 .markdown-body code,
-#markdown-help code {
+.editor-field small code {
   padding: .1em .3em;
 }
 
@@ -152,11 +152,11 @@ article.panel[id^="news-"] .markdown-body {
   flex-direction: row;
 }
 
-#announcement-form {
+form.announcement-form {
   width: 100%;
   max-width: none;
 }
-#announcement-form :is(input[name="title"], textarea) {
+form.announcement-form :is(input[name="title"], textarea) {
   width: 100%;
   font-size: 1rem;
 }
@@ -172,8 +172,8 @@ article.panel[id^="news-"] .markdown-body {
   gap: 6px;
   flex-wrap: wrap;
 }
-#editor-count { color: var(--muted); font: 600 .84rem var(--numbers); }
-#editor-count.near-limit { color: var(--danger); }
+.editor-caption span { color: var(--muted); font: 600 .84rem var(--numbers); }
+.editor-caption span.near-limit { color: var(--danger); }
 .editor-surface {
   border: 1px solid var(--field-border);
   border-radius: 11px;
@@ -202,7 +202,7 @@ article.panel[id^="news-"] .markdown-body {
 .editor-toolbar button:focus-visible { outline-offset: 0; }
 .editor-toolbar button :is(b, svg) { color: var(--link); }
 .editor-toolbar b { font: 800 1rem Arial, sans-serif; }
-#announcement-form .editor-surface textarea {
+form.announcement-form .editor-surface textarea {
   display: block;
   padding: 1em;
   border: 0;
@@ -217,7 +217,7 @@ article.panel[id^="news-"] .markdown-body {
   resize: vertical;
 }
 @media (max-width: 700px) {
-  #announcement-form .editor-surface textarea {
+  form.announcement-form .editor-surface textarea {
     min-height: clamp(260px, 40svh, 420px);
   }
   .editor-toolbar { padding: 3px; gap: 2px; }
@@ -235,4 +235,73 @@ article.panel[id^="news-"] .markdown-body {
   color: var(--link);
   text-align: center;
   font: 700 .82em/1.55 Arial, sans-serif;
+}
+
+.poster-field { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.poster-field label.inline { flex-direction: row; }
+.poster-field [role=alert] { color: var(--danger); }
+.poster-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 10px;
+  border: 1px dashed var(--field-border);
+  background: var(--field-bg);
+  border-radius: 12px;
+}
+.poster-preview img { max-height: 335px; max-width: 100%; }
+.poster-preview span { display: grid; justify-items: center; gap: 8px; color: var(--muted); }
+.poster-preview img:not([hidden]) + span { display: none; }
+@media (min-width: 880px) {
+  form.announcement-form:has(.poster-field) {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+    column-gap: 28px;
+    align-items: start;
+  }
+  .poster-field { grid-column: 2; grid-row: 1 / 4; }
+  .poster-preview { min-height: 310px; }
+}
+
+.announcement-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.announcement-tabs.team-tabs { margin: 0; max-width: 350px; }
+.announcement-tabs a { min-width: 112px; }
+.announcement-bar button { flex: none; }
+.announcement-hint { font-size: .9rem; color: var(--muted); margin-bottom: 14px; }
+.notice-item .eyebrow { display: flex; gap: 7px; align-items: center; letter-spacing: .03em; }
+.notice-location {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font: 600 .8rem/1.5 "Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+  background: var(--surface-raised);
+}
+button.notice-image {
+  display: inline-flex;
+  flex-direction: column;
+  margin-top: 14px;
+  padding: 0;
+  max-width: 100%;
+  color: var(--link);
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.notice-image span { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+.notice-image img { max-height: min(40dvh, 360px); }
+#poster-reader, #notice-reader { width: min(900px, 96vw); }
+:is(#poster-reader, #notice-reader) .form-dialog-head { position: sticky; top: 0; }
+:is(#poster-reader, #notice-reader) > img { display: block; width: 100%; }
+@media (max-width: 940px) {
+  .announcement-tabs.team-tabs a { grid-column: span 3; min-width: 0; }
+}
+@media (max-width: 480px) {
+  .announcement-bar button { padding-inline: 10px; }
+  .notice-item .eyebrow { flex-wrap: wrap; }
+  .notice-item.panel { padding: 14px; }
 }

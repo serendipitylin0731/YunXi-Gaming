@@ -53,8 +53,6 @@ _PAGE_PARENTS = {
     "reviews": "team",
     "edit_announcement": "announcements",
     "preview_announcement": "announcements",
-    "assessment": "announcements",
-    "edit_assessment": "assessment",
 }
 
 
@@ -73,6 +71,8 @@ def _page_navigation():
         return section, None
     if parent in ("week_page", "match_page"):
         return section, url_for(parent, key=request.view_args["key"])
+    if page == "edit_announcement":
+        return section, tracks.announcement_url(g.announcement_kind)
     if page == "manage_week_notice":
         return section, url_for(parent, _anchor="week-notice")
     return section, url_for(parent)
@@ -293,14 +293,10 @@ def create_app(data_dir=None):
             "track": url_for("static", filename=f"tracks/{track}") if not car_only else None,
         }
 
-    @app.get("/announcements/assessment")
-    def assessment():
-        return render_template("assessment.html", item=tracks.assessment_notice())
-
     @app.get("/")
     def home():
         if not g.user:
-            return assessment()
+            return render_template("assessment.html", item=tracks.latest_announcement("assessment"))
         now = c.now()
         g.week_team = weeks.default_team()
         week = (
@@ -320,7 +316,7 @@ def create_app(data_dir=None):
             week=week,
             leaders=leaders[:15],
             leader_count=len(leaders),
-            news=c.rows("SELECT * FROM news ORDER BY id DESC LIMIT 1"),
+            news=tracks.latest_announcement("general"),
             nmember=c.one(
                 "SELECT count(*) n FROM visible_users WHERE status='approved'"
             )["n"],
@@ -334,8 +330,10 @@ def create_app(data_dir=None):
 
     @app.get("/media/<int:key>")
     def media(key):
-        if not g.user and not c.one("SELECT 1 FROM assessment_notice WHERE photo=?", (key,)):
-            return redirect(url_for("login"))
+        if not g.user:
+            public = tracks.latest_announcement("assessment")
+            if not public or public["photo"] != key:
+                return redirect(url_for("login"))
         if g.user and c.one(
             """SELECT 1 FROM users u LEFT JOIN entries e ON e.user=u.id
                WHERE u.id!=? AND (u.avatar=? OR e.photo=?)

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from 'ui.html' import head %}
 {% from 'announcement_form.html' import editor with context %}
-{% block title %}编辑公告{% endblock %}
+{% block title %}编辑{{ label }}{% endblock %}
 {% block content %}
-  {{ head('编辑公告') }}
+  {{ head(self.title(), '最新一条显示在访客首页。' if item.kind=='assessment' else '仅登录成员可见。') }}
   <section class="panel">
-    {{ editor(item, version) }}
+    {{ editor(item, version, assessment=item.kind=='assessment') }}
   </section>
 {% endblock %}

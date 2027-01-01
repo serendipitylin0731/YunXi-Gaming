@@ -45,7 +45,7 @@
           </div>
         </div>
         {% if news %}
-          {% set item = news[0] %}
+          {% set item = news %}
           <article class="home-news-item" aria-labelledby="home-latest-news" tabindex="0">
             <div class="home-news-title">
               <h3 id="home-latest-news"><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>

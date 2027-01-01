@@ -1,9 +1,9 @@
 {% from 'ui.html' import token, icon, photo_input with context %}
-{% macro editor(item=none, version=none, destination=none, show_title=true, assessment=false) %}
-  <form method="post"{% if destination %} action="{{ destination }}"{% endif %} enctype="multipart/form-data" class="stack" id="announcement-form"
+{% macro editor(item=none, version=none, destination=none, show_title=true, assessment=false, suffix='') %}
+  <form method="post"{% if destination %} action="{{ destination }}"{% endif %} enctype="multipart/form-data" class="stack announcement-form" id="announcement-form{{ suffix }}"
         data-preview-url="{{ url_for('preview_announcement') }}">
     {{ token() }}
-    {% if item or assessment %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+    {% if item %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
     {% if show_title %}
       <label>
         标题<input name="title" maxlength="80" required value="{{ item.title if item else '' }}">
@@ -11,8 +11,8 @@
     {% endif %}
     <div class="editor-field">
       <div class="editor-caption">
-        <label for="announcement-body">正文（Markdown）</label>
-        <span id="editor-count" hidden></span>
+        <label for="announcement-body{{ suffix }}">正文（Markdown）</label>
+        <span id="editor-count{{ suffix }}" hidden></span>
       </div>
       <div class="editor-surface">
         <div class="editor-toolbar" role="group" aria-label="正文排版" hidden>
@@ -21,25 +21,25 @@
           <button class="textbtn" type="button" data-format="- ">{{ icon('list',17) }}列表</button>
           <button class="textbtn" type="button" data-format="> ">{{ icon('quote',17) }}引用</button>
         </div>
-        <textarea id="announcement-body" name="body" maxlength="4000" rows="14" aria-describedby="markdown-help">{{ item.body if item else '' }}</textarea>
-        <div id="announcement-preview" class="markdown-body markdown-preview" aria-live="polite" hidden></div>
+        <textarea id="announcement-body{{ suffix }}" name="body" maxlength="4000" rows="14" aria-describedby="markdown-help{{ suffix }}">{{ item.body if item else '' }}</textarea>
+        <div id="announcement-preview{{ suffix }}" class="markdown-body markdown-preview" aria-live="polite" hidden></div>
       </div>
-      <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
+      <small id="markdown-help{{ suffix }}">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
     </div>
-    {% if assessment %}
-      <div class="poster-field">
-        <label>竖版海报
+    {% if show_title %}
+      <div class="poster-field"{% if assessment %} data-portrait{% endif %}>
+        <label>{{ '竖版海报' if assessment else '配图（可选）' }}
           {{ photo_input() }}
-          <small>支持 JPG、PNG、WebP 静态图片，高度须大于宽度。</small>
+          <small>支持 JPG、PNG、WebP 图片{% if assessment %}，仅限高度大于宽度的静态海报{% endif %}。</small>
         </label>
         <div class="poster-preview">
-          <img alt="考核海报预览" {% if item and item.photo %}src="{{ url_for('media', key=item.photo) }}"{% else %}hidden{% endif %}>
-          <span>{{ icon('image', 26) }}海报预览</span>
+          <img alt="公告配图预览" {% if item and item.photo %}src="{{ url_for('media', key=item.photo) }}"{% else %}hidden{% endif %}>
+          <span>{{ icon('image', 26) }}图片预览</span>
         </div>
         <p role="alert" hidden></p>
         <button type="button" class="light small" data-clear-poster hidden>取消选择</button>
         {% if item and item.photo %}
-          <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前海报</label>
+          <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前图片</label>
         {% endif %}
       </div>
     {% else %}
@@ -56,9 +56,8 @@
       </label>
     {% endif %}
     <div class="inline">
-      <button type="button" class="light" id="preview-announcement" aria-controls="announcement-preview" aria-expanded="false" hidden>预览正文</button>
-      <button>{{ '保存修改' if item else '发布考核公告' if assessment else '发布公告' }}</button>
+      <button type="button" class="light" id="preview-announcement{{ suffix }}" aria-controls="announcement-preview{{ suffix }}" aria-expanded="false" hidden>预览正文</button>
+      <button>{{ '保存修改' if item else '发布公告' }}</button>
     </div>
   </form>
-  <script defer src="{{ url_for('static', filename='announcement-preview.js',v=2) }}"></script>
 {% endmacro %}
