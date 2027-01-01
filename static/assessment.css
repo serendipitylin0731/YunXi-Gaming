@@ -1,0 +1,162 @@
+main:has(.assessment-page) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  max-width: 1200px;
+  padding-block: 24px;
+}
+.guest .workspace:has(.assessment-page) footer { display: none; }
+.assessment-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.assessment-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 24px 10px;
+  overflow: hidden;
+  background: var(--white);
+  box-shadow: 0 22px 60px -24px #102e5861, var(--shadow);
+}
+.assessment-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(165px, 24dvh, 245px);
+  padding: 28px 7%;
+  background: #091932;
+  color: white;
+  overflow: hidden;
+}
+.assessment-cover:only-child { min-height: clamp(290px, 48dvh, 460px); }
+.assessment-cover .hero-track, .assessment-cover::before, .assessment-cover::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.assessment-cover::before {
+  content: "";
+  z-index: -1;
+  background:
+    url("speed-lines.svg") center / cover,
+    linear-gradient(100deg, #07162efa 4%, #102a50ed 29%, #14345e47 74%),
+    linear-gradient(0deg, #091c38, transparent 56%);
+}
+.assessment-cover::after {
+  content: "";
+  z-index: -1;
+  background: var(--checkers) right bottom / 30px 30px;
+  mask-image: linear-gradient(150deg, transparent 76%, #000);
+  color: #b5dfff42;
+}
+.assessment-cover .hero-car {
+  position: absolute;
+  width: 54%;
+  height: 94%;
+  object-fit: contain;
+  right: 0;
+  bottom: 0;
+  filter: drop-shadow(0 14px 7px #00112bcc);
+}
+.assessment-cover span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: italic 800 clamp(1rem, 2.3vw, 1.6rem) var(--display);
+  letter-spacing: .1em;
+  color: #a6dbff;
+}
+.assessment-cover span::before {
+  content: "";
+  width: 1.45em;
+  height: .7em;
+  transform: skew(-23deg);
+  background: repeating-linear-gradient(90deg, currentColor 0 21%, transparent 21% 34%);
+}
+.assessment-cover .race-lettering {
+  --letter-top: #fff;
+  --letter-base: #d1e4ff;
+  --letter-edge: #31578b;
+  font-size: clamp(2rem, 5vw, 4rem);
+  margin: .14em 0 .23em -.12em;
+  line-height: 1.3;
+  letter-spacing: .04em;
+}
+.assessment-cover p { color: #d6e7fb; font-size: 1.08rem; }
+.assessment-copy {
+  overflow: auto;
+  padding: clamp(20px, 3vw, 40px);
+  overflow-wrap: anywhere;
+  max-height: 48dvh;
+  scrollbar-width: thin;
+}
+.assessment-copy .eyebrow { color: var(--link); }
+.assessment-copy h1 { line-height: 1.38; margin: 8px 0 0; }
+.assessment-copy .markdown-body { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+.assessment-card.with-poster { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); }
+.with-poster .assessment-copy { max-height: min(72dvh, 800px); align-self: center; }
+button.assessment-poster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 14px;
+  gap: 10px;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(135deg, #203f68, #0c1d35);
+  color: #fff;
+  cursor: zoom-in;
+}
+.assessment-poster img {
+  display: block;
+  max-width: 100%;
+  max-height: min(64dvh, 726px);
+  border-radius: 8px;
+}
+.assessment-poster span { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
+#poster-reader { width: min(900px, 96vw); }
+#poster-reader .form-dialog-head { position: sticky; top: 0; }
+#poster-reader img { display: block; width: 100%; }
+.poster-field { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.poster-field label.inline { flex-direction: row; }
+.poster-field [role=alert] { color: var(--danger); }
+.poster-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 10px;
+  border: 1px dashed var(--field-border);
+  background: var(--field-bg);
+  border-radius: 12px;
+}
+.poster-preview img { max-height: 335px; max-width: 100%; }
+.poster-preview span { display: grid; justify-items: center; gap: 8px; color: var(--muted); }
+.poster-preview img:not([hidden]) + span { display: none; }
+@media (min-width: 880px) {
+  .assessment-editor #announcement-form {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 28%);
+    column-gap: 28px;
+    align-items: start;
+  }
+  .poster-field { grid-column: 2; grid-row: 1 / 4; }
+  .poster-preview { min-height: 310px; }
+}
+@media (max-width: 740px) {
+  .assessment-card.with-poster { grid-template-columns: minmax(0, 1fr); }
+  .assessment-copy, .with-poster .assessment-copy { max-height: none; }
+  .assessment-poster img { max-height: 54dvh; }
+  .assessment-cover { padding: 20px 6%; }
+  .assessment-cover:only-child { align-items: flex-start; padding: 40px 8%; min-height: clamp(310px, 84vw, 430px); }
+  .assessment-cover:only-child .hero-car { width: 88%; height: 60%; }
+  .assessment-cover:only-child .race-lettering { font-size: clamp(2.55rem, 10vw, 3.35rem); }
+  .assessment-cover p { font-size: .96rem; }
+}
+@media (max-width: 395px) {
+  .guest .top .brand span { display: none; }
+}

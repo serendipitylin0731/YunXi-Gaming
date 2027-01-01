@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from 'ui.html' import icon with context %}
+{% block title %}考核公告{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='assessment.css', v=1) }}">
+{% endblock %}
+{% block content %}
+  <section class="assessment-page">
+    {% if is_admin %}
+      <div class="assessment-actions">
+        <a class="button" href="{{ url_for('edit_assessment') }}">
+          {{ icon('edit' if item else 'plus', 17) }}{{ '编辑考核公告' if item else '发布考核公告' }}
+        </a>
+      </div>
+    {% endif %}
+    <article class="assessment-card{% if item and item.photo %} with-poster{% endif %}">
+      {% if item and item.photo %}
+        <button type="button" class="assessment-poster" data-open-dialog="poster-reader"
+                aria-label="放大查看考核海报" aria-haspopup="dialog" aria-controls="poster-reader" aria-expanded="false">
+          <img src="{{ url_for('media', key=item.photo) }}" alt="{{ item.title }}海报">
+          <span>{{ icon('expand', 16) }}放大查看</span>
+        </button>
+        <dialog class="form-dialog member-dialog" id="poster-reader" aria-labelledby="poster-title">
+          <div class="form-dialog-head">
+            <h2 id="poster-title">考核海报</h2>
+            <button type="button" class="light small" data-close-dialog autofocus>关闭</button>
+          </div>
+          <img src="{{ url_for('media', key=item.photo) }}" alt="{{ item.title }}海报">
+        </dialog>
+      {% else %}
+        {% set scene = banner_scene() %}
+        <div class="assessment-cover">
+          <img class="hero-track" src="{{ scene.track }}" alt="">
+          <img class="hero-car" src="{{ scene.car }}" alt="">
+          <div>
+            <span>YUNXI CLUB</span>
+            {% if item %}<b class="race-lettering">考核公告</b>
+            {% else %}
+              <h1 class="race-lettering">考核公告</h1>
+              <p>暂无考核公告</p>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+      {% if item %}
+        <div class="assessment-copy" tabindex="0" role="region" aria-label="考核公告正文">
+          <div class="eyebrow">{{ icon('flag', 17) }}考核公告 · <time datetime="{{ item.updated[:10] }}">{{ item.updated[:10] }}</time></div>
+          <h1>{{ item.title }}</h1>
+          {% if item.body %}<div class="markdown-body">{{ item.body | announcement_markdown }}</div>{% endif %}
+        </div>
+      {% endif %}
+    </article>
+  </section>
+{% endblock %}

@@ -1,9 +1,9 @@
 {% from 'ui.html' import token, icon, photo_input with context %}
-{% macro editor(item=none, version=none, destination=none, show_title=true) %}
+{% macro editor(item=none, version=none, destination=none, show_title=true, assessment=false) %}
   <form method="post"{% if destination %} action="{{ destination }}"{% endif %} enctype="multipart/form-data" class="stack" id="announcement-form"
         data-preview-url="{{ url_for('preview_announcement') }}">
     {{ token() }}
-    {% if item %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+    {% if item or assessment %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
     {% if show_title %}
       <label>
         标题<input name="title" maxlength="80" required value="{{ item.title if item else '' }}">
@@ -26,20 +26,38 @@
       </div>
       <small id="markdown-help">用 <code>## 小标题</code> 分段、<code>- 项目</code> 列清单、<code>**重点**</code> 加粗。</small>
     </div>
-    {% if item and item.photo %}
-      <div class="announcement-current-photo">
-        <img src="{{ url_for('media', key=item.photo) }}" alt="当前公告配图">
-        <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前配图</label>
+    {% if assessment %}
+      <div class="poster-field">
+        <label>竖版海报
+          {{ photo_input() }}
+          <small>支持 JPG、PNG、WebP 静态图片，高度须大于宽度。</small>
+        </label>
+        <div class="poster-preview">
+          <img alt="考核海报预览" {% if item and item.photo %}src="{{ url_for('media', key=item.photo) }}"{% else %}hidden{% endif %}>
+          <span>{{ icon('image', 26) }}海报预览</span>
+        </div>
+        <p role="alert" hidden></p>
+        <button type="button" class="light small" data-clear-poster hidden>取消选择</button>
+        {% if item and item.photo %}
+          <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前海报</label>
+        {% endif %}
       </div>
+    {% else %}
+      {% if item and item.photo %}
+        <div class="announcement-current-photo">
+          <img src="{{ url_for('media', key=item.photo) }}" alt="当前公告配图">
+          <label class="inline"><input type="checkbox" name="remove_photo" value="1">移除当前配图</label>
+        </div>
+      {% endif %}
+      <label>
+        {{ '上传新配图（可选）' if item and item.photo else '配图（可选）' }}
+        {{ photo_input() }}
+        {% if item and item.photo %}<small>上传新图片会替换当前配图。</small>{% endif %}
+      </label>
     {% endif %}
-    <label>
-      {{ '上传新配图（可选）' if item and item.photo else '配图（可选）' }}
-      {{ photo_input() }}
-      {% if item and item.photo %}<small>上传新图片会替换当前配图。</small>{% endif %}
-    </label>
     <div class="inline">
       <button type="button" class="light" id="preview-announcement" aria-controls="announcement-preview" aria-expanded="false" hidden>预览正文</button>
-      <button>{{ '保存修改' if item else '发布公告' }}</button>
+      <button>{{ '保存修改' if item else '发布考核公告' if assessment else '发布公告' }}</button>
     </div>
   </form>
   <script defer src="{{ url_for('static', filename='announcement-preview.js',v=2) }}"></script>

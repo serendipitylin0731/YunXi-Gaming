@@ -34,7 +34,7 @@ main:has(.auth) > :is(.notice, .auth) {
   background:
     linear-gradient(175deg, #0c1e38 1%, #0e2749cc 20%, #1b4d7a22 45%, #0f2b52a6 62%, #081b35 97%),
     linear-gradient(90deg, #0d21466b, #417dab42),
-    #163557 url("tracks/98.webp") 49% center / cover;
+    #163557 var(--track) 49% center / cover;
 }
 .auth-banner::before {
   content: "";
@@ -103,6 +103,33 @@ main:has(.auth) > :is(.notice, .auth) {
   font-size: 0.92rem;
   color: var(--muted);
 }
+.assessment-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 14px 0 12px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, #f2b349 13%, var(--white));
+  border: 1px solid color-mix(in srgb, #f2b349 62%, var(--white));
+  border-radius: 10px;
+  color: var(--bronze);
+}
+.assessment-reminder strong,
+.assessment-reminder a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+}
+.assessment-reminder a {
+  color: var(--link);
+  font-size: .9rem;
+  font-weight: 600;
+  gap: 2px;
+}
+.assessment-reminder + p + .auth-signup { margin-top: 16px; }
 .auth .stack,
 .auth #avatar-form {
   margin: 26px 0 13px;
@@ -226,7 +253,7 @@ main:has(.auth) > :is(.notice, .auth) {
     background-image:
       linear-gradient(95deg, #0c1e38f7, #10305bdb 30%, #1e4c8059 69%),
       linear-gradient(0deg, #081a34, transparent 80%),
-      url("tracks/98.webp");
+      var(--track);
   }
   .auth-brand {
     top: 50%;

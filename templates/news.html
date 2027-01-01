@@ -4,7 +4,10 @@
 {% block title %}公告栏{% endblock %}
 {% block content %}
   {% call head('车队公告', '车队通知与活动安排。') %}
-    {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '', symbol='plus') }}{% endif %}
+    <div class="inline">
+      <a class="button light" href="{{ url_for('assessment') }}">{{ icon('flag',17) }}考核公告</a>
+      {% if is_admin %}{{ dialog_button('publish-announcement', '发布公告', '', symbol='plus') }}{% endif %}
+    </div>
   {% endcall %}
   {% if is_admin %}
     {% call form_dialog('publish-announcement', '发布公告', wide=true) %}

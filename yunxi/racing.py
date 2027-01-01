@@ -2,11 +2,12 @@ import hashlib
 import json
 import re
 import unicodedata
-from random import Random, choice
+from random import Random, choice, shuffle
 
 from flask import (
     Response,
     abort,
+    current_app,
     flash,
     g,
     redirect,
@@ -516,20 +517,77 @@ def edit_match(m, stages):
     )
 
 
+def match_covers(races, previous):
+    """Prefer tracks actually raced, and reserve distinct images across the directory."""
+    catalog = dict(rows("SELECT id,image FROM maps"))
+    recent = {image for key, image in catalog.items() if str(key) in previous}
+    candidates = {}
+    for race in races:
+        images = list(dict.fromkeys(catalog[k] for k in json.loads(race["played"])))
+        shuffle(images)
+        images.sort(key=lambda image: image in recent)
+        candidates[race["id"]] = images
+
+    # When two matches need the same image, try moving its owner to another
+    # track it played before falling back to a decorative cover.
+    owners = {}
+
+    def assign(key, seen):
+        for image in candidates[key]:
+            if image in seen:
+                continue
+            seen.add(image)
+            if image not in owners or assign(owners[image], seen):
+                owners[image] = key
+                return True
+        return False
+
+    for key in sorted(candidates, key=lambda k: len(candidates[k])):
+        assign(key, set())
+    covers = {key: image for image, key in owners.items()}
+    unused = set(catalog.values()) - owners.keys()
+    for race in races:
+        key = race["id"]
+        if key in covers:
+            continue
+        if not unused:
+            unused = set(catalog.values())
+        pool = {catalog[k] for k in json.loads(race["pool"]) if k in catalog}
+        options = unused & pool or unused
+        covers[key] = choice(tuple(options - recent or options))
+        unused.remove(covers[key])
+
+    image_ids = {image: str(key) for key, image in catalog.items()}
+    for race in races:
+        race["cover"] = covers[race["id"]]
+    # Only IDs from the catalog enter the cookie. Bound it for very large directories.
+    return ".".join(image_ids[image] for image in set(covers.values()))[:2000]
+
+
 def routes(app):
     @app.get("/matches")
     def matches_page():
         uid = g.user["id"] if g.user else 0
         races = rows(
             """SELECT m.*,coalesce(u.nick,'匿名车手') nick,
-                      (SELECT t.image FROM sets s JOIN games g ON g.stage=s.id
-                       JOIN maps t ON t.id=g.map WHERE s.match=m.id ORDER BY s.id,g.id LIMIT 1) cover
+                      (SELECT json_group_array(DISTINCT g.map) FROM sets s JOIN games g ON g.stage=s.id
+                       WHERE s.match=m.id) played
                FROM matches m LEFT JOIN visible_users u ON u.id=m.owner
                WHERE m.state!='deleted' AND (m.state IN ('live','finished') OR m.owner=? OR ?)
                ORDER BY m.start DESC,m.id DESC""",
             (uid, admin()),
         )
-        return render_template("matches.html", races=races)
+        if not races:
+            return render_template("matches.html", races=[])
+        races = [dict(r) for r in races]
+        previous = set(request.cookies.get("yunxi.covers", "").split("."))
+        covers = match_covers(races, previous)
+        response = current_app.make_response(render_template("matches.html", races=races))
+        response.set_cookie(
+            "yunxi.covers", covers, path="/matches",
+            secure=current_app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax",
+        )
+        return response
 
     @app.post("/matches")
     @app.route("/matches/new", methods=["GET", "POST"])

@@ -2,7 +2,7 @@
 {% from 'ui.html' import token,timeinput,icon,password_toggle with context %}
 {% block title %}{{ '成员注册' if signup else '成员登录' }}{% endblock %}
 {% block page_styles %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=4) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css', v=5) }}">
   <script defer src="{{ url_for('static', filename='auth.js', v=2) }}"></script>
 {% endblock %}
 {% macro city_field() %}
@@ -18,17 +18,26 @@
 {% endmacro %}
 {% block content %}
   <section class="panel auth">
-    <div class="auth-banner">
+    {% set scene = banner_scene() %}
+    <div class="auth-banner" style="--track: url('{{ scene.track }}')">
       <div class="auth-brand">
         <img src="{{ url_for('static', filename='yunxi-emblem.png') }}" alt="">
         <span class="race-lettering">YUNXI CLUB</span>
       </div>
-      <img class="auth-car" src="{{ url_for('static', filename='report-cars/a230.webp', v=2) }}" alt="">
+      <img class="auth-car" src="{{ scene.car }}" alt="">
     </div>
     <div class="auth-body">
       <h1>{{ self.title() }}</h1>
       {% block auth_fields %}
-        <p class="muted">{{ '请选择实际所属队伍，管理员审核通过后即可登录。' if signup else '使用游戏 UID 和密码进入车队空间。' }}</p>
+        {% if signup %}
+          <div class="assessment-reminder" role="note">
+            <strong>{{ icon('flag', 20) }}请通过考核之后再进行注册</strong>
+            <a href="{{ url_for('home') }}">查看考核公告{{ icon('next', 15) }}</a>
+          </div>
+          <p class="muted">请选择实际所属队伍，管理员审核通过后即可登录。</p>
+        {% else %}
+          <p class="muted">使用游戏 UID 和密码进入车队空间。</p>
+        {% endif %}
         <form method="post" class="stack{% if signup %} auth-signup{% endif %}">
           {{ token() }}
           <label>

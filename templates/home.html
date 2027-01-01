@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, empty, board with context %}
 {% block page_styles %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='home.css',v=4) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css',v=5) }}">
   <script defer src="{{ url_for('static', filename='home.js',v=2) }}"></script>
 {% endblock %}
 {% block content %}
+  {% set scene = banner_scene() %}
   <div class="home-dashboard">
     <div class="home-masthead">
       <div class="home-scenery" aria-hidden="true">
-        <img class="hero-track" src="{{ hero_track }}" alt="" fetchpriority="high">
-        <img class="hero-car" src="{{ url_for('static',filename='report-cars/'~hero_car~'.webp',v=2) }}" alt="" fetchpriority="high">
-        {% if car_details %}
-          <span class="hero-model">{{ car_details[0] }}{% if car_details[1] != '原皮' %} · {{ car_details[1] }}{% endif %}</span>
+        <img class="hero-track" src="{{ scene.track }}" alt="" fetchpriority="high">
+        <img class="hero-car" src="{{ scene.car }}" alt="" fetchpriority="high">
+        {% if scene.details %}
+          <span class="hero-model">{{ scene.details[0] }}{% if scene.details[1] != '原皮' %} · {{ scene.details[1] }}{% endif %}</span>
         {% endif %}
       </div>
       <h1 class="home-welcome">
@@ -19,10 +20,10 @@
         <span class="welcome-name race-lettering">云曦车队</span>
       </h1>
       <section class="home-profile" aria-label="车队资料">
-        <a href="{{ url_for('team' if g.user else 'login') }}">
+        <a href="{{ url_for('team') }}">
           <b>{{ nmember }}</b><span>{{ icon('people', 16) }}车队成员</span>
         </a>
-        <a href="{{ url_for('maps_page' if g.user else 'login') }}">
+        <a href="{{ url_for('maps_page') }}">
           <b>{{ nmap }}</b><span>{{ icon('map', 16) }}收录赛道</span>
         </a>
       </section>
@@ -40,14 +41,14 @@
             {% if news %}
               <button type="button" class="textbtn" id="expand-news" hidden aria-haspopup="dialog" aria-controls="news-reader">{{ icon('expand', 16) }}展开</button>
             {% endif %}
-            {% if g.user %}<a href="{{ url_for('announcements') }}">全部公告{{ icon('next', 14) }}</a>{% endif %}
+            <a href="{{ url_for('announcements') }}">全部公告{{ icon('next', 14) }}</a>
           </div>
         </div>
         {% if news %}
           {% set item = news[0] %}
           <article class="home-news-item" aria-labelledby="home-latest-news" tabindex="0">
             <div class="home-news-title">
-              <h3 id="home-latest-news">{% if g.user %}<a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3>
+              <h3 id="home-latest-news"><a href="{{ url_for('announcements') }}#news-{{ item.id }}">{{ item.title }}</a></h3>
               <time datetime="{{ item.created }}">{{ icon('calendar', 15) }}{{ item.created[:10] }}</time>
             </div>
             {% if item.body %}<div class="markdown-body">{{ item.body | announcement_markdown }}</div>{% endif %}
@@ -66,7 +67,7 @@
       <section class="panel home-races">
         <div class="panel-head">
           <h2>{{ icon('trophy') }}最近赛事</h2>
-          {% if g.user %}<a href="{{ url_for('matches_page') }}">赛事中心{{ icon('next', 14) }}</a>{% endif %}
+          <a href="{{ url_for('matches_page') }}">赛事中心{{ icon('next', 14) }}</a>
         </div>
         {% if races %}
           <div class="home-schedule">
@@ -79,23 +80,19 @@
               </a>
             {% endfor %}
           </div>
-        {% elif g.user %}
-          {{ empty('暂无赛事', '比赛开始后，赛程将在这里更新。', 'trophy') }}
         {% else %}
-          <a class="race-login" href="{{ url_for('login') }}">
-            {{ icon('lock',18) }}登录后查看赛程与战报{{ icon('next', 16) }}
-          </a>
+          {{ empty('暂无赛事', '比赛开始后，赛程将在这里更新。', 'trophy') }}
         {% endif %}
       </section>
-      <a class="home-wheel" href="{{ url_for('maps_page', _anchor='roulette') if g.user else url_for('login') }}">
+      <a class="home-wheel" style="--track: url('{{ decorative_track() }}')" href="{{ url_for('maps_page', _anchor='roulette') }}">
         <div class="draw-covers" aria-hidden="true">
-          {% for id in (98, 81, 2) %}<img alt="" src="{{ url_for('static',filename='tracks/'~id~'.webp') }}">{% endfor %}
+          {% for _ in range(3) %}<img alt="" src="{{ decorative_track() }}">{% endfor %}
         </div>
         <h2>{{ icon('shuffle', 21) }}赛道抽图</h2>
-        <span>{{ '进入抽图页' if g.user else '登录后抽图' }}{{ icon('arrow', 17) }}</span>
+        <span>进入抽图页{{ icon('arrow', 17) }}</span>
       </a>
       <section class="week-panel" aria-label="车队作业">
-        <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page' if g.user else 'login') }}" aria-labelledby="home-weekly-title">
+        <a class="home-weekly panel" href="{{ url_for('week_page',key=week.id) if week else url_for('weeks_page') }}" aria-labelledby="home-weekly-title">
           <div class="panel-head">
             <h2 id="home-weekly-title">{{ icon('flag') }}{{ teams[g.week_team] if g.week_team else '车队' }}作业</h2>
             {% if week %}<span class="race-status live">{{ states[week.state] }}</span>{% endif %}
@@ -134,11 +131,8 @@
             {% endif %}
           {% else %}
             <div class="week-standby">
-              <div class="week-scene" aria-hidden="true"></div>
-              {% if not g.user %}
-                <b>登录后查看本队作业</b>
-                <p>查看本期赛道，提交成绩并参与排名。</p>
-              {% elif g.week_team %}
+              <div class="week-scene" style="--track: url('{{ decorative_track() }}')" aria-hidden="true"></div>
+              {% if g.week_team %}
                 <b>暂无本期作业</b><p>可前往车队作业查看往期成绩。</p>
               {% else %}
                 <b>暂未分队</b><p>分队后可查看本队作业。</p>
@@ -147,11 +141,11 @@
           {% endif %}
           {% if not week or week.state != 'open' %}
             <span class="week-action">
-              {% if not g.user %}成员登录{% elif week %}前往投票{% else %}查看车队作业{% endif %}{{ icon('arrow',17) }}
+              {% if week %}前往投票{% else %}查看车队作业{% endif %}{{ icon('arrow',17) }}
             </span>
           {% endif %}
         </a>
-        {% if week and week.state == 'open' and g.user and g.user.city and (not week.unified or g.user.team in team_ids) and leader_count <= leaders|length %}
+        {% if week and week.state == 'open' and g.user.city and (not week.unified or g.user.team in team_ids) and leader_count <= leaders|length %}
           <a id="week-action" class="week-action" href="{{ url_for('week_page',key=week.id,_anchor='submit-week-result') }}">提交成绩{{ icon('arrow',17) }}</a>
         {% endif %}
       </section>

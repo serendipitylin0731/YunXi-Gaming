@@ -115,7 +115,7 @@
             <small>本期赛道 <span role="img" aria-label="{{ map.stars }} 星">{{ '★' * map.stars }}</span></small>
             <h2>{{ map.name }}</h2>
           </div>
-          <img class="week-car" alt="" src="{{ url_for('static',filename='report-cars/'~week_car~'.webp',v=2) }}">
+          <img class="week-car" alt="" src="{{ banner_scene(car_only=true).car }}">
         </div>
       {% endif %}
       <div class="panel-head">

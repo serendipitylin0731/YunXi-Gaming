@@ -46,11 +46,16 @@ def announcement_version(item):
     return hashlib.sha256(repr(tuple(item)).encode()).hexdigest()
 
 
+def assessment_notice():
+    return one("SELECT title,body,photo,updated FROM assessment_notice WHERE id=1")
+
+
 def discard_announcement_photo(key):
     if key is not None:
         run(
             """DELETE FROM media WHERE id=?
                AND NOT EXISTS (SELECT 1 FROM news WHERE photo=media.id)
+               AND NOT EXISTS (SELECT 1 FROM assessment_notice WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM week_notices WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM entries WHERE photo=media.id)
                AND NOT EXISTS (SELECT 1 FROM maps WHERE image LIKE '%/media/' || media.id)""",
@@ -212,6 +217,42 @@ def routes(app):
     def preview_announcement():
         require_admin()
         return {"html": announcement_markdown(announcement_body())}
+
+    @app.route("/announcements/assessment/edit", methods=["GET", "POST"])
+    def edit_assessment():
+        require_admin()
+        item = assessment_notice()
+        version = announcement_version(item) if item else ""
+        if request.method == "GET":
+            return render_template("edit_assessment.html", item=item, version=version)
+        if request.form.get("version", "") != version:
+            raise Invalid("考核公告已更新，请核对当前内容后再保存。")
+
+        old_photo = item["photo"] if item else None
+        if request.form.get("action") == "withdraw":
+            run("DELETE FROM assessment_notice WHERE id=1")
+            discard_announcement_photo(old_photo)
+            flash("考核公告已撤下。")
+        else:
+            title = field("title", "标题")
+            body = announcement_body()
+            if len(request.files.getlist("photo")) > 1:
+                raise Invalid("考核公告只能上传一张海报。")
+            photo = upload(optional=True, portrait=True)
+            if photo is None and not request.form.get("remove_photo"):
+                photo = old_photo
+            if not body and photo is None:
+                raise Invalid("请填写考核正文或上传竖版海报。")
+            run(
+                """INSERT INTO assessment_notice(id,title,body,photo,updated) VALUES(1,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET title=excluded.title,body=excluded.body,
+                       photo=excluded.photo,updated=excluded.updated""",
+                (title, body, photo, now()),
+            )
+            if photo != old_photo:
+                discard_announcement_photo(old_photo)
+            flash("考核公告已更新，访客可在首页查看。")
+        return redirect(url_for("assessment"), code=303)
 
     @app.route("/announcements/<int:key>/edit", methods=["GET", "POST"])
     def edit_announcement(key):

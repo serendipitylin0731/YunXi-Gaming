@@ -4,6 +4,7 @@ import re
 import tempfile
 import unittest
 from contextlib import closing
+from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,9 +15,9 @@ from yunxi.core import MAP_ORDER, connect, setup
 from yunxi.posters import round_card, row_sizes
 
 
-def photo(color="green"):
+def photo(color="green", size=(100, 48)):
     data = io.BytesIO()
-    Image.new("RGB", (100, 48), color).save(data, "PNG")
+    Image.new("RGB", size, color).save(data, "PNG")
     data.seek(0)
     return data, "result.png"
 
@@ -86,11 +87,129 @@ class Workflows(unittest.TestCase):
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("8 位数字", result.output)
 
+    def test_assessment_publishing_and_poster_access(self):
+        guest = self.app.test_client()
+        guest.get("/register")
+        _, member = self.person("12341002", "队员", team=1)
+        uid, officer = self.person("12341003", "管理", team=2)
+        self.post(self.admin, "/team", action="set_admin", user=uid, admin_role="admin")
+        page = "/announcements/assessment"
+        edit = page + "/edit"
+
+        def version():
+            return re.search(r'name="version" value="([^"]*)"', officer.get(edit).get_data(as_text=True))[1]
+
+        self.assertIn(f'href="{page}"', officer.get("/announcements").get_data(as_text=True))
+        self.assertNotIn(edit, member.get(page).get_data(as_text=True))
+        self.assertIn(edit, officer.get(page).get_data(as_text=True))
+        self.assertEqual(member.get(edit).status_code, 403)
+        self.assertEqual(self.post(member, edit, title="不可发布", body="内容").status_code, 403)
+        self.assertEqual(self.admin.post(edit, data={"title": "缺少凭证"}).status_code, 400)
+        self.assertEqual(self.post(guest, edit, title="访客").location, "/login")
+        self.post(officer, edit, title="无内容")
+        self.assertEqual(self.scalar("SELECT count(*) FROM assessment_notice"), 0)
+        self.post(self.admin, "/announcements", title="内部通知", body="内部安排", photo=photo())
+        self.assertEqual(self.post(
+            officer, edit, title="入队条件", body="**公开内容**", photo=photo(size=(90, 160))
+        ).location, page)
+        first = self.scalar("SELECT photo FROM assessment_notice")
+        first_version = version()
+        for client, path in ((guest, "/"), (member, page)):
+            html = client.get(path).get_data(as_text=True)
+            self.assertIn("<strong>公开内容</strong>", html)
+            self.assertNotIn("内部通知", html)
+            self.assertIn(f'src="/media/{first}"', html)
+            self.assertNotIn("编辑考核公告", html)
+        self.assertEqual(guest.get(f"/media/{first}").mimetype, "image/webp")
+        self.assertNotIn("公开内容", member.get("/").get_data(as_text=True))
+        self.assertIn("内部通知", member.get("/").get_data(as_text=True))
+        for bad in (photo(), photo(size=(100, 100)), [photo(size=(20, 30)), photo(size=(20, 30))]):
+            self.post(officer, edit, title="无效", version=first_version, photo=bad)
+            self.assertEqual(version(), first_version)
+        self.post(officer, edit, title="只改正文", body="更新", version=first_version)
+        self.assertEqual(self.scalar("SELECT photo FROM assessment_notice"), first)
+        self.post(self.admin, edit, title="过期", body="旧", version=first_version)
+        self.assertEqual(self.scalar("SELECT title FROM assessment_notice"), "只改正文")
+        self.post(self.admin, edit, title="只有海报", photo=photo("blue", (110, 180)), version=version())
+        second = self.scalar("SELECT photo FROM assessment_notice")
+        self.assertNotEqual(first, second)
+        self.assertEqual(guest.get(f"/media/{first}").location, "/login")
+        self.assertEqual(guest.get(f"/media/{second}").status_code, 200)
+        self.post(officer, edit, title="文字版", body="新说明", remove_photo=1, version=version())
+        self.assertIsNone(self.scalar("SELECT photo FROM assessment_notice"))
+        self.assertIn("新说明", guest.get("/").get_data(as_text=True))
+        self.assertEqual(guest.get(f"/media/{second}").location, "/login")
+        self.post(officer, edit, action="withdraw", version=version())
+        self.assertIn("暂无考核公告", guest.get("/").get_data(as_text=True))
+        self.assertEqual(self.scalar("SELECT count(*) FROM assessment_notice"), 0)
+        self.assertEqual(self.scalar("SELECT count(*) FROM news"), 1)
+
+    def test_banner_rotation_across_auth_account_and_week(self):
+        client = self.app.test_client()
+        self.db.execute("UPDATE users SET city=NULL WHERE id=1")
+        self.db.execute("INSERT INTO weeks(title,deadline,state,map) VALUES('本期练习','2099-01-01','open',2)")
+        cars, tracks = [], []
+
+        def banner(path):
+            html = client.get(path).get_data(as_text=True)
+            cars.append(re.search(r'/static/report-cars/(\w+)\.webp', html)[1])
+            if path != "/weeks/1":
+                tracks.append(re.search(r'/static/tracks/(\d+\.webp)', html)[1])
+            else:
+                self.assertIn('src="' + self.scalar("SELECT image FROM maps WHERE id=2") + '"', html)
+
+        with patch("yunxi.choice", side_effect=lambda pool: pool[0]):
+            for path in ("/", "/register", "/login", "/login"):
+                banner(path)
+            self.post(client, "/login", uid="12341001", password="club-test-12341001")
+            banner("/login/city")
+            self.post(client, "/login/city", city="1.32.00")
+            for path in ("/account", "/weeks/1", "/weeks/1", "/account", "/"):
+                banner(path)
+        self.assertEqual(len(cars), len(set(cars)))
+        self.assertTrue(all(a != b for a, b in pairwise(tracks)))
+
+    def test_match_directory_uses_distinct_random_tracks_across_all_stages(self):
+        def create(title, pool):
+            self.post(self.admin, "/matches", name=title, start="2099-01-01T20:00", kind="ffa",
+                      players="甲、乙", mode="竞速", pool=pool)
+
+        def game(stage, track):
+            self.db.execute("INSERT INTO games(stage,map,scores) VALUES(?,?,'[]')", (stage, track))
+
+        def covers():
+            html = self.admin.get("/matches").get_data(as_text=True)
+            return re.findall(r'class="race-sigil">\s*<img src="([^"]+)"', html)
+
+        images = dict(self.db.execute("SELECT id,image FROM maps"))
+        create("多局", [1, 2, 3])
+        game(1, 1)
+        game(1, 1)
+        game(1, 2)
+        create("同图", [1])
+        game(2, 1)
+        create("未开跑", [4, 5])
+        self.db.execute("INSERT INTO sets(match,mode) VALUES(1,'竞速')")
+        game(4, 3)
+        first = covers()
+        second = covers()
+        for result in (first, second):
+            self.assertEqual(len(set(result)), 3)
+            self.assertEqual(result[1], images[1])
+        self.assertEqual({first[2], second[2]}, {images[2], images[3]})
+        self.assertEqual({first[0], second[0]}, {images[4], images[5]})
+        create("相同图池", [1])
+        game(5, 1)
+        self.assertEqual(len(set(covers())), 4)
+
     def test_registration_requires_team_and_city(self):
         client = self.app.test_client()
         page = client.get("/register").get_data(as_text=True)
         self.assertRegex(page, r'name="city"\s+placeholder="2\.11\.52"')
         self.assertIn("极限计时成绩，切勿谎报", page)
+        self.assertLess(page.index("请通过考核之后再进行注册"), page.index('name="uid"'))
+        self.assertIn('href="/">查看考核公告', page)
+        self.assertNotIn("请通过考核之后再进行注册", client.get("/login").get_data(as_text=True))
         data = dict(uid="12341002", nick="新车手", password="club-test-12341002")
         self.assertIn('name="team" required', page)
         self.assertNotIn('value="4"', page)
@@ -438,6 +557,8 @@ class Workflows(unittest.TestCase):
 
         for path, parent in (
             ("/login", "/"), ("/register", "/"), ("/weeks/notice", "/weeks#week-notice"),
+            ("/announcements/assessment", "/announcements"),
+            ("/announcements/assessment/edit", "/announcements/assessment"),
             ("/matches/new", "/matches"), ("/maps/1", "/maps"),
             ("/members/1", "/team"), ("/team/external", "/team"), ("/reviews/registration", "/team"),
         ):
@@ -763,6 +884,7 @@ class Workflows(unittest.TestCase):
 
     def test_home_rotates_bundled_artwork_per_visitor(self):
         guest = self.app.test_client()
+        self.admin.delete_cookie("yunxi.scene")
         # Force the same draw every time to verify exclusion, not chance.
         self.admin.get("/weeks?team=1")
         with patch("yunxi.choice", side_effect=lambda pool: pool[0]):
@@ -824,7 +946,7 @@ class Workflows(unittest.TestCase):
             self.assertIn(f"{17 - first} 人已提交", html)
             self.assertNotIn("#submit-week-result", html)
             self.assertEqual(
-                re.findall(r"<td>(选手\d+)</td>", html),
+                re.findall(r"<td>\s*(选手\d+)\s*</td>", html),
                 [f"选手{n}" for n in range(first, first + 15)],
             )
         guest = self.app.test_client().get("/").get_data(as_text=True)
@@ -1068,7 +1190,7 @@ class Workflows(unittest.TestCase):
             ).status_code,
             404,
         )
-        for client, count in ((self.app.test_client(), 3), (self.admin, 4)):
+        for client, count in ((viewer, 3), (self.admin, 4)):
             page = client.get("/").get_data(as_text=True)
             self.assertRegex(page, rf"(?s)<b>{count}</b><span><svg[^>]*>\s*<use href=\"#i-people\" />\s*</svg>车队成员</span>")
         self.assertEqual(self.login("12341002").get("/account").status_code, 200)
@@ -1826,8 +1948,8 @@ class Workflows(unittest.TestCase):
         )
         self.assertEqual(self.scalar("SELECT body FROM news"), draft)
         pic = self.scalar("SELECT photo FROM news")
-        for client, url in ((member, "/announcements"), (guest, "/")):
-            page = client.get(url).get_data(as_text=True)
+        for url in ("/announcements", "/"):
+            page = member.get(url).get_data(as_text=True)
             self.assertIn(rendered, page)
             self.assertIn(f'src="/media/{pic}"', page)
 
@@ -1865,8 +1987,8 @@ class Workflows(unittest.TestCase):
             ),
             (photo_id, author, created),
         )
-        for client, url in ((guest, "/"), (member, "/announcements")):
-            html = client.get(url).get_data(as_text=True)
+        for url in ("/", "/announcements"):
+            html = member.get(url).get_data(as_text=True)
             self.assertIn("训练变更", html)
             self.assertIn("<strong>新时间</strong>", html)
             self.assertIn(f'src="/media/{photo_id}"', html)
@@ -1885,7 +2007,8 @@ class Workflows(unittest.TestCase):
         new_photo = self.scalar("SELECT photo FROM news WHERE id=2")
         self.assertNotEqual(new_photo, photo_id)
         self.assertEqual(member.get(f"/media/{photo_id}").status_code, 404)
-        self.assertEqual(guest.get(f"/media/{new_photo}").status_code, 200)
+        self.assertEqual(guest.get(f"/media/{new_photo}").location, "/login")
+        self.assertEqual(member.get(f"/media/{new_photo}").status_code, 200)
         self.post(
             self.admin,
             path,
@@ -1905,7 +2028,7 @@ class Workflows(unittest.TestCase):
             body="历史安排",
             version=version(older),
         )
-        home = guest.get("/").get_data(as_text=True)
+        home = member.get("/").get_data(as_text=True)
         self.assertIn("训练变更", home)
         self.assertNotIn("旧训练修订", home)
 
@@ -2122,7 +2245,7 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("八闽山海", home)
         self.assertIn("八闽山海", self.admin.get("/").get_data(as_text=True))
 
-    def test_guest_routes_require_login_and_home_keeps_latest_announcement(self):
+    def test_guest_routes_require_login_and_home_only_shows_assessment(self):
         self.post(self.admin, "/announcements", title="内部旧公告", photo=photo())
         self.post(self.admin, "/announcements", title="首页公告", photo=photo("blue"))
         self.post(
@@ -2131,16 +2254,20 @@ class Workflows(unittest.TestCase):
         pub = self.scalar("SELECT photo FROM news WHERE id=2")
         private = self.scalar("SELECT photo FROM news WHERE id=1")
         guest = self.app.test_client()
-        for path in ("/", "/login", "/register", "/static/mark.svg", f"/media/{pub}"):
+        for path in ("/", "/login", "/register", "/static/mark.svg"):
             with closing(guest.get(path)) as response:
                 self.assertEqual(response.status_code, 200, path)
         home = guest.get("/").get_data(as_text=True)
-        self.assertIn("首页公告", home)
+        self.assertIn("暂无考核公告", home)
+        self.assertNotIn("车队成员", home)
+        self.assertNotIn("首页公告", home)
+        self.assertIn("首页公告", self.admin.get("/").get_data(as_text=True))
         self.assertNotIn("登录后可见的作业", home)
         for path in (
             "/maps", "/weeks", "/weeks/1", "/matches", "/matches/1",
             "/matches/1/posters/summary.png", "/announcements", "/team",
-            "/reviews", "/account", f"/media/{private}",
+            "/reviews", "/account", f"/media/{private}", f"/media/{pub}",
+            "/announcements/assessment", "/announcements/assessment/edit",
         ):
             response = guest.get(path)
             self.assertEqual(response.location, "/login", path)

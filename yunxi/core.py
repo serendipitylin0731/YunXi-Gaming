@@ -310,7 +310,7 @@ def require_admin():
         abort(403)
 
 
-def upload(key="photo", optional=False, *, avatar=False):
+def upload(key="photo", optional=False, *, avatar=False, portrait=False):
     file = request.files.get(key)
     if not file or not file.filename:
         if optional:
@@ -334,13 +334,17 @@ def upload(key="photo", optional=False, *, avatar=False):
                 or image.width * image.height > 24_000_000
             ):
                 raise Invalid("图片须为 JPG、PNG 或 WebP，最多 2400 万像素。")
+            if portrait and getattr(image, "is_animated", False):
+                raise Invalid("考核海报仅支持静态图片。")
             image = ImageOps.exif_transpose(image).convert("RGB")
+            if portrait and image.width >= image.height:
+                raise Invalid("请上传竖版考核海报，图片高度应大于宽度。")
             if avatar:
                 image = ImageOps.fit(image, (256, 256), method=Image.Resampling.LANCZOS)
             else:
-                image.thumbnail((1920, 1920))
+                image.thumbnail((1920, 3840 if portrait else 1920))
             buf = io.BytesIO()
-            image.save(buf, "WEBP", quality=88)
+            image.save(buf, "WEBP", quality=92 if portrait else 88)
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise Invalid("图片无法读取，请重新上传。") from None
     return run("INSERT INTO media(content) VALUES(?)", (buf.getvalue(),)).lastrowid

@@ -53,6 +53,8 @@ _PAGE_PARENTS = {
     "reviews": "team",
     "edit_announcement": "announcements",
     "preview_announcement": "announcements",
+    "assessment": "announcements",
+    "edit_assessment": "assessment",
 }
 
 
@@ -186,6 +188,12 @@ def create_app(data_dir=None):
                 g.db.commit()
             else:
                 g.db.rollback()
+        # Rotating artwork must never reissue or extend a login session.
+        if g.get("scene_cookie") and response.status_code == 200:
+            response.set_cookie(
+                "yunxi.scene", g.scene_cookie,
+                secure=app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax",
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         if response.mimetype == "text/html" or request.endpoint in (
@@ -260,13 +268,39 @@ def create_app(data_dir=None):
             today=c.datetime.now(c.TZ).strftime("%Y.%m.%d"),
         )
 
-    @app.get("/")
-    def home():
-        # Rotating artwork must never reissue or extend a login session.
+    @app.template_global()
+    def decorative_track():
+        # Avoid duplicate scenery within a page. Actual race and assignment maps stay fixed.
+        if not g.get("unused_tracks"):
+            g.unused_tracks = list(hero_tracks)
+        track = choice(g.unused_tracks)
+        g.unused_tracks.remove(track)
+        return url_for("static", filename=f"tracks/{track}")
+
+    @app.template_global()
+    def banner_scene(*, car_only=False):
         last_car, _, scene = request.cookies.get("yunxi.scene", "").partition(":")
         last_track, _, history = scene.partition(":")
         car, history = _next_car(last_car, history)
-        track = _next_asset(hero_tracks, last_track)
+        track = last_track if last_track in hero_tracks else ""
+        if not car_only:
+            track = _next_asset(hero_tracks, track)
+            g.unused_tracks = [name for name in hero_tracks if name != track]
+        g.scene_cookie = f"{car}:{track}:{history}"
+        return {
+            "car": url_for("static", filename=f"report-cars/{car}.webp", v=2),
+            "details": CAR_CATALOG.get(car),
+            "track": url_for("static", filename=f"tracks/{track}") if not car_only else None,
+        }
+
+    @app.get("/announcements/assessment")
+    def assessment():
+        return render_template("assessment.html", item=tracks.assessment_notice())
+
+    @app.get("/")
+    def home():
+        if not g.user:
+            return assessment()
         now = c.now()
         g.week_team = weeks.default_team()
         week = (
@@ -281,11 +315,8 @@ def create_app(data_dir=None):
             else None
         )
         leaders = c.leaderboard(week["id"], g.week_team) if week and week["state"] == "open" else []
-        page = render_template(
+        return render_template(
             "home.html",
-            hero_car=car,
-            car_details=CAR_CATALOG.get(car),
-            hero_track=url_for("static", filename=f"tracks/{track}"),
             week=week,
             leaders=leaders[:15],
             leader_count=len(leaders),
@@ -298,24 +329,13 @@ def create_app(data_dir=None):
                 """SELECT * FROM matches WHERE state IN ('live','finished')
                    ORDER BY abs(julianday(start)-julianday(?)),id DESC LIMIT 3""",
                 (now,),
-            )
-            if g.user
-            else [],
+            ),
         )
-
-        response = app.make_response(page)
-        response.set_cookie(
-            "yunxi.scene", f"{car}:{track}:{history}",
-            secure=app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax",
-        )
-        return response
 
     @app.get("/media/<int:key>")
     def media(key):
-        if not g.user:
-            latest = c.one("SELECT photo FROM news ORDER BY id DESC LIMIT 1")
-            if latest is None or latest["photo"] != key:
-                return redirect(url_for("login"))
+        if not g.user and not c.one("SELECT 1 FROM assessment_notice WHERE photo=?", (key,)):
+            return redirect(url_for("login"))
         if g.user and c.one(
             """SELECT 1 FROM users u LEFT JOIN entries e ON e.user=u.id
                WHERE u.id!=? AND (u.avatar=? OR e.photo=?)

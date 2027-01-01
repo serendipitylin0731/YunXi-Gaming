@@ -243,9 +243,7 @@
   {% if rosters %}{{ roster_picker() }}{% endif %}
   {{ match_tabs(m) }}
   <section class="scoreboard">
-    {% if stages and stages[-1].games %}
-      <img class="score-art" alt="" src="{{ stages[-1].games[-1].image }}">
-    {% endif %}
+    <img class="score-art" alt="" src="{{ stages[-1].games[-1].image if stages and stages[-1].games else decorative_track() }}">
     {% if m.kind=="duel" %}
       <div class="eyebrow">双方对战 · {{ "最终大分" if m.state=="finished" else "当前大分" }}</div>
       <div class="versus">

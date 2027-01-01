@@ -327,16 +327,6 @@ main:has(.home-dashboard) {
 #news-reader .markdown-body { font-size: 1rem; }
 
 .home-races { grid-area: races; }
-.home-dashboard .home-races:has(.race-login) {
-  position: relative;
-  background:
-    linear-gradient(115deg, #0f2848f5, #122b4f9a 57%, #31538136),
-    #1c3758 url("tracks/136.webp") center 35% / cover;
-  color: white;
-  border: none;
-  overflow: hidden;
-}
-.home-races:has(.race-login) .panel-head h2 svg { background: #82b8f244; }
 .home-schedule {
   display: grid;
   grid-auto-rows: minmax(38px, 1fr);
@@ -344,7 +334,7 @@ main:has(.home-dashboard) {
   grid-template-columns: minmax(0,1fr);
   flex: 1;
 }
-.home-race-row, .race-login {
+.home-race-row {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -393,20 +383,6 @@ main:has(.home-dashboard) {
   margin-right: 6px;
   box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent);
 }
-.race-login {
-  margin-top: auto;
-  align-self: start;
-  border: 1px solid #d9eaff55;
-  padding: 11px 14px;
-  font-weight: 600;
-  border-radius: 10px;
-  color: #fff;
-  background: #132f56ac;
-  transition: background-color .16s;
-}
-.race-login::after { content: ""; position: absolute; inset: 0; }
-.race-login:hover { background-color: #346095; }
-
 .home-wheel {
   grid-area: draw;
   position: relative;
@@ -421,7 +397,7 @@ main:has(.home-dashboard) {
   background:
     radial-gradient(ellipse at 100% 0, #467eba61, transparent 65%),
     linear-gradient(0deg, #0e294f 0, #1d426b85 50%, #193453f7),
-    #16365e url("tracks/98.webp") center / cover;
+    #16365e var(--track) center / cover;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   text-decoration: none;
@@ -658,7 +634,7 @@ main:has(.home-dashboard) {
   margin-bottom: clamp(6px, 1.8vh, 18px);
   background:
     linear-gradient(0deg, var(--white), transparent 34%),
-    url("tracks/113.webp") center / cover;
+    var(--track) center / cover;
   border-radius: 10px;
 }
 

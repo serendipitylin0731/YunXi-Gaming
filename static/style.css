@@ -1554,10 +1554,10 @@ ol.personal-times li small:first-child { width: 1.25em; text-align: center; }
 .profile-summary {
   align-items: center;
   background:
-    url("report-cars/t29.webp?v=2") right 10% center / auto calc(90% * var(--car-scale)) no-repeat,
+    var(--car) right 10% center / auto calc(90% * var(--car-scale)) no-repeat,
     url("speed-lines.svg") right center / cover no-repeat,
     linear-gradient(110deg, #081c37 15%, #163964f7 46%, #15346356 92%),
-    #193251 url("tracks/2.webp") center 58% / cover;
+    #193251 var(--track) center 58% / cover;
   padding-right: 40%;
   color: white;
   border: none;

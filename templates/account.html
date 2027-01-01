@@ -8,7 +8,8 @@
   {% call head('个人中心') %}
     {% if g.user.status=='approved' and (not g.user.system_only or g.user.admin_role=='system') %}<a class="button light" href="{{ url_for('driver_page',key=g.user.id) }}">{{ icon('podium', 17) }}我的赛道成绩</a>{% endif %}
   {% endcall %}
-  <section class="panel profile-summary">
+  {% set scene = banner_scene() %}
+  <section class="panel profile-summary" style="--track: url('{{ scene.track }}'); --car: url('{{ scene.car }}')">
     {{ avatar(g.user, 84) }}
     <div>
       <h2>{{ display_name(g.user.id, g.user.nick) }}</h2>

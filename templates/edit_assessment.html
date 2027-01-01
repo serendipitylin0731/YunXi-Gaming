@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from 'ui.html' import head,token,act with context %}
+{% from 'announcement_form.html' import editor with context %}
+{% block title %}{{ '编辑考核公告' if item else '发布考核公告' }}{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='assessment.css', v=1) }}">
+  <script defer src="{{ url_for('static', filename='assessment.js', v=1) }}"></script>
+{% endblock %}
+{% block content %}
+  {% call head(self.title(), '请填写正文或上传竖版海报。发布后，未登录的访客可在首页查看。') %}
+    {% if item %}
+      <form method="post" data-confirm="确定撤下考核公告？正文和海报将一起删除。">
+        {{ token() }}{{ act('withdraw') }}
+        <input type="hidden" name="version" value="{{ version }}">
+        <button class="light">撤下公告</button>
+      </form>
+    {% endif %}
+  {% endcall %}
+  <section class="panel assessment-editor">
+    {{ editor(item, version, assessment=true) }}
+  </section>
+{% endblock %}

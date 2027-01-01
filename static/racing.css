@@ -52,8 +52,7 @@ main .race-row[data-state="live"] .badge {
   text-shadow: 0 2px 0 #3f5d87, 0 4px 10px #06122c;
   color: white;
   background:
-    linear-gradient(155deg, #1327444d, #152b51b0),
-    var(--race-cover) center / cover;
+    linear-gradient(155deg, #1327444d, #152b51b0), #132744;
   border-radius: 11px;
   transform: skew(-6deg);
 }
@@ -71,15 +70,11 @@ main .race-row[data-state="live"] .badge {
   content: "";
   background: linear-gradient(115deg, #10234695 0 47%, #e9b67990 47% 48%, #1931597d 48%);
 }
-.race-row:nth-of-type(4n+1) { --race-cover: url("tracks/136.webp"); }
-.race-row:nth-of-type(4n+2) { --race-cover: url("tracks/81.webp"); }
-.race-row:nth-of-type(4n+3) { --race-cover: url("tracks/98.webp"); }
-.race-row:nth-of-type(4n) { --race-cover: url("tracks/2.webp"); }
 .races-empty .empty {
   min-height: 180px;
   background:
     linear-gradient(98deg, var(--white) 25%, color-mix(in srgb, var(--white) 94%, transparent) 53%, transparent 110%),
-    url("tracks/136.webp") right center / cover;
+    var(--track) right center / cover;
 }
 .races-empty .empty > div { max-width: 68%; }
 
@@ -92,7 +87,7 @@ main .race-row[data-state="live"] .badge {
   color: #fcfdff;
   padding: 22px clamp(20px, 3vw, 40px);
   margin-bottom: 18px;
-  background: #101e36 url("tracks/136.webp") center 44% / cover;
+  background: #101e36;
   box-shadow: 0 11px 26px -13px #041c4d4a;
 }
 .score-art, .scoreboard::before {

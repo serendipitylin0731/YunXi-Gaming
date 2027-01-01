@@ -30,7 +30,6 @@ from .core import (
     timing,
     upload,
 )
-from .posters import REPORT_CARS
 from .tracks import announcement_body, announcement_version, discard_announcement_photo
 
 # Shared with the browser preview. The game pads minutes to two digits while
@@ -633,7 +632,6 @@ def routes(app):
             w=week,
             state=state,
             map=get("maps", week["map"]) if week["map"] else None,
-            week_car=REPORT_CARS[key % len(REPORT_CARS)],
             boards=boards,
             replay_format=REPLAY_FORMAT,
             candidates=candidates,
