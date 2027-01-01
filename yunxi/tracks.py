@@ -71,13 +71,96 @@ def selected_tags():
     return track_tags(values)
 
 
-def track_attributes(key, tag, stars):
+def track_attributes(key, tag, stars, launched):
     # Use the catalog's exact sort order to reposition just this card.
     following = one(
         f"SELECT next_id FROM (SELECT id, lead(id) OVER (ORDER BY {MAP_ORDER}) next_id FROM maps m) WHERE id=?",
         (key,),
     )
-    return {"tag": tag, "stars": stars, "next_id": following["next_id"]}
+    return {
+        "tag": tag,
+        "stars": stars,
+        "release_date": launched,
+        "next_id": following["next_id"],
+    }
+
+
+def edit_track():
+    key = num(request.form.get("map"), "赛道")
+    track = get("maps", key)
+    as_json = request.accept_mimetypes.best == "application/json"
+    back = url_for("maps_page", _anchor=f"map-{key}")
+    originals = {
+        "original_tags": track["tag"],
+        "original_stars": str(track["stars"]),
+        "original_release_date": track["release_date"] or "",
+    }
+    if any(request.form.get(name, value) != value for name, value in originals.items()):
+        message = "这条赛道已被其他人修改。已载入最新资料，请核对后再保存。"
+        if as_json:
+            current = track_attributes(
+                key, track["tag"], track["stars"], track["release_date"]
+            )
+            return {"error": message, **current}, 409
+        flash("这条赛道已被其他人修改，请核对后再保存。", "error")
+        return redirect(back, code=303)
+
+    # A date-only form from an already open tab must preserve the other fields.
+    date_only = request.form["action"] == "edit_date"
+    try:
+        launched = track["release_date"]
+        if date_only or "release_date" in request.form:
+            launched = release_date(required=date_only)
+        stars, tags = track["stars"], track["tag"]
+        if not date_only:
+            stars = num(request.form.get("stars", stars), "星级", 1, 7)
+            # An unchecked group sends no tags. The editor still sends original_tags.
+            if any(name in request.form for name in ("tags", "tag", "original_tags")):
+                tags = selected_tags()
+    except Invalid as error:
+        if as_json:
+            return {"error": str(error)}, 400
+        raise
+    run(
+        "UPDATE maps SET tag=?, stars=?, release_date=? WHERE id=?",
+        (tags, stars, launched, key),
+    )
+    if as_json:
+        if "stars" not in request.form and "release_date" not in request.form:
+            return {"tag": tags}
+        return track_attributes(key, tags, stars, launched)
+    flash("赛道资料已保存。")
+    return redirect(back, code=303)
+
+
+def update_tag_members(tag):
+    if not tag:
+        raise Invalid("请选择需要设置的标签。")
+    names = {
+        n.strip()
+        for n in re.split(r"[,，、;；\n]+", field("names", "赛道列表", 10000, True))
+        if n.strip()
+    }
+    maps = rows("SELECT id,name,tag FROM maps ORDER BY id")
+    missing = names - {m["name"] for m in maps}
+    if missing:
+        raise Invalid("未找到赛道：" + "、".join(sorted(missing)))
+    # A bulk replacement must not overwrite a membership change since opening the editor.
+    original = request.form.get("original_members")
+    members = ",".join(str(m["id"]) for m in maps if tag in m["tag"].split(","))
+    if original is not None and original != members:
+        raise Invalid("这个标签的名单已被其他人修改，未保存。请刷新图鉴后核对。")
+    updates = []
+    for m in maps:
+        labels = set(m["tag"].split(","))
+        labels.discard(tag)
+        if m["name"] in names:
+            labels.add(tag)
+        value = track_tags(labels)
+        if value != m["tag"]:
+            updates.append((value, m["id"]))
+    g.db.executemany("UPDATE maps SET tag=? WHERE id=?", updates)
+    return updates
 
 
 def routes(app):
@@ -92,55 +175,16 @@ def routes(app):
             if tag not in ("", *TAGS):
                 raise Invalid("请选择有效标签。")
             if action == "bulk":
-                if not tag:
-                    raise Invalid("请选择需要设置的标签。")
-                names = {
-                    n.strip()
-                    for n in re.split(
-                        r"[,，、;；\n]+", field("names", "赛道列表", 10000, True)
-                    )
-                    if n.strip()
-                }
-                maps = rows("SELECT id,name,tag FROM maps")
-                missing = names - {m["name"] for m in maps}
-                if missing:
-                    raise Invalid("未找到赛道：" + "、".join(sorted(missing)))
-                updates = []
-                for m in maps:
-                    labels = set(m["tag"].split(","))
-                    labels.discard(tag)
-                    if m["name"] in names:
-                        labels.add(tag)
-                    value = track_tags(labels)
-                    if value != m["tag"]:
-                        updates.append((value, m["id"]))
-                g.db.executemany("UPDATE maps SET tag=? WHERE id=?", updates)
-            elif action == "edit":
-                k = num(request.form.get("map"), "赛道")
-                track = get("maps", k)
-                as_json = request.accept_mimetypes.best == "application/json"
-                original = request.form.get("original_tags")
-                original_stars = request.form.get("original_stars")
-                if (original is not None and original != track["tag"]) or (
-                    original_stars is not None and original_stars != str(track["stars"])
-                ):
-                    message = "赛道属性已更新，请核对最新星级和标签后再保存。"
-                    if as_json:
-                        return {"error": message, **track_attributes(k, track["tag"], track["stars"])}, 409
-                    flash(message, "error")
-                    return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
                 try:
-                    tags = selected_tags()
-                    stars = num(request.form.get("stars", track["stars"]), "星级", 1, 7)
+                    updates = update_tag_members(tag)
                 except Invalid as error:
-                    if as_json:
+                    if request.accept_mimetypes.best == "application/json":
                         return {"error": str(error)}, 400
                     raise
-                run("UPDATE maps SET tag=?,stars=? WHERE id=?", (tags, stars, k))
-                if as_json:
-                    return track_attributes(k, tags, stars) if "stars" in request.form else {"tag": tags}
-                flash("赛道属性已保存。")
-                return redirect(url_for("maps_page", _anchor=f"map-{k}"), code=303)
+                if request.accept_mimetypes.best == "application/json":
+                    return {"updated": {key: value for value, key in updates}}
+            elif action in ("edit", "edit_date"):
+                return edit_track()
             elif action == "add":
                 name = field("name", "赛道名称")
                 stars = num(request.form.get("stars"), "星级", 1, 7)
@@ -157,13 +201,6 @@ def routes(app):
                         selected_tags(),
                         launched,
                     ),
-                )
-            elif action == "edit_date":
-                key = num(request.form.get("map"), "赛道")
-                get("maps", key)
-                run(
-                    "UPDATE maps SET release_date=? WHERE id=?",
-                    (release_date(required=True), key),
                 )
             else:
                 abort(400)

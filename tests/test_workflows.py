@@ -349,6 +349,11 @@ class Workflows(unittest.TestCase):
                 self.assertIn('aria-controls="track-dialog"', page)
                 for control in ("search", "stars", "tag-mode", "apply"):
                     self.assertIn(f'id="picker-{control}"', page)
+                for prefix in ("picker", "map") if path == "/maps" else ("picker",):
+                    self.assertEqual(page.count(f'name="{prefix}-stars"'), 7)
+                    self.assertIn(f'name="{prefix}-tags"', page)
+                    self.assertIn(f'name="{prefix}-exclude"', page)
+                    self.assertIn(f'name="{prefix}-tag-mode" value="all"', page)
 
     def test_track_pickers_reflect_the_current_weekly_pool(self):
         self.post(self.admin, "/weeks", title="本周图池", deadline="2099-12-15T20:00")
@@ -491,11 +496,34 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图")
         self.assertIn("联赛", self.scalar("SELECT tag FROM maps WHERE id=2").split(","))
 
-    def test_track_card_tag_editor_checks_permissions_and_preserves_newer_edits(self):
+    def test_bulk_tag_list_rejects_stale_membership(self):
+        with self.admin.session_transaction() as session:
+            csrf = session["csrf"]
+        fields = {"action": "bulk", "tag": "道具", "names": "八闽山海", "original_members": "", "_csrf": csrf}
+        headers = {"Accept": "application/json"}
+        self.post(self.admin, "/maps", action="edit", map=1, tags=["水图", "道具"])
+        stale = self.admin.post("/maps", data=fields, headers=headers)
+        self.assertEqual(stale.status_code, 400)
+        self.assertIn("名单已被其他人修改", stale.json["error"])
+        self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "水图,道具")
+        fields["original_members"] = "1"
+        saved = self.admin.post("/maps", data=fields, headers=headers)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json["updated"], {"1": "水图", "2": "联赛,道具"})
+
+    def test_track_manager_checks_permissions_and_preserves_newer_edits(self):
         _, member = self.person("12341002", "组员")
-        editor = 'data-open-dialog="edit-track-tags"'
-        self.assertIn(editor, self.admin.get("/maps").get_data(as_text=True))
-        self.assertNotIn(editor, member.get("/maps").get_data(as_text=True))
+        editor = 'data-open-dialog="track-manager"'
+        catalog = self.admin.get("/maps").get_data(as_text=True)
+        self.assertEqual(catalog.count(editor), 1)
+        self.assertNotIn('data-open-dialog="edit-track-', catalog)
+        self.assertNotIn('value="edit_date"', catalog)
+        form = catalog.split('<form id="edit-track"', 1)[1].split("</form>", 1)[0]
+        for name in ("map", "stars", "tags", "release_date", "original_release_date"):
+            self.assertIn(f'name="{name}"', form)
+        member_page = member.get("/maps").get_data(as_text=True)
+        self.assertNotIn(editor, member_page)
+        self.assertNotIn('id="track-manager"', member_page)
 
         original = self.scalar("SELECT tag FROM maps WHERE id=1")
         fields = dict(action="edit", map=1, original_tags=original, tags=["水图", "联赛"])
@@ -519,6 +547,40 @@ class Workflows(unittest.TestCase):
         cleared = self.admin.post("/maps", data=fields, headers=headers)
         self.assertEqual(cleared.get_json(), {"tag": ""})
         self.assertEqual(self.scalar("SELECT tag FROM maps WHERE id=1"), "")
+
+    def test_track_details_save_atomically_and_detect_date_conflicts(self):
+        with self.admin.session_transaction() as session:
+            csrf = session["csrf"]
+
+        def details():
+            return tuple(self.db.execute("SELECT stars,tag,release_date FROM maps WHERE id=1").fetchone())
+
+        before = details()
+        data = {
+            "action": "edit", "map": 1, "stars": 1, "tags": ["联赛", "巅峰赛"], "_csrf": csrf,
+            "original_stars": before[0], "original_tags": before[1], "original_release_date": before[2],
+        }
+
+        def submit(**changes):
+            return self.admin.post("/maps", data=data | changes, headers={"Accept": "application/json"})
+
+        self.assertEqual(submit(release_date="2026-02-29").status_code, 400)
+        self.assertEqual(details(), before)
+        saved = submit(release_date="2016-01-01")
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(details(), (1, "联赛,巅峰赛", "2016-01-01"))
+        self.assertEqual(saved.json["release_date"], "2016-01-01")
+        self.assertEqual(saved.json["next_id"], self.scalar("SELECT id FROM maps WHERE name='大坝'"))
+        data.update(original_stars=1, original_tags="联赛,巅峰赛", original_release_date="2016-01-01")
+        self.db.execute("UPDATE maps SET release_date='2021-01-01' WHERE id=1")
+        stale = submit(stars=5, tags=["水图"], release_date="")
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json["release_date"], "2021-01-01")
+        self.assertEqual(details(), (1, "联赛,巅峰赛", "2021-01-01"))
+        cleared = submit(release_date="", original_release_date="2021-01-01")
+        self.assertEqual(cleared.status_code, 200)
+        self.assertIsNone(cleared.json["release_date"])
+        self.assertEqual(details(), (1, "联赛,巅峰赛", None))
 
     def test_track_star_edit_survives_restart_and_rejects_stale_updates(self):
         key = self.scalar("SELECT id FROM maps WHERE name='桃源剑阁'")

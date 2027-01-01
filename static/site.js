@@ -55,7 +55,7 @@ document.addEventListener("click", (event) => {
       panel.showModal();
       return;
     }
-    const anchor = opener.closest(".map-card-entry, .table-wrap, .map-selection-tools, .page-heading");
+    const anchor = opener.closest(".table-wrap, .page-heading");
     if (anchor) anchor.after(panel);
     openPanel(panel, opener);
   }
@@ -309,218 +309,6 @@ for (const controls of document.querySelectorAll(".round-navigation")) {
   strip.addEventListener("scroll", updateNavigation, { passive: true });
   if (window.ResizeObserver) new ResizeObserver(updateNavigation).observe(strip);
   updateNavigation();
-}
-
-if (byId("map-reel")) {
-  const cards = Array.from(document.querySelectorAll(".catalog .map-card"));
-  const tracks = new Map(cards.map((card) => [
-    card.dataset.name,
-    {
-      name: card.dataset.name,
-      image: card.querySelector("img").getAttribute("src"),
-      stars: Number(card.dataset.stars),
-    },
-  ]));
-  const trackEditor = byId("edit-track-tags");
-  if (trackEditor) {
-    const form = trackEditor.querySelector("form");
-    const save = form.querySelector("button");
-    const close = trackEditor.querySelector("[data-close-dialog]");
-    const message = byId("track-tag-error");
-    const feedback = byId("track-tag-feedback");
-    let editing;
-    let feedbackTimer;
-    function prefill({ tag, stars }) {
-      form.elements.stars.value = stars;
-      form.elements.original_stars.value = stars;
-      form.elements.original_tags.value = tag;
-      const labels = tag.split(",");
-      for (const input of form.querySelectorAll('input[name="tags"]')) {
-        input.checked = labels.includes(input.value);
-      }
-    }
-    function updateCard(card, { tag, stars, next_id }) {
-      if (!card) return;
-      if (Number(card.dataset.stars) !== stars) {
-        card.dataset.stars = stars;
-        card.querySelector(".map-stars").textContent = stars + " 星";
-        const entry = card.closest(".map-card-entry") || card;
-        const grid = entry.parentElement;
-        const next = grid.querySelector(`.map-card[data-id="${next_id}"]`);
-        grid.insertBefore(entry, next?.closest(".map-card-entry") || next);
-      }
-      card.dataset.tag = tag;
-      const chips = (tag ? tag.split(",") : []).map((label) => {
-        const chip = document.createElement("span");
-        chip.className = "map-tag";
-        chip.dataset.tag = label;
-        chip.textContent = label;
-        return chip;
-      });
-      card.querySelector("[data-track-tags]").replaceChildren(...chips);
-    }
-    document.querySelector(".catalog").addEventListener("click", (event) => {
-      const button = event.target.closest('[data-open-dialog="edit-track-tags"]');
-      if (!button) return;
-      editing = button.previousElementSibling;
-      const track = editing.dataset;
-      form.elements.map.value = track.id;
-      trackEditor.querySelector("h2").textContent = "修改赛道属性 · " + track.name;
-      message.hidden = true;
-      prefill(track);
-    });
-    trackEditor.addEventListener("cancel", (event) => {
-      if (save.disabled) event.preventDefault();
-    });
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (save.disabled) return;
-      close.disabled = save.disabled = true;
-      message.hidden = true;
-      const position = window.scrollY;
-      try {
-        const response = await fetch(form.getAttribute("action") || location.pathname, {
-          method: "POST",
-          headers: { Accept: "application/json" },
-          body: new FormData(form),
-          redirect: "error",
-        });
-        const result = await response.json();
-        if (typeof result.tag === "string") {
-          tracks.get(editing.dataset.name).stars = result.stars;
-          updateCard(editing, result);
-          updateCard(document.querySelector(`#track-dialog .map-card[data-id="${editing.dataset.id}"]`), result);
-          prefill(result);
-          refresh(!busy);
-        }
-        if (response.ok) {
-          trackEditor.close();
-          window.scrollTo({ top: position, behavior: "instant" });
-          feedback.hidden = false;
-          feedback.textContent = "赛道属性已保存。";
-          clearTimeout(feedbackTimer);
-          feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 3000);
-        } else {
-          message.textContent = result.error || "赛道属性未保存，请重试。";
-          message.hidden = false;
-        }
-      } catch {
-        message.textContent = "无法确认保存结果，请重试。";
-        message.hidden = false;
-      } finally {
-        close.disabled = save.disabled = false;
-      }
-    });
-  }
-  const poolButton = byId("map-reel-pool");
-  const reel = new TrackReel(byId("map-reel"), poolButton);
-  const repeat = byId("repeat");
-  const search = byId("map-search");
-  const query = bindTrackSearch(search, () => refresh(!busy));
-  const spinButton = byId("spin");
-  const result = byId("spin-result");
-  const selectedOnly = byId("selected-only");
-  const used = new Set();
-  const controls = [
-    ...document.querySelectorAll("#map-filters input, #map-filters select"),
-    byId("map-reset-filters"),
-    repeat,
-    selectedOnly,
-    byId("reset-reel"),
-    poolButton,
-    byId("mark-maps"),
-    byId("invert-maps"),
-    byId("clear-maps"),
-  ];
-  let pool = [];
-  let busy = false;
-  function refresh(redraw = true) {
-    pool = [];
-    let shown = 0;
-    let checked = 0;
-    let eligible = 0;
-    const matches = trackFilter("map", query.value);
-    for (const card of cards) {
-      const d = card.dataset;
-      card.hidden = !matches(d);
-      if (trackEditor) card.parentElement.hidden = card.hidden;
-      const selected = card.querySelector("input").checked;
-      if (selected) checked++;
-      if (card.hidden) continue;
-      shown++;
-      if (selectedOnly.checked && !selected) continue;
-      eligible++;
-      if (repeat.checked || !used.has(d.name)) pool.push(tracks.get(d.name));
-    }
-    byId("mark-maps").disabled = busy || !shown;
-    byId("invert-maps").disabled = busy || !shown;
-    byId("clear-maps").disabled = busy || (!checked && !selectedOnly.checked);
-    byId("shown-count").textContent = checked ? `已选 ${checked} · 可抽 ${pool.length}` : `${shown} 张`;
-    byId("map-empty").hidden = shown !== 0;
-    let hint = `当前可抽 ${pool.length} 张赛道`;
-    if (!shown) hint = "没有匹配赛道，请调整筛选";
-    else if (!eligible) hint = checked ? "已选赛道不在筛选结果中" : "请勾选赛道，或关闭仅从勾选赛道抽取";
-    else if (!pool.length) hint = "已抽完，点击重置可重新抽取";
-    else if (selectedOnly.checked) hint = `已选 ${checked} 张，当前可抽 ${pool.length} 张`;
-    byId("pool-count").textContent = hint;
-    spinButton.disabled = busy || !pool.length;
-    reel.update(pool, !redraw);
-  }
-  const filterInputs = controls.filter((e) => e !== search && e.matches("input, select"));
-  for (const ctrl of filterInputs) {
-    ctrl.addEventListener("input", () => refresh());
-  }
-  for (const button of [byId("mark-maps"), byId("invert-maps")]) {
-    button.addEventListener("click", () => {
-      for (const card of cards) {
-        if (card.hidden) continue;
-        const input = card.querySelector("input");
-        input.checked = button.id === "mark-maps" || !input.checked;
-      }
-      selectedOnly.checked = true;
-      refresh();
-    });
-  }
-  byId("clear-maps").addEventListener("click", () => {
-    for (const card of cards) card.querySelector("input").checked = false;
-    selectedOnly.checked = false;
-    refresh();
-  });
-  for (const card of cards) card.addEventListener("change", (event) => {
-    if (event.target.checked) selectedOnly.checked = true;
-    refresh();
-  });
-  async function spin() {
-    if (busy || !pool.length) return;
-    busy = true;
-    const focused = document.activeElement;
-    spinButton.disabled = true;
-    for (const ctrl of controls) ctrl.disabled = true;
-    for (const card of cards) card.querySelector("input").disabled = true;
-    const { name, stars } = pool[randomIndex(pool.length)];
-    drawStatus(result, "正在抽图…");
-    try {
-      await reel.spin(name, !reducedMotion);
-      used.add(name);
-      drawStatus(result, `${name}，${stars} 星`);
-    } catch {
-      drawStatus(result, "未能完成抽图，请重试。", true);
-    } finally {
-      busy = false;
-      for (const ctrl of controls) ctrl.disabled = false;
-      for (const card of cards) card.querySelector("input").disabled = false;
-      refresh(false);
-      if (focused === spinButton && !focused.disabled && document.activeElement === document.body)
-        focused.focus({ preventScroll: true });
-    }
-  }
-  spinButton.addEventListener("click", spin);
-  byId("reset-reel").addEventListener("click", () => {
-    used.clear();
-    drawStatus(result, "");
-    refresh();
-  });
-  refresh();
 }
 
 const weeklyForm = byId("weekly-draw");
@@ -854,9 +642,9 @@ document.querySelectorAll("[data-share-code]").forEach(bindShareCode);
 const recordFilters = byId("record-filters");
 if (recordFilters) {
   const cards = document.querySelectorAll(".record-track");
-  const query = bindTrackSearch(byId("record-search"), refreshRecords);
+  const filters = bindTrackFilters("record", refreshRecords);
   function refreshRecords() {
-    const matches = trackFilter("record", query.value);
+    const { matches } = filters.read();
     let count = 0;
     for (const card of cards) {
       card.hidden = !matches(card.dataset);
@@ -864,9 +652,6 @@ if (recordFilters) {
     }
     byId("record-count").textContent = count + " / " + cards.length + " 张赛道";
     byId("record-empty").hidden = count > 0;
-  }
-  for (const control of recordFilters.querySelectorAll("select, input[type=checkbox]")) {
-    control.addEventListener("change", refreshRecords);
   }
   refreshRecords();
 }

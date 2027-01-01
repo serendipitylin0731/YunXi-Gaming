@@ -31,58 +31,92 @@ function bindTrackSearch(input, refresh) {
     composing = false;
   }
 
-  // Reset only the search criteria. The draw history and checked tracks survive.
-  const filters = input.closest(".filters");
-  function resetFilters() {
-    clear();
-    if (!filters) return;
-    for (const select of filters.querySelectorAll("select")) select.selectedIndex = 0;
-    const controls = filters.closest(".track-controls") || filters;
-    for (const box of controls.querySelectorAll('input[type="checkbox"]')) box.checked = false;
-  }
-  filters?.querySelector("[data-reset-filters]")?.addEventListener("click", () => {
-    resetFilters();
-    refresh();
-  });
   return {
-    get value() {
-      return query;
-    },
+    get value() { return query; },
     clear,
-    resetFilters,
   };
 }
 
-// The public roulette and the form pickers filter the same map card metadata.
-function trackFilter(prefix, query) {
-  const value = (suffix) =>
-    document.getElementById(prefix + "-" + suffix).value;
-  const stars = new Set(Array.from(
-    document.querySelectorAll(`#${prefix}-stars input:checked, #${prefix}-stars option:checked`),
-    (input) => input.value,
-  ).filter(Boolean));
-  const mode = value("tag-mode");
-  // Explicitly show when the tag checkboxes do not participate in filtering.
-  document.querySelector(`input[name="${prefix}-tags"]`)
-    ?.closest("fieldset").toggleAttribute("disabled", mode === "untagged");
-  const selected = Array.from(
-    document.querySelectorAll(`input[name="${prefix}-tags"]:checked`),
-    (input) => input.value,
-  );
-  return ({ name, stars: rating, tag: category }) => {
-    if (
-      !name.normalize("NFKC").toLowerCase().includes(query) ||
-      (stars.size && !stars.has(rating))
-    )
-      return false;
-    if (mode === "untagged") return !category;
-    if (!selected.length) return true;
+// The catalog, every picker and personal records use the same filter rules.
+// The returned predicate only reads a snapshot, never the DOM for each card.
+function bindTrackFilters(prefix, refresh) {
+  const root = document.getElementById(prefix + "-filters");
+  const search = root.querySelector('input[type="search"]');
+  const query = bindTrackSearch(search, refresh);
+  const groups = Array.from(root.querySelectorAll("[data-facet]"));
+  const untagged = root.querySelector("[data-untagged]");
+  const mode = root.querySelector(".filter-rule");
+  const tags = root.querySelectorAll(`[name="${prefix}-tags"], [name="${prefix}-exclude"]`);
+  const reset = root.querySelector("[data-reset-filters]");
+  const onlySelected = root.closest(".track-controls")?.querySelector("#picker-selected");
 
-    const labels = (category || "-").split(",");
-    if (mode === "all") return selected.every((tag) => labels.includes(tag));
-    const hasMatch = selected.some((tag) => labels.includes(tag));
-    return mode === "none" ? !hasMatch : hasMatch;
-  };
+  function resetGroup(group) {
+    for (const box of group.querySelectorAll("input")) box.checked = box.defaultChecked;
+  }
+  function clear() {
+    query.clear();
+    for (const group of groups) resetGroup(group);
+    if (onlySelected) onlySelected.checked = false;
+  }
+  reset.addEventListener("click", () => {
+    clear();
+    refresh();
+  });
+  for (const group of groups) {
+    group.querySelector("[data-reset-group]").addEventListener("click", () => {
+      resetGroup(group);
+      refresh();
+    });
+  }
+
+  root.addEventListener("change", ({ target }) => {
+    if (target === search) return;
+    if (target.checked && target === untagged) {
+      for (const box of tags) box.checked = false;
+    } else if (target.checked && target.type === "checkbox" && !target.closest('[data-facet="stars"]')) {
+      // The last choice wins if a tag moves between include and exclude.
+      untagged.checked = false;
+      for (const box of tags)
+        if (box !== target && box.value === target.value) box.checked = false;
+    }
+    refresh();
+  });
+  onlySelected?.addEventListener("change", refresh);
+
+  function read() {
+    const checked = (group) => Array.from(
+      root.querySelectorAll(`[name="${prefix}-${group}"]:checked`), (box) => box.value,
+    );
+    const stars = checked("stars");
+    const include = checked("tags");
+    const exclude = checked("exclude");
+    const all = mode.querySelector(":checked").value === "all";
+    const noTags = untagged.checked;
+    const text = query.value;
+    for (const group of groups) {
+      const empty = !group.querySelector('input[type="checkbox"]:checked');
+      group.querySelector("[data-reset-group]").setAttribute("aria-pressed", String(empty));
+    }
+
+    const summary = [
+      text && `“${text}”`,
+      stars.length && stars.join("、") + " 星",
+      noTags && "仅无标签",
+      include.length && "包含" + include.join(all ? "和" : "或"),
+      exclude.length && "排除" + exclude.join("、"),
+    ].filter(Boolean).join(" · ");
+    function matches({ name, stars: rating, tag }) {
+      if (text && !name.normalize("NFKC").toLowerCase().includes(text)) return false;
+      if (stars.length && !stars.includes(rating)) return false;
+      if (noTags) return !tag;
+      const labels = tag ? tag.split(",") : [];
+      const has = (label) => labels.includes(label);
+      if (exclude.some(has)) return false;
+      return !include.length || (all ? include.every(has) : include.some(has));
+    }
+    return { matches, summary };
+  }
+  return { read, clear };
 }
 
 function setupTrackPicker(dialog) {
@@ -95,14 +129,23 @@ function setupTrackPicker(dialog) {
   const pool = browse?.dataset.trackBrowse.split(",") || [];
   const fields = document.querySelectorAll(".track-field");
   const search = dialog.querySelector("#picker-search");
-  const query = bindTrackSearch(search, refreshResults);
-  const filters = dialog.querySelector("#picker-filters");
+  const filters = bindTrackFilters("picker", refreshResults);
   const results = dialog.querySelector(".track-results");
   const selectedOnly = dialog.querySelector("#picker-selected");
   const tools = dialog.querySelector(".track-tools");
   const confirm = dialog.querySelector("#picker-apply");
   const clear = dialog.querySelector("#picker-clear");
+  const toggle = dialog.querySelector("#toggle-filters");
   let field, allowed, chosen;
+
+  function expandFilters(open) {
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.querySelector("span").textContent = open ? "收起" : "筛选";
+    toggle.setAttribute("aria-label", open ? "收起筛选" : "展开筛选");
+  }
+  toggle.addEventListener("click", () => {
+    expandFilters(toggle.getAttribute("aria-expanded") !== "true");
+  });
 
   const selectOf = (field) => field.querySelector(".track-value");
   const namesOf = (text) =>
@@ -147,11 +190,11 @@ function setupTrackPicker(dialog) {
     if (first) image.src = first.querySelector("img").getAttribute("src");
     const summary =
       selected.length > 1
-        ? "已选 " + selected.length + " 张地图"
+        ? "已选 " + selected.length + " 张赛道"
         : first
           ? first.dataset.name + " · " + first.dataset.stars + " 星" +
             (selected[0].hasAttribute("data-archived") ? "（已移出图池）" : "")
-          : "选择地图";
+          : "选择赛道";
     button.querySelector(".track-selection").textContent = summary;
     button.setAttribute(
       "aria-label",
@@ -160,8 +203,10 @@ function setupTrackPicker(dialog) {
   }
 
   function refresh() {
-    const matches = trackFilter("picker", query.value);
+    const { matches, summary } = filters.read();
+    dialog.querySelector("#picker-summary").textContent = summary;
     let count = 0;
+    let selectedCount = 0;
     for (const card of cards) {
       const id = card.dataset.id;
       const input = card.querySelector("input");
@@ -170,28 +215,37 @@ function setupTrackPicker(dialog) {
         !allowed.has(id) ||
         !matches(card.dataset) ||
         (selectedOnly.checked && !input.checked);
-      if (!card.hidden) count++;
+      if (!card.hidden) {
+        count++;
+        if (input.checked) selectedCount++;
+      }
     }
     const empty = dialog.querySelector("#picker-empty");
     empty.hidden = count !== 0;
-    if (!count)
-      empty.textContent = selectedOnly.checked && !chosen.size
-        ? "尚未选择赛道，请取消「仅看已选」。"
-        : "没有符合条件的赛道，请调整筛选。";
+    if (!count) {
+      const hiddenSelection = selectedOnly.checked && chosen.size;
+      empty.querySelector("span").textContent = hiddenSelection
+        ? "已选赛道都在当前筛选范围外。"
+        : selectedOnly.checked ? "尚未选择赛道。" : "没有符合条件的赛道。";
+      empty.querySelector("[data-show-all]").textContent = hiddenSelection ? "显示全部已选" : "显示全部赛道";
+    }
     const minimum = field ? Number(field.dataset.minimum) : 0;
     const [first] = chosen;
     const current = field && !selectOf(field).multiple && byTrack.get(first);
     const status = dialog.querySelector("#picker-count");
-    status.textContent = current
-      ? "已选 " + current.dataset.name
-      : "找到 " + count + " 张" +
-        (field ? " · 已选 " + chosen.size + " 张" : "") +
-        (minimum > 1 && chosen.size < minimum ? "（至少选 " + minimum + " 张）" : "");
+    const outside = chosen.size - selectedCount;
+    status.textContent = "找到 " + count + " 张" +
+      (field ? " · 已选 " + (current ? current.dataset.name : chosen.size + " 张") : "") +
+      (outside ? (current ? "（不在结果中）" : "（含筛选外 " + outside + " 张）") : "") +
+      (minimum > 1 && chosen.size < minimum ? "（至少选 " + minimum + " 张）" : "");
     confirm.disabled = chosen.size < minimum;
     clear.hidden =
       !field || minimum > 0 || selectOf(field).multiple || !chosen.size;
     for (const button of tools.querySelectorAll("[data-mark]"))
-      button.disabled = !count;
+      button.disabled = button.dataset.mark === "clear" ? !chosen.size : !count;
+    const all = tools.querySelector('[data-mark="yes"]');
+    all.textContent = count && count === selectedCount ? "取消全选" : "全选结果";
+    all.dataset.unmark = String(count > 0 && count === selectedCount);
   }
 
   function refreshResults() {
@@ -220,7 +274,9 @@ function setupTrackPicker(dialog) {
     useMatchPool(select);
     allowed = new Set(select ? Array.from(select.options, (o) => o.value) : pool);
     chosen = new Set(select ? valuesOf(select).map((o) => o.value) : []);
-    query.resetFilters();
+    filters.clear();
+    expandFilters(!matchMedia("(max-height: 600px)").matches);
+    dialog.querySelector("#picker-conditions").scrollTop = 0;
     tools.hidden = !select?.multiple;
     confirm.hidden = !select;
     confirm.textContent = field?.hasAttribute("data-edit-pool") ? "保存图池" : "确认选择";
@@ -247,12 +303,6 @@ function setupTrackPicker(dialog) {
   for (const container of fields) {
     const select = selectOf(container);
     const button = container.querySelector(".track-trigger");
-    const dateInput = select.form.querySelector("[data-track-date]");
-    if (dateInput) {
-      select.addEventListener("change", () => {
-        dateInput.value = byTrack.get(select.value)?.dataset.releaseDate || "";
-      });
-    }
     if (container.hasAttribute("data-sync-names")) {
       const text = select.form.elements.names;
       function syncFromText() {
@@ -277,10 +327,13 @@ function setupTrackPicker(dialog) {
     });
   }
   browse?.addEventListener("click", () => open(null));
-  const filterInputs = filters.querySelectorAll("input:not([type=search]), select");
-  for (const control of [...filterInputs, selectedOnly]) {
-    control.addEventListener("input", refreshResults);
-  }
+  dialog.querySelector("[data-show-all]").addEventListener("click", () => {
+    const showChosen = selectedOnly.checked && chosen.size > 0;
+    filters.clear();
+    selectedOnly.checked = showChosen;
+    refreshResults();
+    if (matchMedia("(pointer: fine)").matches) search.focus({ preventScroll: true });
+  });
   dialog.querySelector(".map-grid").addEventListener("change", (event) => {
     const input = event.target;
     if (!selectOf(field).multiple) chosen.clear();
@@ -290,10 +343,17 @@ function setupTrackPicker(dialog) {
   });
   for (const button of tools.querySelectorAll("[data-mark]")) {
     button.addEventListener("click", () => {
-      for (const card of cards) {
-        if (card.hidden) continue;
-        if (button.dataset.mark === "yes") chosen.add(card.dataset.id);
-        else chosen.delete(card.dataset.id);
+      if (button.dataset.mark === "clear") {
+        chosen.clear();
+        selectedOnly.checked = false;
+      } else {
+        for (const card of cards) {
+          if (card.hidden) continue;
+          const id = card.dataset.id;
+          if (button.dataset.unmark === "true" || (button.dataset.mark === "invert" && chosen.has(id)))
+            chosen.delete(id);
+          else chosen.add(id);
+        }
       }
       refresh();
     });

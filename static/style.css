@@ -658,8 +658,7 @@ footer span:last-child {
 .bar,
 .facts,
 .chips,
-.inline,
-.filters {
+.inline {
   flex-wrap: wrap;
 }
 .bar {
@@ -1033,15 +1032,6 @@ dialog#week-proof {
 .source a {
   margin-inline: 4px;
 }
-.filters {
-  display: flex;
-  gap: 14px;
-  margin-bottom: 20px;
-}
-.filters > label:first-child {
-  flex: 1;
-  min-width: 120px;
-}
 .map-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
@@ -1058,16 +1048,6 @@ dialog#week-proof {
 }
 .map-card:has(:checked) {
   outline: 2px solid #587eaa;
-}
-.map-card-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  scroll-margin-block: 12px;
-}
-.map-card-entry > button {
-  align-self: start;
-  margin-top: auto;
 }
 .map-card img {
   width: 100%;
@@ -1259,15 +1239,6 @@ dialog#week-proof {
     flex-wrap: wrap;
   }
 
-  .filters {
-    gap: 8px;
-  }
-  .filters > label:first-child {
-    flex-basis: 100%;
-  }
-  .filters > label {
-    flex: 1;
-  }
   .map-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -1342,8 +1313,7 @@ dialog#week-proof {
   flex-direction: column;
   height: min(780px, calc(100dvh - 28px));
 }
-.track-dialog-body .panel-head,
-.track-dialog-body .filters {
+.track-dialog-body .panel-head {
   margin: 0 0 12px;
 }
 .track-tools,
@@ -1389,9 +1359,6 @@ dialog#week-proof {
 @media (max-width: 620px) {
   .track-dialog-body {
     padding: 12px;
-  }
-  .track-dialog-body .filters {
-    gap: 4px 8px;
   }
   .track-tools .small {
     font-size: 0.8rem;
@@ -1446,12 +1413,6 @@ dialog#week-proof {
   font-size: 0.9rem;
   font-weight: 550;
 }
-:is(#map-filters, #picker-filters) .tag-options {
-  flex-basis: 100%;
-}
-:is(#map-filters, #picker-filters) .tag-options .chips {
-  gap: 6px;
-}
 .map-selection-tools {
   gap: 8px;
   margin-bottom: 14px;
@@ -1487,7 +1448,7 @@ dialog#week-proof {
 
 #track-dialog {
   margin: auto;
-  width: min(900px, calc(100vw - 24px));
+  width: min(1030px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   padding: 0;
@@ -1756,14 +1717,16 @@ button.confirm-delete { background: #9d3542; border-color: #9d3542; color: white
   .week-tabs strong { grid-column: 1 / -1; }
 }
 
-#map-stars .chips > label {
-  padding-inline: 7px;
-  gap: 4px;
-  white-space: nowrap;
-  cursor: pointer;
+@media (max-width: 310px) {
+  .top { padding-inline: 6px; gap: 4px; }
+  .top .crumb { display: none; }
+  .top-actions .theme-control { --target: 29px; }
 }
 #track-tag-feedback {
   position: fixed;
+  max-width: calc(100vw - 28px);
+  width: max-content;
+  overflow-wrap: anywhere;
   inset: auto 50% 24px auto;
   transform: translateX(50%);
   z-index: 10;

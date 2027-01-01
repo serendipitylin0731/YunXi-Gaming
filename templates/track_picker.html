@@ -5,7 +5,7 @@
     <span class="track-label">{{ label }}</span>
     <select class="track-value" aria-label="{{ label }}"{% if not textfield %} name="{{ name }}"{% endif %}
             {% if match_pool %}data-match-pool{% endif %} {% if multiple %}multiple{% endif %} {% if minimum %}required{% endif %}>
-      {% if not multiple and (selected is none or not minimum) %}<option value="">请选择地图</option>{% endif %}
+      {% if not multiple and (selected is none or not minimum) %}<option value="">请选择赛道</option>{% endif %}
       {% if archived %}
         <option value="{{ archived.map }}" data-archived selected>{{ archived.name }}（已移出图池）</option>
       {% endif %}
@@ -15,7 +15,7 @@
     </select>
     <button type="button" class="track-trigger light" aria-haspopup="dialog" aria-controls="track-dialog" aria-expanded="false" hidden>
       <img class="track-thumb" alt="" hidden>
-      <span class="track-selection">选择地图</span>
+      <span class="track-selection">选择赛道</span>
       {{ icon('search', 17) }}
     </button>
   </div>
@@ -31,61 +31,71 @@
 {% endmacro %}
 
 {% macro filters(prefix, tags) %}
-  {% set clear %}
-    <button type="button" id="{{ prefix }}-reset-filters" class="light small" data-reset-filters>清除筛选</button>
-  {% endset %}
-  {% set match %}
-    <label class="tag-match"><span>标签匹配</span><select id="{{ prefix }}-tag-mode">
-      <option value="any">符合任一标签</option>
-      <option value="all">符合所有标签</option>
-      <option value="none">排除所选标签</option>
-      <option value="untagged">仅无标签</option>
-    </select></label>
-  {% endset %}
-  <div class="filters" id="{{ prefix }}-filters">
+  <div class="track-filters" id="{{ prefix }}-filters">
     {% if prefix == 'map' %}
       <div class="filter-heading">
-        <h2>
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <path d="M3 5h18M3 12h18M3 19h18" />
-            <path stroke-width="4" d="M9 4v2M16 11v2M7 18v2" />
-          </svg>
-          赛道筛选
-        </h2>
-        {{ clear }}
+        <h2>{{ icon('settings',20) }}赛道筛选</h2>
+        <span id="map-filter-count" class="count" role="status"></span>
       </div>
     {% endif %}
-    <label class="track-search">
-      <span>搜索赛道</span>
-      {{ icon('search', 17) }}
-      <input type="search" id="{{ prefix }}-search" placeholder="搜索赛道名称" autocomplete="off" enterkeyhint="search">
-    </label>
-    {% if prefix == 'map' %}
-      {{ match }}
-      <fieldset class="tag-options" id="map-stars">
-        <legend>星级 <small>可多选，留空不限</small></legend>
-        <div class="chips">
+    <div class="filter-search-row">
+      <label class="track-search">
+        {{ icon('search', 18) }}
+        <input type="search" id="{{ prefix }}-search" placeholder="搜索赛道名称" aria-label="搜索赛道名称" autocomplete="off" enterkeyhint="search">
+      </label>
+      {% if prefix == 'picker' %}
+        <button type="button" id="toggle-filters" class="light small" aria-controls="picker-conditions" aria-expanded="true">{{ icon('settings', 15) }}<span>收起</span></button>
+      {% endif %}
+      <button type="button" id="{{ prefix }}-reset-filters" class="textbtn" aria-label="清除筛选" data-reset-filters>{{ icon('refresh', 15) }}<span>清除<span>筛选</span></span></button>
+    </div>
+    <div class="filter-conditions" id="{{ prefix }}-conditions">
+      <div class="filter-row" id="{{ prefix }}-stars" data-facet="stars" role="group" aria-label="赛道星级">
+        <span class="filter-label">星级</span>
+        <small>可多选</small>
+        <div class="filter-chips star-chips">
+          <button type="button" data-reset-group aria-label="不限星级" aria-pressed="true">不限</button>
           {% for n in range(1,8) %}
-            <label><input type="checkbox" name="map-stars" value="{{ n }}">{{ n }} 星</label>
+            <label>
+              <input type="checkbox" name="{{ prefix }}-stars" value="{{ n }}" aria-label="{{ n }} 星">
+              <span>{{ n }}<i aria-hidden="true"></i></span>
+            </label>
           {% endfor %}
         </div>
-      </fieldset>
-    {% else %}
-    <label><span>星级</span><select id="{{ prefix }}-stars">
-      <option value="">全部星级</option>
-      {% for n in range(1,8) %}<option value="{{ n }}">{{ n }} 星</option>{% endfor %}
-    </select></label>
-    {% endif %}
-    {{ tag_checkboxes(tags, prefix~'-tags', prefix~'-tag') }}
-    {% if prefix != 'map' %}{{ match }}{{ clear }}{% endif %}
+      </div>
+      {% for group in ('tags', 'exclude') %}
+        {% set include = group == 'tags' %}
+        {% set title = '包含标签' if include else '排除标签' %}
+        <div class="filter-row" data-facet="{{ group }}" role="group" aria-label="{{ title }}">
+          <span class="filter-label">{{ title }}</span>
+          {% if include %}
+            <div class="filter-rule" id="{{ prefix }}-tag-mode" role="radiogroup" aria-label="多个包含标签如何匹配">
+              {% for value, label in [('any','满足任一'),('all','同时满足')] %}
+                <label><input type="radio" name="{{ prefix }}-tag-mode" value="{{ value }}" {% if loop.first %}checked{% endif %}><span>{{ label }}</span></label>
+              {% endfor %}
+            </div>
+          {% else %}
+            <small>含任一项就排除</small>
+          {% endif %}
+          <div class="filter-chips">
+            <button type="button" data-reset-group aria-label="清除{{ title }}" aria-pressed="true">{{ '不限' if include else '不排除' }}</button>
+            {% for tag in tags %}
+              <label><input type="checkbox" name="{{ prefix }}-{{ group }}" value="{{ tag }}"><span>{{ tag }}</span></label>
+            {% endfor %}
+            {% if include %}
+              <label><input type="checkbox" data-untagged><span>无标签</span></label>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if prefix == 'picker' %}<small id="picker-summary"></small>{% endif %}
   </div>
 {% endmacro %}
 
-{% macro cards(maps, edit_tags=false, catalog=false) %}
+{% macro cards(maps, catalog=false) %}
   <div class="map-grid">
     {% for m in maps %}
-      {% if edit_tags %}<div class="map-card-entry" id="map-{{ m.id }}">{% endif %}
-      <{{ "div" if catalog else "label" }} class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}">
+      <{{ "div" if catalog else "label" }} class="map-card" data-id="{{ m.id }}" data-name="{{ m.name }}" data-stars="{{ m.stars }}" data-tag="{{ m.tag }}" data-release-date="{{ m.release_date or '' }}"{% if catalog %} id="map-{{ m.id }}"{% endif %}>
         {% if catalog %}<a class="track-rank-link" href="{{ url_for('map_records',key=m.id) }}" aria-label="查看{{ m.name }}成绩排行"></a>{% endif %}
         <span class="map-art"><img src="{{ m.image }}" alt="" loading="lazy"></span>
         <{{ "label" if catalog else "span" }} class="map-check"><input type="checkbox" value="{{ m.id }}" aria-label="选择{{ m.name }}"></{{ "label" if catalog else "span" }}>
@@ -102,15 +112,6 @@
           {% if m.release_date %}<small class="map-date"><time datetime="{{ m.release_date }}">{{ m.release_date }}</time> 上线</small>{% endif %}
         </span>
       </{{ "div" if catalog else "label" }}>
-      {% if edit_tags %}
-        <button type="button" class="light small" data-open-dialog="edit-track-tags" aria-expanded="false" aria-controls="edit-track-tags" aria-haspopup="dialog" aria-label="修改{{ m.name }}的赛道属性">
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-            <path d="m4 15 12-12 5 5-12 12-6 1zM13 6l5 5M12 21h9" />
-          </svg>
-          修改赛道属性
-        </button>
-        </div>
-      {% endif %}
     {% endfor %}
   </div>
 {% endmacro %}
@@ -119,25 +120,29 @@
   <dialog id="track-dialog" aria-labelledby="track-title">
     <div class="track-dialog-body">
       <div class="panel-head">
-        <h2 id="track-title">选择地图</h2>
+        <h2 id="track-title">选择赛道</h2>
         <button type="button" class="light small" data-close>关闭</button>
       </div>
       <div class="track-controls">
         {{ filters('picker',tags) }}
         <div class="track-tools" hidden>
           <button type="button" class="light small" data-mark="yes">全选结果</button>
-          <button type="button" class="light small" data-mark="no">取消勾选结果</button>
+          <button type="button" class="light small" data-mark="invert">反选结果</button>
+          <button type="button" class="textbtn small" data-mark="clear">清空已选</button>
           <label><input type="checkbox" id="picker-selected">仅看已选</label>
         </div>
       </div>
       <div class="track-results">
         {{ cards(maps) }}
-        <p class="empty" id="picker-empty" hidden>没有符合条件的赛道。</p>
+        <div class="track-empty" id="picker-empty" hidden>
+          <span>没有符合条件的赛道。</span>
+          <button type="button" class="light small" data-show-all>显示全部赛道</button>
+        </div>
       </div>
       <div class="track-footer">
         <span class="muted" id="picker-count" aria-live="polite"></span>
         <div class="inline">
-          <button type="button" id="picker-clear" class="light" hidden>清除地图</button>
+          <button type="button" id="picker-clear" class="light" hidden>取消选择</button>
           <button type="button" id="picker-apply">确认选择</button>
         </div>
       </div>

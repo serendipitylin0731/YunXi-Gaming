@@ -9,10 +9,10 @@
     <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static',filename='yunxi-icon.png') }}">
     <script src="{{ url_for('static',filename='navigation.js',v=5) }}"></script>
     <script src="{{ url_for('static',filename='theme.js',v=3) }}"></script>
-    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=47) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='style.css',v=48) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='theme.css',v=6) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='markdown.css',v=4) }}">
-    <link rel="stylesheet" href="{{ url_for('static',filename='track-picker.css',v=3) }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='track-picker.css',v=4) }}">
     <link rel="stylesheet" href="{{ url_for('static',filename='circuit.css',v=2) }}">
     {% if section_endpoint == 'weeks_page' %}
       <link rel="stylesheet" href="{{ url_for('static',filename='weeks.css',v=12) }}">
@@ -22,12 +22,15 @@
     {% endif %}
     {% block page_styles %}{% endblock %}
     <script defer src="{{ url_for('static',filename='background-motion.js',v=2) }}"></script>
-    <script defer src="{{ url_for('static',filename='track-picker.js',v=10) }}"></script>
+    <script defer src="{{ url_for('static',filename='track-picker.js',v=11) }}"></script>
     {% if request.endpoint in ('maps_page', 'week_page', 'new_week') %}
-      <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=6) }}">
+      <link rel="stylesheet" href="{{ url_for('static',filename='track-reel.css',v=7) }}">
       <script defer src="{{ url_for('static', filename='track-reel.js',v=5) }}"></script>
     {% endif %}
-    <script defer src="{{url_for('static',filename='site.js',v=39)}}"></script>
+    <script defer src="{{url_for('static',filename='site.js',v=40)}}"></script>
+    {% if request.endpoint == 'maps_page' %}
+      <script defer src="{{ url_for('static',filename='track-catalog.js',v=1) }}"></script>
+    {% endif %}
   </head>
   <body{% if not g.user %} class="guest"{% endif %}>
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

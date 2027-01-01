@@ -1,62 +1,254 @@
-/* Shared map, profile and dialog filters. */
+/* The same controls fit the side of the reel and the wider picker and records views. */
+.track-filters {
+  container: track-filters / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.filter-conditions {
+  display: grid;
+  gap: inherit;
+  min-width: 0;
+}
+.filter-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .track-search {
   position: relative;
+  flex: 1;
+  min-width: 0;
 }
 .track-search svg {
   position: absolute;
-  left: 12px;
-  bottom: 13px;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none;
 }
-.filters .track-search input[type="search"] {
-  padding-left: 36px;
+.track-search input[type="search"] {
+  height: 43px;
+  width: 100%;
+  padding-left: 39px;
 }
-.tag-options legend small {
-  font-weight: 450;
-  margin-left: 4px;
+.filter-search-row [data-reset-filters] {
+  flex: none;
+  color: var(--link);
+  padding-inline: 4px;
 }
-.filters [data-reset-filters] {
-  align-self: flex-end;
-  min-height: 40px;
+.filter-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 7px 10px;
+}
+.filter-label,
+.pool-source > span {
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 700;
   white-space: nowrap;
 }
-.filters .chips > label {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  color: var(--ink);
-  background: var(--field-bg);
-  transition: border-color .16s, background-color .16s, color .16s;
-  touch-action: manipulation;
+.filter-row small {
+  font-size: .79rem;
+}
+.filter-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filter-chips > * {
+  flex: 1 0 auto;
+}
+.filter-chips > label,
+.filter-rule > label {
+  position: relative;
   cursor: pointer;
-  min-height: 36px;
-  font-weight: 550;
+  touch-action: manipulation;
 }
-.filters .chips > label:hover:not(:has(:disabled)) {
-  background: var(--surface-hover);
-  border-color: var(--focus);
-}
-.filters input[type="checkbox"],
-.track-tools input {
-  width: 16px;
-  height: 16px;
+.filter-chips input,
+.filter-rule input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
+  padding: 0;
+  opacity: 0;
+  min-height: 0;
 }
-:root .filters .chips > label:has(:checked) {
+.filter-chips > button,
+.filter-chips label > span,
+.filter-rule label > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  user-select: none;
+  min-height: 37px;
+  padding: 4px 8px;
+  background: var(--field-bg);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: .86rem;
+  line-height: 1.3;
+  font-weight: 550;
+  transition: color .14s, background-color .14s, border-color .14s;
+}
+.filter-chips > button {
+  color: var(--muted);
+}
+.filter-chips > button:enabled:hover,
+:is(.filter-chips, .filter-rule) input:enabled:hover + span {
+  background: var(--surface-hover);
+  border-color: var(--field-border);
+  filter: none;
+  box-shadow: none;
+}
+.filter-chips button[aria-pressed="true"] {
   color: var(--link);
-  border-color: color-mix(in srgb, var(--link) 75%, var(--white));
-  background: color-mix(in srgb, var(--link) 12%, var(--white));
-  box-shadow: inset 0 -2px color-mix(in srgb, var(--link) 12%, transparent);
+  border-color: color-mix(in srgb, var(--link) 48%, var(--line));
+  background: color-mix(in srgb, var(--link) 10%, var(--white));
+  font-weight: 700;
 }
-.filters .chips > label:has(:focus-visible) {
+div.filter-chips input:checked + span,
+div.filter-chips input:checked:hover + span {
+  color: var(--on-accent);
+  background: var(--link);
+  border-color: var(--link);
+  font-weight: 700;
+}
+:root[data-theme="light"] .star-chips :checked + span i { background: #ffdc89; }
+@media (forced-colors: active) {
+  .filter-chips input:checked + span, .filter-rule input:checked + span {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+[data-facet="exclude"] .filter-chips input:checked + span,
+[data-facet="exclude"] .filter-chips input:checked:hover + span {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--white));
+  border-color: color-mix(in srgb, var(--danger) 70%, var(--line));
+  box-shadow: none;
+  text-decoration: line-through;
+}
+:is(.filter-chips, .filter-rule) input:focus-visible + span {
   outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
-.filters fieldset:disabled .chips {
-  opacity: .55;
+:is(.filter-chips, .filter-rule) input:disabled + span {
+  opacity: .52;
 }
-.filters fieldset:disabled label {
-  cursor: default;
+.star-chips {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.star-chips label span {
+  font: 700 .98rem/1 var(--numbers);
+  gap: 5px;
+  padding-inline: 2px;
+}
+.star-chips i,
+.map-card .map-stars::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background: #dfa13d;
+  clip-path: polygon(50% 0, 65% 34%, 100% 38%, 74% 63%, 82% 100%, 50% 80%, 18% 100%, 26% 63%, 0 38%, 35% 34%);
+}
+.filter-rule {
+  justify-self: end;
+  display: inline-flex;
+  background: var(--paper);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 3px;
+}
+.filter-rule label > span {
+  min-height: 28px;
+  font-size: .8rem;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.filter-rule input:checked + span {
+  background: var(--white);
+  border-color: var(--line);
+  font-weight: 700;
+  color: var(--link);
+  box-shadow: 0 1px 4px #0d254912;
+}
+.track-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 22px auto;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+@container track-filters (min-width: 680px) {
+  .filter-row {
+    grid-template-columns: 66px minmax(0, 1fr) auto;
+  }
+  .filter-row > :nth-child(2) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .filter-chips {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .filter-chips > * {
+    flex: 0 1 auto;
+  }
+  .filter-chips > button,
+  .filter-chips label > span {
+    min-width: clamp(50px, 7.4cqw, 84px);
+    min-height: 35px;
+  }
+  .star-chips {
+    display: flex;
+  }
+  .filter-rule label > span {
+    padding-inline: 8px;
+  }
+}
+@container track-filters (max-width: 440px) {
+  .filter-search-row { gap: 6px; }
+  .track-search input[type="search"] { font-size: 1rem; }
+  .filter-chips { gap: 4px; }
+  .filter-chips > button,
+  .filter-chips label > span {
+    padding-inline: 4px;
+    font-size: .81rem;
+  }
+  .star-chips label span { gap: 3px; font-size: .94rem; }
+  .star-chips i { width: 11px; height: 11px; }
+  .filter-row { row-gap: 5px; }
+  .filter-rule label > span { padding-inline: 7px; }
+}
+@container track-filters (max-width: 330px) {
+  .filter-chips { gap: 3px; }
+  .filter-chips > button, .filter-chips label > span { padding-inline: 2px; }
+  .filter-search-row [data-reset-filters] svg { display: none; }
+}
+@container track-filters (max-width: 298px) {
+  .star-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  [data-facet="tags"] .filter-chips {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Catalog and selection dialogs share track artwork and metadata. */
@@ -75,12 +267,11 @@
   display: flex;
   gap: 8px;
 }
-.map-selection-tools :is(#mark-maps, #invert-maps) {
-  gap: 0;
-}
-.map-selection-tools [data-open-dialog="edit-track-date"] {
+#map-summary {
   margin-left: auto;
+  overflow-wrap: anywhere;
 }
+#map-summary:empty { display: none; }
 .map-grid .map-card {
   display: flex;
   flex-direction: column;
@@ -99,30 +290,6 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .map-art img { transition: transform .3s ease-out; }
   .map-card:not(:has(input:disabled)):hover .map-art img { transform: scale(1.05); }
-}
-.map-card-entry {
-  min-width: 0;
-  gap: 0;
-}
-.map-card-entry .map-card {
-  border-radius: 12px 12px 0 0;
-  flex: 1;
-}
-.map-card-entry > button.light {
-  width: 100%;
-  min-height: 36px;
-  margin-top: 0;
-  padding: 6px 4px;
-  gap: 6px;
-  border-color: var(--line);
-  border-top: 0;
-  border-radius: 0 0 12px 12px;
-  font-size: .8rem;
-  font-weight: 550;
-}
-.map-card-entry > button.light:not(:hover) {
-  background: var(--field-bg);
-  color: var(--muted);
 }
 .map-card .map-caption {
   flex: 1;
@@ -150,13 +317,6 @@
   gap: 4px;
   color: var(--ink);
   font-weight: 650;
-}
-.map-card .map-stars::before {
-  content: "";
-  width: 13px;
-  height: 13px;
-  background: #e6a742;
-  clip-path: polygon(50% 0, 65% 34%, 100% 38%, 74% 63%, 82% 100%, 50% 80%, 18% 100%, 26% 63%, 0 38%, 35% 34%);
 }
 .map-card .map-date {
   font-weight: 500;
@@ -191,7 +351,7 @@
   border-radius: 50%;
 }
 @media (forced-colors: none) {
-  :is(.filters, .map-check) input[type="checkbox"],
+  .map-check input[type="checkbox"],
   .map-check input[type="radio"] {
     appearance: none;
     display: grid;
@@ -208,7 +368,7 @@
     border: 2px solid #fff;
     background: #10284780;
   }
-  :is(.filters, .map-check) input[type="checkbox"]:checked,
+  .map-check input[type="checkbox"]:checked,
   #track-dialog .map-check input:checked {
     border-color: transparent;
     background: #3566a8;
@@ -217,7 +377,7 @@
   #track-dialog .map-check input:checked {
     border-color: white;
   }
-  :is(.filters, .map-check) input[type="checkbox"]:checked::before {
+  .map-check input[type="checkbox"]:checked::before {
     content: "";
     width: 66%;
     height: 36%;
@@ -250,6 +410,7 @@
 
 .track-dialog-body {
   gap: 12px;
+  height: min(840px, calc(100dvh - 28px));
 }
 .track-dialog-body .panel-head h2::before {
   content: "";
@@ -259,7 +420,7 @@
   transform: skewX(-22deg);
   background: repeating-linear-gradient(to right, var(--link) 0 4px, transparent 4px 7px);
 }
-.track-dialog-body :is(.panel-head, .filters, .track-tools, .track-footer) {
+.track-dialog-body :is(.panel-head, .track-filters, .track-tools, .track-footer) {
   margin: 0;
 }
 .track-dialog-body [data-close] {
@@ -270,24 +431,10 @@
   display: grid;
   gap: 10px;
 }
-#picker-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 10px;
-}
-#picker-filters > label:first-child {
-  grid-column: 1 / 3;
-  min-width: 0;
-}
-#picker-filters > label {
-  min-width: 0;
-}
-#picker-filters :is(input[type="search"], select) {
-  height: 42px;
-  width: 100%;
-}
+#picker-filters { gap: 9px; }
+.track-tools input { margin: 0; width: 16px; height: 16px; }
 .track-tools label {
+  margin-left: auto;
   min-height: 36px;
   cursor: pointer;
 }
@@ -314,7 +461,31 @@
   font-weight: 600;
 }
 
-@media (max-width: 680px), (max-height: 540px) {
+#toggle-filters, #picker-summary { display: none; }
+@media (max-width: 760px), (max-height: 640px) {
+  #toggle-filters {
+    display: inline-flex;
+    min-height: 39px;
+    gap: 4px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  #picker-filters [data-reset-filters] { padding-inline: 5px; min-height: 39px; }
+  #picker-filters [data-reset-filters] :is(svg, span span) { display: none; }
+  #picker-filters:has(#toggle-filters[aria-expanded="false"]) #picker-conditions { display: none; }
+  #picker-filters:has(#toggle-filters[aria-expanded="false"]) #picker-summary:not(:empty) {
+    display: block;
+    overflow-wrap: anywhere;
+    overflow: auto;
+    max-height: 3em;
+    line-height: 1.45;
+  }
+  #picker-conditions {
+    max-height: max(120px, calc(100dvh - 412px));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
   .track-dialog-body {
     padding: 12px;
     gap: 8px;
@@ -322,41 +493,18 @@
   .track-results { scrollbar-gutter: auto; }
   #track-title {
     font-size: 1rem;
+    text-wrap: balance;
   }
   .track-controls {
     gap: 8px;
-    max-height: 52%;
-    overflow: auto;
-    overscroll-behavior: contain;
+    flex-shrink: 0;
+    min-width: 0;
     padding: 2px;
   }
   .track-controls :focus-visible {
     outline-offset: -1px;
   }
-  #picker-filters {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px;
-  }
-  #picker-filters > label:first-child {
-    grid-column: auto;
-  }
-  #picker-filters .tag-options {
-    grid-column: 1 / -1;
-  }
-  #picker-filters :is(label > span, legend) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
-  #picker-filters :is(input[type="search"], select) {
-    padding-block: 6px;
-    font-size: 1rem;
-  }
-  #picker-filters .chips > label {
-    gap: 3px;
-    padding-inline: 4px;
-  }
+  #picker-filters { gap: 7px; }
   .track-tools .small,
   .track-tools label,
   .track-footer button {
@@ -381,24 +529,17 @@
 }
 
 @media (max-width: 620px) {
-  .map-selection-tools button span {
-    display: none;
-  }
-  .map-selection-tools [data-open-dialog="edit-track-date"] {
-    margin-left: 0;
-  }
-  .catalog .map-selection-tools {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .catalog .map-selection-tools button {
-    grid-column: span 2;
-    padding-inline: 4px;
-  }
-  .catalog .map-selection-tools [data-open-dialog] {
-    grid-column: span 3;
-  }
+  .catalog .map-selection-tools { gap: 6px; }
+  #map-summary { width: 100%; margin: 0; }
+  .catalog .map-selection-tools button { padding-inline: 7px; }
+  .track-tools .small { padding-inline: 5px; }
+  .track-tools label { font-size: .8rem; }
+}
+@media (max-width: 350px) {
+  #toggle-filters svg, .track-dialog-body .panel-head h2::before { display: none; }
+  .track-tools { gap: 3px; }
+  .track-tools .small { padding-inline: 3px; font-size: .77rem; }
+  .track-tools label { font-size: .77rem; }
 }
 
 @media (max-height: 540px) and (min-width: 560px) {
@@ -411,11 +552,101 @@
     grid-column: 1 / -1;
   }
   .track-controls {
-    align-content: start;
-    max-height: none;
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: auto;
+    min-height: 0;
   }
+  #picker-filters {
+    align-content: start;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #picker-conditions { max-height: none; }
+  #track-dialog .track-tools .small { padding-inline: 3px; }
+  #track-dialog .track-tools label { font-size: .8rem; }
   .track-results .map-grid {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
     gap: 8px;
   }
+}
+
+/* All changes to an individual track are made in one place. */
+dialog#track-manager {
+  width: min(550px, calc(100vw - 24px));
+}
+#track-manager .form-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.manager-switch {
+  display: flex;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.manager-switch button {
+  flex: 1;
+  font-size: .9rem;
+  font-weight: 600;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  min-height: 38px;
+  padding-inline: 3px;
+  white-space: nowrap;
+}
+.manager-switch button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--link);
+  border-color: var(--line);
+  box-shadow: 0 2px 6px #0d254917;
+}
+#track-manager .track-trigger {
+  min-height: 56px;
+  border: 1px dashed var(--field-border);
+  background: var(--field-bg);
+  color: var(--link);
+  font-size: .94rem;
+}
+#track-manager .track-trigger:has(img:not([hidden])) { border-style: solid; }
+#track-manager .track-trigger:hover { border-color: var(--focus); }
+.track-details {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.track-details:disabled { opacity: .65; }
+#track-manager .stack > button { justify-self: stretch; }
+#track-manager .fields + small { margin-top: -8px; }
+#track-manager .fields input { width: 100%; }
+#track-manager .tag-options .chips { gap: 6px; }
+#track-manager .chips label {
+  flex: 1 0 auto;
+  justify-content: center;
+  background: var(--field-bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 38px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+#track-manager .chips label:has(:checked) {
+  border-color: var(--focus);
+  color: var(--link);
+  background: var(--surface-raised);
+}
+#track-manager .chips input { margin: 0; width: 15px; height: 15px; }
+#track-manager .tag-options legend small { font-weight: 450; margin-left: 5px; }
+#track-manager form + form { margin-top: 0; }
+@media (max-width: 440px) {
+  .manager-switch button { font-size: .84rem; }
+  .manager-switch svg { display: none; }
+  #track-manager .fields { grid-template-columns: 1fr 1.4fr; gap: 8px; }
+  #track-manager .tag-options .chips { gap: 4px; }
+  #track-manager .chips label { gap: 4px; padding-inline: 3px; font-size: .8rem; }
+  #track-manager .chips input { width: 14px; height: 14px; }
 }
