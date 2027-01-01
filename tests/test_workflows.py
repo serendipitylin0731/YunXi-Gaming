@@ -429,7 +429,8 @@ class Workflows(unittest.TestCase):
 
         for path, parent in (
             ("/login", "/"), ("/register", "/"), ("/weeks/notice", "/weeks#week-notice"),
-            ("/matches/new", "/matches"), ("/maps/1", "/maps"), ("/reviews/registration", "/team"),
+            ("/matches/new", "/matches"), ("/maps/1", "/maps"),
+            ("/members/1", "/team"), ("/team/external", "/team"), ("/reviews/registration", "/team"),
         ):
             with self.subTest(path=path):
                 links = back_links(path)
@@ -2953,9 +2954,11 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT state FROM matches"), "finished")
         page = host.get(p).get_data(as_text=True)
         gallery = p + "/posters"
+        self.assertIn('href="/matches" data-page-back', page)
         self.assertIn('href="/matches/1/posters"', page)
         self.assertNotIn('class="poster"', page)
         page = host.get(gallery).get_data(as_text=True)
+        self.assertIn(f'href="{p}" data-page-back', page)
         self.assertNotIn("重新生成", page)
         self.assertNotIn("scoreboard", page)
         self.assertNotIn('id="recorders"', page)

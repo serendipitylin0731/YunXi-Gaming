@@ -31,8 +31,8 @@ _MAIN_NAV = {
     "announcements": ("news", "公告栏"),
 }
 
-# A section landing page has no parent. The same hierarchy drives the sidebar
-# and the fallback for a detail page opened directly in a new tab.
+# The sidebar and Back links share this hierarchy regardless of visit history.
+# Section landing pages have no parent.
 _PAGE_PARENTS = {
     "login": "home",
     "register": "home",

@@ -29,34 +29,6 @@
     const workspace = document.querySelector(".workspace");
     const skip = document.querySelector(".skip");
 
-    function canGoBack() {
-      if (history.length < 2) return false;
-      const navigation = window.navigation;
-      const current = navigation?.currentEntry;
-      // A missing previous entry can mean a new tab or an external site.
-      // Only use the referrer in browsers without the Navigation API.
-      const source = current
-        ? navigation.entries()[current.index - 1]?.url
-        : document.referrer;
-      if (!source) return false;
-      const previous = new URL(source);
-      if (previous.origin !== location.origin) return false;
-      if (previous.pathname === location.pathname && previous.search === location.search) return false;
-      if (previous.pathname === "/") return true;
-      // Avoid a redirect loop across login, logout and password changes.
-      const guestPage = ["/login", "/login/city", "/register"].includes(previous.pathname);
-      return document.body.classList.contains("guest") === guestPage;
-    }
-
-    for (const link of document.querySelectorAll("[data-page-back], [data-cancel-edit]")) {
-      link.addEventListener("click", (event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        if (canGoBack()) history.back();
-        else location.replace(link.href);
-      });
-    }
-
     if (!rail) return;
 
     function render() {
